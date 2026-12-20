@@ -1,19 +1,19 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1940';
-import { connect, netKind } from './transport.js?v=261220-1940';
-import { RULES, GAME_IDS } from './config.js?v=261220-1940';
-import { FRAGEN } from '../data/fragen.js?v=261220-1940';
-import { EMOJI } from '../data/emoji.js?v=261220-1940';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1940';
-import { WORTKETTE } from '../data/wortkette.js?v=261220-1940';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1940';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1940';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1940';
-import { PUZZLE } from '../data/puzzle.js?v=261220-1940';
-import { MARKEN } from '../data/marken.js?v=261220-1940';
-import { OBJ, sizePair } from './sketch.js?v=261220-1940';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1940';
+import { store, tab, clamp } from './util.js?v=261220-1945';
+import { connect, netKind } from './transport.js?v=261220-1945';
+import { RULES, GAME_IDS } from './config.js?v=261220-1945';
+import { FRAGEN } from '../data/fragen.js?v=261220-1945';
+import { EMOJI } from '../data/emoji.js?v=261220-1945';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1945';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-1945';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1945';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1945';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1945';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1945';
+import { MARKEN } from '../data/marken.js?v=261220-1945';
+import { OBJ, sizePair } from './sketch.js?v=261220-1945';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1945';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
