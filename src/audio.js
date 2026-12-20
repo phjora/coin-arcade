@@ -1,5 +1,5 @@
 // Ton wird im Browser erzeugt, es gibt keine Dateien.
-import { store } from './util.js?v=261220-1528';
+import { store } from './util.js?v=261220-1544';
 
 let AC = null, muted = store('co-mute') === '1', nbuf = null;
 export const isMuted = () => muted;
@@ -46,5 +46,19 @@ export const sfx = {
   combo(n) { const f = 520 * Math.pow(1.12, Math.min(n, 10)); tone(f, 0.1, 'square', 0.05); tone(f * 1.5, 0.18, 'square', 0.05, 0, 0.08); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.5 : 0.14, 'square', 0.06, 0, i * 0.13)); }
 };
-// Vibration, wo das Handy sie erlaubt (Android). iPhones ignorieren das.
-export function buzz(ms) { if (muted) return; try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+// Haptik, unabhängig vom Ton. Android: Vibration. iPhones kennen die nicht; dort löst ein unsichtbarer Schalter
+// (ab iOS 17.4) ein kurzes Tippen aus, aber nur direkt bei einer Berührung, nicht zeitversetzt.
+let hapEl = null;
+function iosTick() {
+  try {
+    if (!hapEl) {
+      hapEl = document.createElement('label'); hapEl.setAttribute('aria-hidden', 'true'); hapEl.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
+      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; hapEl.append(i); document.body.append(hapEl);
+    }
+    hapEl.click();
+  } catch (e) {}
+}
+export function buzz(ms) {
+  try { if (navigator.vibrate) { navigator.vibrate(ms); return; } } catch (e) {}
+  iosTick();
+}

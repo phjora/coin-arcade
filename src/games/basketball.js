@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js?v=261220-1528';
-import { sfx, buzz } from '../audio.js?v=261220-1528';
-import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1528';
+import { clamp } from '../util.js?v=261220-1544';
+import { sfx, buzz } from '../audio.js?v=261220-1544';
+import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1544';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 
@@ -143,7 +143,7 @@ export const basketball = {
     for (let i = s.length - 1; i >= 0; i--) { if (last.t - s[i].t > 120) break; first = s[i]; }
     const dt = (last.t - first.t) / 1000; if (dt < 0.008 || !armed || ball) return;
     const shot = flickToShot((last.x - first.x) / dt, (last.y - first.y) / dt); if (!shot) return;
-    hinted = true; armed = false; ball = newBall(shot.vx, shot.vy, shot.vz, gold); sfx.throw();
+    hinted = true; armed = false; ball = newBall(shot.vx, shot.vy, shot.vz, gold); sfx.throw(); buzz(12);
     emit('launch', { vx: shot.vx, vy: shot.vy, vz: shot.vz, ph: hoopPh, g: gold });
   },
   cancel() { drag = null; dragOff.x = dragOff.y = 0; },

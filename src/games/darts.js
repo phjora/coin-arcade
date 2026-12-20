@@ -1,9 +1,9 @@
 // Darts. Wischen nach oben: Das Tempo bestimmt die Höhe, die Richtung die Seite. Die Scheibe pendelt.
-import { clamp } from '../util.js?v=261220-1528';
-import { sfx, buzz } from '../audio.js?v=261220-1528';
-import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1528';
+import { clamp } from '../util.js?v=261220-1544';
+import { sfx, buzz } from '../audio.js?v=261220-1544';
+import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1544';
 
-const CX = 50, CY = 42, RB = 27, R_OK = 17, HX = 50, HY = 132, DUR = 0.42;
+const CX = 50, CY = 42, RB = 27, R_OK = 17, R_Y = 9, R_BULL = 4, HX = 50, HY = 132, DUR = 0.42;
 
 let emit = () => {};
 let ph = 0, A = 0, tA = 0, S = 0.8;
@@ -13,9 +13,9 @@ const bx = () => CX + A * Math.sin(ph);
 
 function land(d, o) {
   const dx = d.tx - bx(), dy = d.ty - CY, r = Math.hypot(dx, dy);
-  const base = r < 3 ? 5 : r < 9 ? 3 : r < R_OK ? 2 : r < RB ? 1 : 0, pts = base * (d.g ? 2 : 1), ok = r < R_OK;
-  // Coin-Partie: Mitte (gelber Kreis) mal 2, pinker Ring mal 1,5, Rand mal 1
-  const mult = r < 9 ? 2 : r < R_OK ? 1.5 : r < RB ? 1 : 0;
+  const base = r < R_BULL ? 5 : r < R_Y ? 3 : r < R_OK ? 2 : r < RB ? 1 : 0, pts = base * (d.g ? 2 : 1), ok = r < R_OK;
+  // Coin-Partie: Punkt in der Mitte mal 2, gelber Ring mal 1,5, pinker Ring mal 1 (Einsatz zurück), äußerer Ring nichts
+  const mult = r < R_BULL ? 2 : r < R_Y ? 1.5 : r < R_OK ? 1 : 0;
   if (base) {
     stuck.push({ dx, dy, g: d.g }); if (stuck.length > 6) stuck.shift(); wob = 1;
     burst(d.tx, d.ty, base >= 3 ? 22 : 10, d.g ? ['#f9f871', '#ffffff', '#ff2e88'] : ['#ff2e88', '#2de2e6', '#f9f871'], { up: 20, v1: 45 });
@@ -53,8 +53,8 @@ export const darts = {
   id: 'darts', name: 'Darts',
   rules: 'Mitte 5 Punkte, nach außen 3, 2 und 1.',
   goal: 'Triff das pinke Feld oder die Mitte.',
-  coinGoal: 'Mitte verdoppelt den Einsatz, der pinke Ring bringt das 1,5-Fache, der Rand den Einsatz zurück.',
-  odds: 'Mitte ×2 · Ring ×1,5 · Rand ×1',
+  coinGoal: 'Der Punkt in der Mitte verdoppelt, der gelbe Ring bringt das 1,5-Fache, der pinke den Einsatz zurück. Außen ist der Einsatz weg.',
+  odds: 'Mitte ×2 · Gelb ×1,5 · Pink ×1',
   init(e) { emit = e; },
   backdrop(g, B) {
     // Abwurflinie am Boden
@@ -77,7 +77,7 @@ export const darts = {
     const fxv = (last.x - first.x) / dt, sp = -(last.y - first.y) / dt; if (sp < 140) return;
     // Tempo 550 trifft die Höhe der Mitte, wie beim Basketball
     const ty = HY - 2 - (Math.min(sp, 1200) - 160) * 0.225, tx = HX + clamp(fxv / sp, -1.2, 1.2) * (HY - ty) * 0.55;
-    hinted = true; armed = false; dart = { tx, ty, t: 0, g: gold, own: true, quiet: false }; sfx.throw();
+    hinted = true; armed = false; dart = { tx, ty, t: 0, g: gold, own: true, quiet: false }; sfx.throw(); buzz(12);
     emit('launch', { tx, ty, ph, g: gold });
   },
   cancel() { drag = null; off.x = off.y = 0; },
@@ -110,7 +110,11 @@ export const darts = {
     cx.strokeStyle = '#ff2e88'; cx.lineWidth = 1.1; cx.beginPath(); cx.arc(0, 0, R_OK, 0, 7); cx.stroke();
     cx.fillStyle = '#151033'; cx.beginPath(); cx.arc(0, 0, 9, 0, 7); cx.fill();
     cx.strokeStyle = '#f9f871'; cx.lineWidth = 1; cx.beginPath(); cx.arc(0, 0, 9, 0, 7); cx.stroke();
-    cx.fillStyle = '#f9f871'; cx.beginPath(); cx.arc(0, 0, 3, 0, 7); cx.fill();
+    cx.fillStyle = '#f9f871'; cx.beginPath(); cx.arc(0, 0, R_BULL, 0, 7); cx.fill();
+    if (o.coins) { // Faktoren auf der Scheibe
+      cx.font = '700 3.2px Rubik,system-ui,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillStyle = '#0d0b1e'; cx.fillText('×2', 0, 0.2); cx.fillStyle = '#f9f871'; cx.fillText('×1,5', 0, -6.4); cx.fillStyle = '#ffd0e4'; cx.fillText('×1', 0, -13); cx.fillStyle = '#8f8ab8'; cx.fillText('×0', 0, -22);
+    }
     for (const s of stuck) drawStuck(s.dx, s.dy, s.g);
     cx.restore();
     for (const m of missed) drawStuck(m.x, m.y, m.g, clamp(m.l * 2, 0, 1));

@@ -1,13 +1,14 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1528';
-import { connect, netKind } from './transport.js?v=261220-1528';
-import { RULES, GAME_IDS } from './config.js?v=261220-1528';
-import { FRAGEN } from '../data/fragen.js?v=261220-1528';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1528';
+import { store, tab, clamp } from './util.js?v=261220-1544';
+import { connect, netKind } from './transport.js?v=261220-1544';
+import { RULES, GAME_IDS } from './config.js?v=261220-1544';
+import { FRAGEN } from '../data/fragen.js?v=261220-1544';
+import { EMOJI } from '../data/emoji.js?v=261220-1544';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1544';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
-const POOL = [...FRAGEN.map(q => Object.assign({ t: 'mc' }, q)), ...FLAGGEN.map(q => Object.assign({ t: 'flag' }, q))];
+const POOL = [...FRAGEN.map(q => Object.assign({ t: 'mc' }, q)), ...EMOJI.map(q => Object.assign({ t: 'mc' }, q)), ...FLAGGEN.map(q => Object.assign({ t: 'flag' }, q))];
 const isPerm = o => Array.isArray(o) && o.length === 3 && [0, 1, 2].every(k => o.includes(k));
 
 export const me = { id: tab('co-id') || Math.random().toString(36).slice(2, 10), name: store('co-name') || '' };
@@ -110,7 +111,11 @@ function pickQuestion() {
     // Teile mischen, bis sie nicht schon richtig liegen
     let o; do { o = [0, 1, 2].sort(() => Math.random() - 0.5); } while (o.every((k, j) => q.c[k] === q.c[j]));
     H.qr = q.c; S.q = { t: 'flag', f: 'Setz die Flagge ' + q.wo + ' zusammen.', dir: q.dir, parts: o.map(k => q.c[k]) }; S.arr = [0, 1, 2];
-  } else { H.qr = q.r; S.q = { t: 'mc', f: q.f, a: q.a }; }
+  } else {
+    // Antworten mischen, damit die richtige nicht immer an derselben Stelle steht
+    const o = q.a.map((_, k) => k).sort(() => Math.random() - 0.5);
+    H.qr = o.indexOf(q.r); S.q = { t: 'mc', f: q.f, a: o.map(k => q.a[k]), e: q.e || '' };
+  }
 }
 // Duell: Punkte der Runde gutschreiben
 function settle() { ses.S.p.forEach(p => { p.gain = p.pts; p.sc += p.pts; }); }

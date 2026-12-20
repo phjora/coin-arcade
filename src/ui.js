@@ -1,10 +1,10 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp } from './util.js?v=261220-1528';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1528';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange } from './session.js?v=261220-1528';
-import { RULES, GAME_IDS } from './config.js?v=261220-1528';
-import { GAMES, SOON } from './games/index.js?v=261220-1528';
-import { confettiRain, fx } from './stage.js?v=261220-1528';
+import { $, h, clamp } from './util.js?v=261220-1544';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1544';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange } from './session.js?v=261220-1544';
+import { RULES, GAME_IDS } from './config.js?v=261220-1544';
+import { GAMES, SOON } from './games/index.js?v=261220-1544';
+import { confettiRain, fx } from './stage.js?v=261220-1544';
 
 let prac = null;
 let ctx = {};
@@ -28,10 +28,10 @@ function ranking(showGain) {
   });
   return ul;
 }
-function share() {
+function share(b) {
   const url = location.origin + location.pathname + '?c=' + ses.code;
   if (navigator.share) navigator.share({ title: document.title, text: 'Spielcode ' + ses.code.toUpperCase(), url }).catch(() => {});
-  else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => { $('sharemsg') && ($('sharemsg').textContent = 'Link kopiert.'); }).catch(() => {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => { b.textContent = 'Link kopiert'; }).catch(() => {});
 }
 
 const C = n => n + (n === 1 ? ' Coin' : ' Coins');
@@ -69,11 +69,11 @@ function buildBet(kids, p) {
   }
   const overSlot = e => { const r = mach.getBoundingClientRect(); return e.clientX > r.left - 16 && e.clientX < r.right + 16 && e.clientY > r.top - 16 && e.clientY < r.bottom + 16; };
   function insert(g, v) {
-    const r = slot.getBoundingClientRect(), w = g.offsetWidth;
+    const r = slot.getBoundingClientRect(), w = g.offsetWidth; buzz(20);
     g.classList.add('in'); g.style.left = (r.left + r.width / 2 - w / 2) + 'px'; g.style.top = (r.top + r.height / 2 - w / 2) + 'px';
     setTimeout(() => {
       g.remove(); if (v > have - betVal || !led.isConnected) return;
-      betVal += v; sfx.coin(); buzz(20); slot.classList.add('hit'); setTimeout(() => slot.classList.remove('hit'), 140); upd();
+      betVal += v; sfx.coin(); slot.classList.add('hit'); setTimeout(() => slot.classList.remove('hit'), 140); upd();
     }, 200);
   }
   [1, 5, 10, 25, 50].filter(v => v <= Math.max(1, S.start)).forEach(v => {
@@ -140,7 +140,7 @@ function buildFlag(kids, q, reveal, mineNow) {
 function buildQuiz(kids, p, reveal) {
   const S = ses.S, q = S.q || { f: '', a: [] }, tp = turnP(), mineNow = myTurn();
   kids.push(h('p', 'small', 'Runde ' + S.r + ' von ' + S.n + ' · Einsatz ' + C(tp ? tp.bet || 0 : 0)));
-  kids.unshift(turnBar()); kids.push(h('h3', 'q', q.f));
+  kids.unshift(turnBar()); kids.push(h('h3', 'q', q.f)); if (q.e) kids.push(h('div', 'emo', q.e));
   const pick = reveal ? S.pick : (mineNow ? ses.my.ans : null);
   if (q.t === 'flag') buildFlag(kids, q, reveal, mineNow);
   else q.a.forEach((t, i) => {
@@ -167,8 +167,7 @@ function build() {
   } else if (S.ph === 'lobby') {
     kids.push(h('p', 'small', 'Spielcode'), h('div', 'code', S.c.toUpperCase()));
     kids.push(h('p', 'small', ses.room ? (ses.netKind === 'local' ? 'Lokaler Testmodus: Mitspieler öffnen die Seite in einem weiteren Fenster dieses Browsers.' : 'Alle anderen öffnen diese Seite und geben den Code ein.') : (ses.net === 'off' ? 'Mehrspieler ist hier gerade nicht verfügbar. Du kannst allein spielen.' : 'Raum wird geöffnet …')));
-    const sm = h('p', 'small', ''); sm.id = 'sharemsg';
-    if (ses.room && ses.netKind !== 'local') kids.push(btn('Link teilen', 'ghost', share), sm);
+    if (ses.room && ses.netKind !== 'local') { const sb = btn('Link teilen', 'ghost', () => share(sb)); kids.push(sb); }
     const ul = h('ul', 'plist'); S.p.forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n)]))); kids.push(ul);
     if (ses.isHost) {
       kids.push(h('div', 'row', null, [
@@ -198,7 +197,7 @@ function build() {
     }
   } else if (S.ph === 'tres') {
     const tp = turnP(), mu = tp ? tp.mu || 0 : 0, gain = tp ? tp.gain : 0;
-    kids.push(turnBar(), h('h2', null, myTurn() ? (mu ? 'Getroffen!' : 'Daneben') : (tp ? tp.n : '?') + (mu ? ' trifft!' : ' verfehlt')));
+    kids.push(turnBar(), h('h2', null, myTurn() ? (mu ? 'Getroffen!' : 'Nichts gewonnen') : (tp ? tp.n : '?') + (mu ? ' trifft!' : ' geht leer aus')));
     kids.push(h('div', 'big' + (gain < 0 ? ' neg' : ''), gain > 0 ? '+' + gain : gain < 0 ? '−' + (-gain) : '±0'));
     kids.push(h('p', gain < 0 ? 'bad' : 'good', mu === 4 ? 'Einsatz verdoppelt.' : mu === 3 ? 'Das 1,5-Fache zurück.' : mu === 2 ? 'Einsatz zurück.' : 'Der Einsatz ist weg.'));
   } else if (S.ph === 'scores') {
@@ -260,9 +259,11 @@ export function ui() {
   if (timed && sec !== lastSec) { lastSec = sec; if (S.ph === 'ready' && sec > 0) sfx.beep(); else if (sec <= 3 && sec > 0) sfx.beep(); }
   const thr = !!S && S.ph === 'throw';
   // Coin-Partie: Reihenfolge der Spieler, der Aktive ist gelb hinterlegt
-  const strip = !!S && isCoins() && !!S.turn && ['quiz', 'reveal', 'ready', 'throw', 'tres'].includes(S.ph);
-  card.hidden = thr; tick.hidden = !(thr || strip); sub.classList.remove('watch');
-  if (thr || strip) {
+  const strip = !!S && isCoins() && !!S.turn && ['quiz', 'reveal', 'ready', 'tres'].includes(S.ph);
+  // Beim Wurf in der Coin-Partie bleibt die Leiste schmal, damit sie das Ziel nicht verdeckt
+  const duelThr = thr && !isCoins();
+  card.hidden = thr; tick.hidden = !(duelThr || strip); sub.classList.remove('watch');
+  if (duelThr || strip) {
     const tk = JSON.stringify([S.turn, S.ph === 'throw', S.p.map(x => [x.id, x.pts, x.done, x.made, x.sc])]);
     if (tk !== lastTick) {
       lastTick = tk;
@@ -275,7 +276,7 @@ export function ui() {
     sub.hidden = false;
     if (isCoins()) {
       const tp = turnP();
-      if (myTurn()) sub.textContent = T && T.done ? (T.made ? 'Geschafft!' : 'Daneben.') : 'Du wirfst · ' + GAMES[S.game].odds;
+      if (myTurn()) sub.textContent = T && T.done ? (T.made ? 'Geschafft!' : 'Daneben.') : GAMES[S.game].odds;
       else sub.textContent = (tp ? tp.n : '?') + ' wirft · ' + GAMES[S.game].odds;
       sub.classList.toggle('watch', !myTurn());
     }

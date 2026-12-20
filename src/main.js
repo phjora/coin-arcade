@@ -1,12 +1,12 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261220-1528';
-import { NAME, GAME_IDS } from './config.js?v=261220-1528';
-import { VERSION } from './version.js?v=261220-1528';
-import { audio, sfx, toggleMute } from './audio.js?v=261220-1528';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1528';
-import { GAMES } from './games/index.js?v=261220-1528';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1528';
-import { ui, bindUI } from './ui.js?v=261220-1528';
+import { $, store } from './util.js?v=261220-1544';
+import { NAME, GAME_IDS } from './config.js?v=261220-1544';
+import { VERSION } from './version.js?v=261220-1544';
+import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-1544';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1544';
+import { GAMES } from './games/index.js?v=261220-1544';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1544';
+import { ui, bindUI } from './ui.js?v=261220-1544';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -53,6 +53,9 @@ hooks.ui = ui;
 hooks.shot = m => { if (m.g === gameId && m.d && typeof m.d === 'object') game.queueReplay(Object.assign({}, m.d, { n: m.n })); };
 hooks.newThrow = sits => { useGame(wantGame()); game.resetPhase(); if (!sits) sfx.go(); };
 
+// Jeder Knopf gibt ein kurzes Tippen zurück
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button')) buzz(10); }, true);
+
 /* ---------- Zeiger ---------- */
 cv.addEventListener('pointerdown', e => { audio(); game.down(toV(e)); try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
 cv.addEventListener('pointermove', e => game.move(toV(e)));
@@ -78,7 +81,7 @@ function frame(t) {
   begin();
   const T = ses.T; let reserve = 0;
   if (inGame && S.ph === 'throw' && T && throwing()) reserve = Math.max(0, T.balls - T.thr - (game.armed() ? 1 : 0));
-  game.draw({ reserve, reserveGold: inGame && S.mode === 'duel' });
+  game.draw({ reserve, reserveGold: inGame && S.mode === 'duel', coins: !!inGame && S.mode === 'coins' });
   end();
   requestAnimationFrame(frame);
 }
