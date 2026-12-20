@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261220-1838';
-import { NAME, GAME_IDS } from './config.js?v=261220-1838';
-import { VERSION } from './version.js?v=261220-1838';
-import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-1838';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1838';
-import { GAMES } from './games/index.js?v=261220-1838';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1838';
-import { recordThrow } from './stats.js?v=261220-1838';
-import { ui, bindUI } from './ui.js?v=261220-1838';
+import { $, store } from './util.js?v=261220-1854';
+import { NAME, GAME_IDS } from './config.js?v=261220-1854';
+import { VERSION } from './version.js?v=261220-1854';
+import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-1854';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1854';
+import { GAMES } from './games/index.js?v=261220-1854';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1854';
+import { recordThrow } from './stats.js?v=261220-1854';
+import { ui, bindUI } from './ui.js?v=261220-1854';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -122,11 +122,19 @@ function startPractice(id) {
   useGame(ses.pracGame); game.reset(); ui();
 }
 bindUI({ prac, startPractice, version: VERSION });
-$('hquit').onclick = () => { game.reset(); quit(); };
+// Mitten in einer Partie wird nachgefragt, damit niemand durch einen versehentlichen Tipp rausfliegt
+$('hquit').onclick = () => {
+  const S = ses.S;
+  if (ses.mode === 'game' && S && S.ph !== 'lobby' && S.ph !== 'end' && !confirm(ses.isHost ? 'Partie wirklich beenden? Du leitest das Spiel, für alle ist dann Schluss.' : 'Partie wirklich verlassen?')) return;
+  game.reset(); quit();
+};
 $('hmute').onclick = () => { toggleMute(); ui(); };
 // Beitritt per geteiltem Link: ?c=abcd
 const qc = (new URLSearchParams(location.search).get('c') || '').toLowerCase();
 if (/^[a-z]{4}$/.test(qc)) $('code').value = qc.toUpperCase();
+else { // letzter Spielcode der vergangenen 30 Minuten, falls das Handy die Seite neu geladen hat
+  try { const l = JSON.parse(store('co-last') || 'null'); if (l && Date.now() - l.t < 1800000 && /^[a-z]{4}$/.test(l.c)) $('code').value = l.c.toUpperCase(); } catch (e) {}
+}
 
 useGame(wantGame());
 setInterval(() => { tick(); ui(); }, 250);

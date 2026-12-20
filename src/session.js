@@ -1,18 +1,19 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1838';
-import { connect, netKind } from './transport.js?v=261220-1838';
-import { RULES, GAME_IDS } from './config.js?v=261220-1838';
-import { FRAGEN } from '../data/fragen.js?v=261220-1838';
-import { EMOJI } from '../data/emoji.js?v=261220-1838';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1838';
-import { WORTKETTE } from '../data/wortkette.js?v=261220-1838';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1838';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1838';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1838';
-import { PUZZLE } from '../data/puzzle.js?v=261220-1838';
-import { MARKEN } from '../data/marken.js?v=261220-1838';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1838';
+import { store, tab, clamp } from './util.js?v=261220-1854';
+import { connect, netKind } from './transport.js?v=261220-1854';
+import { RULES, GAME_IDS } from './config.js?v=261220-1854';
+import { FRAGEN } from '../data/fragen.js?v=261220-1854';
+import { EMOJI } from '../data/emoji.js?v=261220-1854';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1854';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-1854';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1854';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1854';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1854';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1854';
+import { MARKEN } from '../data/marken.js?v=261220-1854';
+import { OBJ, sizePair } from './sketch.js?v=261220-1854';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1854';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -33,7 +34,7 @@ export const ses = {
   pracGame: store('co-game') || 'basketball'
 };
 export const hooks = { ui() {}, shot() {}, newThrow() {} };
-let lastSent = 0, dirty = false;
+let lastSent = 0, dirty = false, lastHb = 0;
 
 export const byId = id => ses.S && ses.S.p.find(p => p.id === id);
 export const mine = () => byId(me.id);
@@ -72,8 +73,19 @@ export function createGame() {
 }
 function setPhase(ph, ms) { ses.S.ph = ph; ses.H.end = Date.now() + ms; dirty = true; }
 export function setOpt(k, v) { const S = ses.S; if (!S || !ses.isHost || S.ph !== 'lobby') return; S[k] = (k === 'n' || k === 'start') ? +v : v; dirty = true; hooks.ui(); }
+// Wer neu lädt oder dessen Tab vom Handy geschlossen wurde, kommt mit neuer Kennung zurück. Meldet sich jemand mit einem
+// Namen, dessen bisheriger Platz seit ein paar Sekunden still ist, übernimmt er diesen Platz samt Coins.
+function adopt(oldId, newId) {
+  const sw = o => JSON.parse(JSON.stringify(o).split(oldId).join(newId));
+  ses.S = sw(ses.S); ses.H = sw(ses.H); ses.H.ls[newId] = Date.now(); dirty = true;
+}
 function hostAct(d) {
   const S = ses.S, H = ses.H; if (!S) return; const p = byId(d.id);
+  if (!H.ls) H.ls = {}; H.ls[d.id] = Date.now();
+  if (d.t === 'join' && !p) {
+    const nm = String(d.n || '').trim().slice(0, 14), old = nm ? S.p.find(x => x.n === nm && x.id !== me.id && Date.now() - (H.ls[x.id] || 0) > 5000) : null;
+    if (old) { adopt(old.id, d.id.slice(0, 12)); return; }
+  }
   if (d.t === 'join') {
     if (!p && S.p.length < 10) S.p.push({ id: d.id.slice(0, 12), n: (String(d.n || '').trim().slice(0, 14)) || 'Spieler ' + (S.p.length + 1), sc: coins() && S.ph !== 'lobby' ? S.start : 0, pts: 0, made: 0, thr: 0, done: S.ph !== 'lobby', gain: 0, bet: null, ad: false, ok: null });
   }
@@ -86,9 +98,13 @@ function hostAct(d) {
     }
   }
   else if (d.t === 'bet') { if (S.ph === 'bet' && d.r === S.r && p.bet == null && p.sc > 0) { p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } }
-  else if (d.t === 'ans') { if (S.ph === 'quiz' && d.r === S.r && p.id === S.turn && !p.ad) { const fl = S.q && S.q.t === 'flag'; if (fl && !isPerm(d.i)) return; H.ans[p.id] = fl ? d.i.slice() : d.i | 0; if (fl) S.arr = d.i.slice(); p.ad = true; } }
+  else if (d.t === 'ans') { if (S.ph === 'quiz' && d.r === S.r && p.id === S.turn && !p.ad) { const fl = S.q && S.q.t === 'flag', sz = S.q && S.q.t === 'size'; if (fl && !isPerm(d.i)) return; H.ans[p.id] = fl ? d.i.slice() : sz ? clamp(+d.i || 0, 0.05, 5) : d.i | 0; if (fl) S.arr = d.i.slice(); if (sz) S.arr = H.ans[p.id]; p.ad = true; } }
   // Flagge: Zwischenstand, damit die Zuschauer live mitsehen
-  else if (d.t === 'arr') { if (S.ph === 'quiz' && d.r === S.r && p.id === S.turn && !p.ad && S.q && S.q.t === 'flag' && isPerm(d.o)) S.arr = d.o.slice(); }
+  else if (d.t === 'arr') {
+    if (S.ph === 'quiz' && d.r === S.r && p.id === S.turn && !p.ad && S.q) {
+      if (S.q.t === 'flag' && isPerm(d.o)) S.arr = d.o.slice(); else if (S.q.t === 'size' && isFinite(+d.o)) S.arr = clamp(+d.o, 0.05, 5); else return;
+    } else return;
+  }
   // Gemeinsame Runde: Ansage und Einsatz (die Ansage bleibt geheim, bis alle abgegeben haben)
   else if (d.t === 'gbid') { if (S.ph === 'gbid' && d.r === S.r && p.bet == null && !p.out) { H.calls[p.id] = { n: clamp(d.call | 0, 0, 999), at: H.cseq++ }; p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } }
   // Stechen: neue Ansage, mindestens so hoch wie die alte
@@ -103,6 +119,7 @@ function hostAct(d) {
     }
   }
   else if (d.t === 'gpz') { const a = d.a; if (S.ph === 'gpuz' && d.r === S.r && !p.out && !H.pzWin && S.g.pz && Array.isArray(a) && a.length === S.g.pz.c * S.g.pz.r && a.every((k, j) => k === j)) { H.pzWin = p.id; p.gv = true; } }
+  else if (d.t === 'gsz') { if (S.ph === 'gsz' && d.r === S.r && !p.out && !p.gv && isFinite(+d.u)) { H.sz[p.id] = { u: clamp(+d.u, 0.05, 5), at: H.cseq++ }; p.gv = true; } }
   else if (d.t === 'gstp') { if (S.ph === 'gstop' && d.r === S.r && !p.out && !p.gv && isFinite(+d.e)) { H.st[p.id] = { e: Math.round(clamp(+d.e, -60000, 60000)), at: H.cseq++ }; p.gv = true; } }
   // Zweierrunde: Einsatz der beiden, dann Wahl (die befragte Person sagt die Wahrheit, die beiden raten)
   else if (d.t === 'pbid') { if (S.ph === 'pbid' && d.r === S.r && S.pr && (p.id === S.pr.a || p.id === S.pr.b) && p.bet == null) { p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } }
@@ -212,13 +229,14 @@ function startGroup() {
   S.p.forEach(p => { p.out = p.sc <= 0; });
   const alive = S.p.filter(p => !p.out); if (!RULES.group || alive.length < 2) return false;
   resetRound(); S.p.forEach(p => { if (p.out) p.bet = 0; });
-  const kinds = ['call', 'chain', 'est', 'order', 'stop', 'puzzle'].filter(k => k !== H.gkind), kind = kinds[Math.floor(Math.random() * kinds.length)]; H.gkind = kind;
+  const kinds = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size'].filter(k => k !== H.gkind), kind = kinds[Math.floor(Math.random() * kinds.length)]; H.gkind = kind;
   H.calls = {}; H.cseq = 0; H.votes = {}; H.wv = {}; H.est = {};
   S.g = { kind, topic: '', who: null, n: 0, ok: null, y: 0, no: 0 }; S.turn = null; S.tw = []; S.cu = null; S.du = null; S.pr = null;
   if (kind === 'call') S.g.topic = draw(ANSAGEN, 'call');
   else if (kind === 'chain') { S.g.topic = 'Wortkette: ' + draw(WORTKETTE, 'chain'); S.g.start = alive[(S.r - 1) % alive.length].id; }
   else if (kind === 'order') { H.ordQ = draw(REIHENFOLGE, 'order'); S.g.topic = 'Reihenfolge'; }
   else if (kind === 'stop') S.g.topic = 'Stoppuhr';
+  else if (kind === 'size') S.g.topic = 'Größenvergleich';
   else if (kind === 'puzzle') {
     // 6 bis 12 Teile, das Motiv wird auf jedem Handy aus der Angabe gezeichnet
     const grid = [[3, 2], [4, 2], [3, 3], [4, 3]][Math.floor(Math.random() * 4)];
@@ -277,6 +295,11 @@ function pickQuestion() {
   const kinds = Object.keys(RULES.mix); let x = Math.random() * kinds.reduce((t, k) => t + RULES.mix[k], 0), kind = kinds[0];
   for (const k of kinds) { x -= RULES.mix[k]; if (x < 0) { kind = k; break; } }
   S.qa = -1; S.arr = null;
+  if (kind === 'size') {
+    // Größenvergleich: ein Objekt steht fest, das andere wird auf die richtige Größe gezogen
+    const z = sizePair(); H.qr = z.r; S.q = { t: 'size', f: 'Zieh ' + OBJ[z.b].akk + ' auf die richtige Größe.', a: z.a, b: z.b };
+    return;
+  }
   if (kind === 'memo') {
     // Farbe merken: eine Farbe und drei ähnliche Töne
     const h0 = Math.random() * 360, s0 = 0.55 + Math.random() * 0.35, l0 = 0.4 + Math.random() * 0.2;
@@ -323,10 +346,11 @@ function hostTick() {
     }
   } else if (S.ph === 'quiz') {
     if (over || !tp || tp.ad) {
-      const fl = S.q && S.q.t === 'flag';
+      const fl = S.q && S.q.t === 'flag', sz = S.q && S.q.t === 'size';
       // Flagge: Läuft die Zeit ab, zählt die Anordnung, die gerade liegt
-      S.qa = H.qr; S.pick = tp && H.ans[tp.id] != null ? H.ans[tp.id] : fl && isPerm(S.arr) ? S.arr : -1;
-      if (tp) { tp.ok = fl ? isPerm(S.pick) && S.pick.every((k, j) => S.q.parts[k] === H.qr[j]) : S.pick === H.qr; if (!tp.ok) settleTurn(tp); }
+      S.qa = H.qr; S.pick = tp && H.ans[tp.id] != null ? H.ans[tp.id] : fl && isPerm(S.arr) ? S.arr : sz && typeof S.arr === 'number' ? S.arr : -1;
+      // Größenvergleich: richtig ist, wer höchstens ein Viertel danebenliegt
+      if (tp) { tp.ok = fl ? isPerm(S.pick) && S.pick.every((k, j) => S.q.parts[k] === H.qr[j]) : sz ? S.pick > 0 && Math.abs(Math.log(S.pick / H.qr)) <= Math.log(RULES.sizeTol) : S.pick === H.qr; if (!tp.ok) settleTurn(tp); }
       setPhase('reveal', 3500);
     }
   } else if (S.ph === 'reveal') {
@@ -349,6 +373,9 @@ function hostTick() {
         const n = S.g.pz.c * S.g.pz.r; let o; do { o = Array.from({ length: n }, (_, k) => k).sort(() => Math.random() - 0.5); } while (o.every((k, j) => k === j) || (o.some((k, j) => k === j) && Math.random() < 0.9));
         S.g.pz.perm = o; H.pzWin = null; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gpuz', 120000);
       }
+      else if (S.g.kind === 'size') {
+        const z = sizePair(); H.szR = z.r; S.g.sz = { a: z.a, b: z.b }; S.g.q = 'Zieh ' + OBJ[z.b].akk + ' auf die richtige Größe.'; H.sz = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gsz', 30000);
+      }
       else if (S.g.kind === 'stop') {
         // Countdown von 8 bis 15 Sekunden, sichtbar sind nur die ersten drei Zahlen
         S.g.n = 8 + Math.floor(Math.random() * 8); H.st = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gstop', (S.g.n + 9) * 1000);
@@ -367,6 +394,14 @@ function hostTick() {
     // Wer zuerst fertig ist, gewinnt sofort
     if (H.pzWin) { S.g.who = H.pzWin; S.g.ok = true; S.turn = H.pzWin; setPhase('gres', 5000); }
     else if (over) { S.g.who = null; S.g.ok = false; S.turn = null; setPhase('gres', 4500); }
+  } else if (S.ph === 'gsz') {
+    const alive = S.p.filter(p => !p.out);
+    if (over || alive.every(p => p.gv)) {
+      const off = p => Math.abs(Math.log(H.sz[p.id].u / H.szR)), c = alive.filter(p => H.sz[p.id]).sort((a, b) => off(a) - off(b) || H.sz[a.id].at - H.sz[b.id].at);
+      S.g.ans = H.szR; S.p.forEach(p => { p.call = H.sz[p.id] ? H.sz[p.id].u : null; });
+      if (c.length) { S.g.who = c[0].id; S.g.ok = true; S.turn = c[0].id; setPhase('gres', 8000); }
+      else { S.g.who = null; S.g.ok = false; S.turn = null; setPhase('gres', 4500); }
+    }
   } else if (S.ph === 'gstop') {
     const alive = S.p.filter(p => !p.out);
     if (over || alive.every(p => p.gv)) {
@@ -482,7 +517,7 @@ function hostTick() {
 /* ---------- Mitspieler ---------- */
 export function joinGame(c) {
   ses.code = c; ses.isHost = false; ses.S = null; ses.H = null; ses.mode = 'game'; ses.joinedAt = Date.now(); lastSent = 0;
-  tab('co-join', c); enterRoom(c); hooks.ui();
+  tab('co-join', c); store('co-last', JSON.stringify({ c, t: Date.now() })); enterRoom(c); hooks.ui();
 }
 function clientTick() {
   const S = ses.S;
@@ -490,6 +525,8 @@ function clientTick() {
   const now = Date.now(); if (now - lastSent < 800) return; lastSent = now;
   const p = mine();
   if (!S || !p) { send('act', { t: 'join', id: me.id, n: me.name }); return; }
+  // Lebenszeichen, damit der Spielleiter weiß, dass dieser Platz besetzt ist
+  if (now - lastHb > 2400) { lastHb = now; send('act', { t: 'hb', id: me.id }); }
   if (S.ph === 'bet' && ses.my.bet != null && p.bet == null) send('act', { t: 'bet', id: me.id, r: S.r, v: ses.my.bet });
   if (S.ph === 'gbid' && ses.my.bet != null && p.bet == null) send('act', { t: 'gbid', id: me.id, r: S.r, call: ses.my.call, v: ses.my.bet });
   if (S.ph === 'dask' && S.du && S.du.a === me.id && ses.my.du != null) send('act', { t: 'dyes', id: me.id, r: S.r, v: ses.my.du });
@@ -497,6 +534,7 @@ function clientTick() {
   if (S.ph === 'gwin' && ses.my.vote != null && !p.gv) send('act', { t: 'gwv', id: me.id, r: S.r, w: ses.my.vote });
   if (S.ph === 'gord' && ses.my.ord != null && !p.gv) send('act', { t: 'gord', id: me.id, r: S.r, o: ses.my.ord });
   if (S.ph === 'gpuz' && ses.my.pz != null && !p.gv) send('act', { t: 'gpz', id: me.id, r: S.r, a: ses.my.pz });
+  if (S.ph === 'gsz' && ses.my.sz != null && !p.gv) send('act', { t: 'gsz', id: me.id, r: S.r, u: ses.my.sz });
   if (S.ph === 'gstop' && ses.my.stop != null && !p.gv) send('act', { t: 'gstp', id: me.id, r: S.r, e: ses.my.stop });
   if (S.ph === 'gest' && ses.my.est != null && !p.gv) send('act', { t: 'gest', id: me.id, r: S.r, n: ses.my.est });
   if (S.ph === 'pbid' && ses.my.bet != null && p.bet == null) send('act', { t: 'pbid', id: me.id, r: S.r, v: ses.my.bet });
@@ -516,7 +554,7 @@ export function quit() {
 export function sync() {
   const S = ses.S, p = mine(); if (!S) return;
   const tk = tkey(); let k = S.m + ':' + S.r + (S.g ? ':g' : S.pr ? ':p' : '');
-  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null, est: null, ord: null, stop: null, pz: null };
+  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null, est: null, ord: null, stop: null, pz: null, sz: null };
   if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== tk)) {
     const sits = coins() && !(S.tw || []).includes(me.id); k = tk;
     ses.T = { k, r: S.r, balls: coins() ? (S.cu || S.du ? 3 : 1) : S.balls, thr: 0, made: 0, pts: 0, streak: 0, mu: 0, done: sits };
@@ -556,3 +594,6 @@ export function sendOrder(o) { const S = ses.S; if (!S || S.ph !== 'gord' || ses
 export function sendStop(e) { const S = ses.S; if (!S || S.ph !== 'gstop' || ses.my.stop != null) return; ses.my.stop = Math.round(e); act({ t: 'gstp', r: S.r, e: ses.my.stop }); hooks.ui(); }
 export function cancelGroup() { const S = ses.S; if (!S || !ses.isHost) return; act({ t: 'gx', r: S.r }); hooks.ui(); }
 export function sendPuzzle(a) { const S = ses.S; if (!S || S.ph !== 'gpuz' || ses.my.pz != null) return; ses.my.pz = a.slice(); act({ t: 'gpz', r: S.r, a: ses.my.pz }); hooks.ui(); }
+// Größenvergleich: Zwischenstand für die Zuschauer (ohne die eigene Karte neu aufzubauen) und Abgabe in der gemeinsamen Runde
+export function sizeLive(u) { const S = ses.S; if (!S || S.ph !== 'quiz' || S.turn !== me.id || ses.my.ans != null) return; act({ t: 'arr', r: S.r, o: u }); }
+export function sendSize(u) { const S = ses.S; if (!S || S.ph !== 'gsz' || ses.my.sz != null) return; ses.my.sz = u; act({ t: 'gsz', r: S.r, u }); hooks.ui(); }

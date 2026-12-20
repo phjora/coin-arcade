@@ -1,12 +1,12 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
 // ein Bogen im Wisch gibt dem Ball Drall. Drei Aufstellungen: ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp } from '../util.js?v=261220-1838';
-import { sfx, buzz } from '../audio.js?v=261220-1838';
-import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1838';
+import { clamp } from '../util.js?v=261220-1854';
+import { sfx, buzz } from '../audio.js?v=261220-1854';
+import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1854';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
-const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP, YN = 146, YF = 56, KX = 3.4;
+const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;
 const sc = t => 1 / (1 + 1.7 * t), S1 = sc(1);
 const gy = t => YF + (YN - YF) * ((sc(t) - S1) / (1 - S1));
 const ku = t => KX * sc(t);                      // Bildschirm-Einheiten pro Bahn-Einheit in der Tiefe t
@@ -32,7 +32,7 @@ function layout() {
   } else {
     // Ein Pin, davor pendelt die Bande: Man muss die Lücke abpassen. Mit der Stufe pendelt sie schneller.
     pins = [{ x: (Math.random() * 2 - 1) * 6.5, y: 95 }]; x0 = Math.round((Math.random() * 2 - 1) * 6);
-    block = { x: 0, y: 53, mv: [5.2, 0.9 + 0.2 * (lvl - 1)] };
+    block = { x: 0, y: 53, mv: [4.2, 0.6 + 0.15 * (lvl - 1)] };
   }
   pins.forEach(p => { p.down = false; p.fall = 0; p.dir = 0; });
 }
@@ -70,21 +70,17 @@ function drawBall(x, y, r, rot, g, alpha) {
   cx.strokeStyle = '#0d0b1e'; cx.lineWidth = Math.max(0.35, r * 0.1); cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.stroke();
   cx.restore();
 }
+// Pixel-Pin aus Rechtecken: Fuß, Bauch, Hals mit zwei Ringen, Kopf
 function drawPin(p) {
-  const k = ku(p.y / 100), x = sx(p.x, p.y), y = sy(p.y), w = 4 * k, hh = 12 * k;
+  const k = ku(p.y / 100), x = sx(p.x, p.y), y = sy(p.y), u = 12 * k / 16;
   cx.save(); cx.translate(x, y);
   if (p.down) { cx.rotate(p.dir * Math.min(1, p.fall * 4) * 1.45); cx.globalAlpha = clamp(1.6 - p.fall * 1.4, 0, 1); }
-  else { cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(0, 0, w * 0.55, w * 0.16, 0, 0, 7); cx.fill(); }
-  // Klassische Pin-Silhouette: schmaler Fuß, Bauch, Taille, runder Kopf
-  const side = m => { cx.bezierCurveTo(m * 0.66 * w, -0.16 * hh, m * 0.6 * w, -0.5 * hh, m * 0.2 * w, -0.68 * hh); cx.bezierCurveTo(m * 0.1 * w, -0.76 * hh, m * 0.34 * w, -0.84 * hh, m * 0.26 * w, -0.93 * hh); };
-  cx.beginPath(); cx.moveTo(-0.26 * w, 0); side(-1); cx.bezierCurveTo(-0.2 * w, -1.03 * hh, 0.2 * w, -1.03 * hh, 0.26 * w, -0.93 * hh);
-  cx.bezierCurveTo(0.34 * w, -0.84 * hh, 0.1 * w, -0.76 * hh, 0.2 * w, -0.68 * hh); cx.bezierCurveTo(0.6 * w, -0.5 * hh, 0.66 * w, -0.16 * hh, 0.26 * w, 0); cx.closePath();
-  cx.fillStyle = '#f4f1ff'; cx.fill();
-  cx.save(); cx.clip();
-  cx.fillStyle = 'rgba(13,11,30,.16)'; cx.fillRect(0.12 * w, -hh * 1.1, w, hh * 1.2);                 // Schattenseite
-  cx.fillStyle = '#ff2e88'; cx.fillRect(-w, -0.79 * hh, 2 * w, 0.04 * hh); cx.fillRect(-w, -0.71 * hh, 2 * w, 0.04 * hh); // zwei Ringe am Hals
-  cx.restore();
-  cx.strokeStyle = '#0d0b1e'; cx.lineWidth = Math.max(0.3, 0.12 * k); cx.stroke();
+  else { cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(0, 0, 3 * u, 0.8 * u, 0, 0, 7); cx.fill(); }
+  const R = (a, b, w, hh, c) => { cx.fillStyle = c; cx.fillRect(a * u, -b * u, w * u, hh * u); };
+  R(-2, 1, 4, 1, '#f4f1ff'); R(-3, 7, 6, 6, '#f4f1ff'); R(-2, 9, 4, 2, '#f4f1ff');     // Fuß, Bauch, Schulter
+  R(-1, 12, 2, 3, '#f4f1ff'); R(-2, 15, 4, 3, '#f4f1ff'); R(-1, 16, 2, 1, '#f4f1ff'); // Hals, Kopf
+  R(-1, 10, 2, 0.7, '#ff2e88'); R(-1, 11.4, 2, 0.7, '#ff2e88');                        // zwei Ringe
+  R(1.6, 7, 1.4, 6, '#c9c5e6'); R(0.8, 15, 1.2, 3, '#c9c5e6');                         // Schattenkante
   cx.restore();
 }
 
@@ -133,7 +129,7 @@ export const bowling = {
     let t0 = (m.x - a.x) / Math.max(3, a.y - m.y), t1 = (b.x - m.x) / Math.max(3, m.y - b.y);
     if (s.length < 5 || m === b) t0 = t1 = (b.x - a.x) / Math.max(3, up);
     t0 = clamp(t0, -1, 1); t1 = clamp(t1, -1.4, 1.4);
-    const pw = clamp((sp - 200) / 800, 0, 1), shot = { x0, a: t0 * 50, c: clamp(t1 - t0, -1.2, 1.2) * 56 * (1.3 - 0.6 * pw), p: pw };
+    const pw = clamp((sp - 200) / 800, 0, 1), shot = { x0, a: t0 * 38, c: clamp(t1 - t0, -1.2, 1.2) * 46 * (1.3 - 0.6 * pw), p: pw };
     hinted = true; armed = false; kick(shot, gold, true, false); buzz(12);
     emit('launch', Object.assign(layData(), { lay: 0, a: shot.a, c: shot.c, p: shot.p }));
   },
@@ -159,7 +155,7 @@ export const bowling = {
       if (!b.gut) { b.x = b.x0 + b.a * b.s + 0.5 * b.c * b.s * b.s; if (Math.abs(b.x) > HW - 0.4) { b.gut = Math.sign(b.x); b.why = 'Rinne'; if (!b.quiet) sfx.floor(); } }
       if (b.gut) b.x = b.gut * (HW + 1.5);
       else {
-        if (block && Math.abs(y - (block.y + 3)) < 3 + RB * 0.8 && Math.abs(b.x - blockX()) < 2.2 + RB * 0.8) { b.why = 'Bande'; if (!b.quiet) { sfx.board(); fx.shake = 2; if (b.own) buzz(25); } finish(b, o); return; }
+        if (block && Math.abs(y - (block.y + 3)) < 3 + RB * 0.8 && Math.abs(b.x - blockX()) < 1.9 + RB * 0.7) { b.why = 'Bande'; if (!b.quiet) { sfx.board(); fx.shake = 2; if (b.own) buzz(25); } finish(b, o); return; }
         for (const p of pins) {
           if (p.down || Math.hypot(b.x - p.x, y - p.y) > HIT) continue;
           const d = b.x - p.x, dir = d > 0 ? -1 : 1; knock(p, dir, b);
@@ -184,11 +180,13 @@ export const bowling = {
       drawBall(X, Y - r, r, ball.rot, ball.g, fade);
     };
     if (ball && block && ballT * 100 > block.y + 3) drawB();
-    if (block) { // Bande: Klotz quer auf der Bahn
-      const k = ku(block.y / 100), a = sx(blockX() - 2.2, block.y), b = sx(blockX() + 2.2, block.y), y = sy(block.y), hh = 5 * k;
-      cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse((a + b) / 2, y, (b - a) * 0.6, 1.2 * k, 0, 0, 7); cx.fill();
-      cx.fillStyle = '#0d0b1e'; cx.fillRect(a, y - hh, b - a, hh); cx.strokeStyle = '#2de2e6'; cx.lineWidth = 0.9; cx.strokeRect(a, y - hh, b - a, hh);
-      cx.fillStyle = '#f9f871'; for (let i = 0; i < 3; i++) cx.fillRect(a + (b - a) * (0.14 + i * 0.3), y - hh * 0.62, (b - a) * 0.14, hh * 0.24);
+    if (block) { // Bande: Absperrung mit Warnstreifen auf zwei Füßen
+      const k = ku(block.y / 100), a = sx(blockX() - 2.2, block.y), b = sx(blockX() + 2.2, block.y), y = sy(block.y), w = b - a, u = w / 12;
+      cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse((a + b) / 2, y, w * 0.6, 1.1 * k, 0, 0, 7); cx.fill();
+      cx.fillStyle = '#8f8ab8'; cx.fillRect(a + u, y - 3 * u, u, 3 * u); cx.fillRect(b - 2 * u, y - 3 * u, u, 3 * u);   // Füße
+      cx.fillRect(a, y - u * 0.8, 3 * u, u * 0.8); cx.fillRect(b - 3 * u, y - u * 0.8, 3 * u, u * 0.8);
+      for (let i = 0; i < 12; i++) { cx.fillStyle = (i >> 1) % 2 ? '#ff2e88' : '#f9f871'; cx.fillRect(a + i * u, y - 6 * u, u + 0.05, 3 * u); } // Warnbalken
+      cx.fillStyle = '#0d0b1e'; cx.fillRect(a, y - 6.5 * u, w, 0.5 * u); cx.fillRect(a, y - 3 * u, w, 0.5 * u);
     }
     if (ball && !(block && ballT * 100 > block.y + 3)) drawB();
     const still = (armed || ghost) && !ball;

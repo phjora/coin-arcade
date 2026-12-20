@@ -173,3 +173,7 @@ select.field{font-size:15px;padding:11px 8px}
 .opt.sw.sel{outline:4px solid var(--go);outline-offset:2px}
 .opt.sw.good{outline:5px solid var(--go);outline-offset:2px}
 .opt.sw.wrong{outline:5px solid var(--pink);outline-offset:2px;text-decoration:none}
+
+/* Größenvergleich */
+.szcv{flex:0 0 auto;width:100%;height:auto;background:var(--wall2);border:2px solid var(--cyan);display:block}
+.szcv.live{touch-action:none;cursor:ns-resize;border-color:var(--go)}
