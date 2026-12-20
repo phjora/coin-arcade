@@ -12,7 +12,7 @@ export const RULES = {
   // Wurf verfehlt nach richtiger Antwort = Einsatz weg. Auszahlung je Minispiel: siehe settleTurn in session.js.
   // Wie oft welche Fragenart kommt (Anteile): normale Quizfrage, Emoji-Rätsel, Flaggen-Puzzle, Markenfarben, Farbe merken, Drei Aussagen, Buchstabensalat.
   // Der Größenvergleich läuft nur als gemeinsame Runde (wer am nächsten dran ist, gewinnt). Mit size: 0.1 käme er auch als Einzelfrage
-  mix: { normal: 0.26, emoji: 0.2, flag: 0.12, brand: 0.1, memo: 0.12, tf: 0.1, word: 0.1 },
+  mix: { normal: 0.2, emoji: 0.14, flag: 0.1, brand: 0.08, memo: 0.1, tf: 0.1, word: 0.08, odd: 0.08, gone: 0.06, cups: 0.06 },
   // Gemeinsame Runde nach jeder Runde: Ansage und Einsatz, der Höchste muss aufzählen
   group: true, groupBidSecs: 45, groupSecs: 60,
   // Zweierrunde der beiden Letzten zur Halbzeit (ab drei Spielern)

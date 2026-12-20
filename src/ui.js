@@ -1,14 +1,14 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261220-2112';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-2112';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261220-2112';
-import { RULES, GAME_IDS } from './config.js?v=261220-2112';
-import { GAMES, SOON } from './games/index.js?v=261220-2112';
-import { OBJ, drawObj } from './sketch.js?v=261220-2112';
-import { PUZZLE } from '../data/puzzle.js?v=261220-2112';
-import { GRENZE } from '../data/orte.js?v=261220-2112';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-2112';
-import { confettiRain, fx } from './stage.js?v=261220-2112';
+import { $, h, clamp, store } from './util.js?v=261220-2123';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-2123';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261220-2123';
+import { RULES, GAME_IDS } from './config.js?v=261220-2123';
+import { GAMES, SOON } from './games/index.js?v=261220-2123';
+import { OBJ, drawObj } from './sketch.js?v=261220-2123';
+import { PUZZLE } from '../data/puzzle.js?v=261220-2123';
+import { GRENZE } from '../data/orte.js?v=261220-2123';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-2123';
+import { confettiRain, fx } from './stage.js?v=261220-2123';
 
 let prac = null;
 let ctx = {};
@@ -617,6 +617,63 @@ function buildFlag(kids, q, reveal, mineNow) {
 }
 // Farbe merken: Die Farbe ist zweieinhalb Sekunden zu sehen, dann kommen die vier Töne zur Auswahl
 let memoKey = '', memoT0 = 0;
+// Was fehlt? Raster aus gezeichneten Objekten; mark hebt das fehlende in der Auflösung hervor
+function objGrid(ids, mark) {
+  const c = document.createElement('canvas'), W = 330, H = ids.length > 3 ? 200 : 100, D = 2; c.width = W * D; c.height = H * D; c.className = 'szcv';
+  const g = c.getContext('2d'); g.setTransform(D, 0, 0, D, 0, 0);
+  ids.forEach((id, i) => {
+    const cx = 55 + (i % 3) * 110, base = 88 + Math.floor(i / 3) * 100, o = OBJ[id], hpx = Math.min(70, 92 / Math.max(0.3, o.w));
+    if (id === mark) { g.fillStyle = 'rgba(249,248,113,.14)'; g.fillRect(cx - 52, base - 82, 104, 92); g.strokeStyle = '#f9f871'; g.lineWidth = 2; g.strokeRect(cx - 52, base - 82, 104, 92); }
+    drawObj(g, id, cx, base, hpx, id === mark ? '#f9f871' : '#2de2e6', 2.5);
+  });
+  return c;
+}
+let goneKey = '', goneT0 = 0;
+function goneHold(S, q, kids) {
+  const k = S.m + ':' + S.r + ':' + S.turn;
+  if (goneKey !== k) { goneKey = k; goneT0 = performance.now(); setTimeout(() => { lastKey = ''; ui(); }, 4100); }
+  if (performance.now() - goneT0 >= 4000) return false;
+  kids.push(objGrid(q.show, null), h('p', 'small', 'Gleich verschwinden sie.'));
+  return true;
+}
+// Hütchenspiel: Der Becher hebt sich kurz, dann werden die Plätze getauscht. Danach tippt man den Becher an.
+let cupsKey = '', cupsT0 = 0;
+function buildCups(kids, q, reveal, mineNow, pick) {
+  const S = ses.S, k = S.m + ':' + S.r + ':' + S.turn; if (cupsKey !== k) { cupsKey = k; cupsT0 = performance.now(); }
+  const c = document.createElement('canvas'), W = 330, H = 170, D = 2; c.width = W * D; c.height = H * D; c.className = 'szcv';
+  const g = c.getContext('2d'), SX = [65, 165, 265], SHOW = 1300, DOWN = 400, total = SHOW + DOWN + q.sw.length * q.ms, hint = h('p', 'small', '');
+  const cup = (x, lift, hi) => {
+    const y = 128 - lift; g.fillStyle = hi ? '#f9f871' : '#ff2e88'; g.fillRect(x - 24, y - 60, 48, 12); g.fillRect(x - 29, y - 48, 58, 16); g.fillRect(x - 34, y - 32, 68, 32);
+    g.fillStyle = hi ? '#a8a53f' : '#b01f5f'; g.fillRect(x - 34, y - 8, 68, 8); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x - 18, y - 54, 6, 40);
+  };
+  const coin = x => { g.fillStyle = '#a8a53f'; g.fillRect(x - 13, 108, 26, 20); g.fillStyle = '#f9f871'; g.fillRect(x - 10, 111, 20, 14); };
+  const paint = () => {
+    const t = reveal ? total + 1 : performance.now() - cupsT0;
+    g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H); g.fillStyle = '#2de2e6'; g.fillRect(14, 130, W - 28, 4);
+    if (reveal) {
+      if (S.qa >= 0) coin(SX[S.qa]);
+      SX.forEach((x, i) => cup(x, i === S.qa ? 46 : 0, i === S.pick)); return false;
+    }
+    if (t < SHOW + DOWN) { const lift = t < SHOW ? 46 : 46 * (1 - (t - SHOW) / DOWN); coin(SX[q.c]); SX.forEach((x, i) => cup(x, i === q.c ? lift : 0, false)); return true; }
+    if (t < total) {
+      const n = Math.floor((t - SHOW - DOWN) / q.ms), f = (t - SHOW - DOWN) / q.ms - n, [a, b] = q.sw[n], e = f * f * (3 - 2 * f), arc = Math.sin(f * Math.PI) * 16;
+      SX.forEach((x, i) => { if (i === a) cup(x + (SX[b] - x) * e, arc, false); else if (i === b) cup(x + (SX[a] - x) * e, -arc * 0.5, false); else cup(x, 0, false); });
+      return true;
+    }
+    SX.forEach((x, i) => cup(x, 0, i === pick)); return false;
+  };
+  const ready = () => reveal || performance.now() - cupsT0 >= total;
+  const text = () => { hint.textContent = reveal ? '' : !ready() ? 'Augen auf den Becher …' : pick != null ? 'Getippt.' : mineNow ? 'Tipp auf einen Becher.' : 'Wo liegt er?'; };
+  const loop = () => { const more = paint(); text(); if (more && (c.isConnected || performance.now() - cupsT0 < 400)) requestAnimationFrame(loop); };
+  paint(); text(); requestAnimationFrame(loop);
+  // Auch ohne laufende Animation (Karte im Hintergrund) am Ende einmal neu zeichnen
+  if (!reveal) setTimeout(() => { if (c.isConnected) { paint(); text(); } }, Math.max(0, total - (performance.now() - cupsT0)) + 60);
+  if (!reveal && mineNow && pick == null) {
+    c.classList.add('live'); c.style.cursor = 'pointer';
+    c.onpointerdown = e => { if (!ready()) return; const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W; let i = 0; SX.forEach((sx, j) => { if (Math.abs(sx - x) < Math.abs(SX[i] - x)) i = j; }); audio(); sfx.thunk(); buzz(20); answer(i); };
+  }
+  kids.push(c, hint);
+}
 function memoHold(S, q, kids) {
   const k = S.m + ':' + S.r + ':' + S.turn;
   if (memoKey !== k) { memoKey = k; memoT0 = performance.now(); setTimeout(() => { lastKey = ''; ui(); }, 2600); }
@@ -650,11 +707,13 @@ function buildQuiz(kids, p, reveal) {
   kids.push(h('p', 'small', 'Runde ' + S.r + ' von ' + S.n + ' · Einsatz ' + C(tp ? tp.bet || 0 : 0)));
   kids.unshift(turnBar()); kids.push(h('h3', 'q', q.f)); if (q.e) kids.push(h('div', 'emo', q.e));
   const pick = reveal ? S.pick : (mineNow ? ses.my.ans : null);
-  if (q.t === 'flag') buildFlag(kids, q, reveal, mineNow);
+  if (q.t === 'gone') { if (!reveal && goneHold(S, q, kids)) return; kids.push(objGrid(reveal ? q.show : q.left, reveal && S.qa >= 0 ? q.ids[S.qa] : null)); }
+  if (q.t === 'cups') buildCups(kids, q, reveal, mineNow, pick);
+  else if (q.t === 'flag') buildFlag(kids, q, reveal, mineNow);
   else if (q.t === 'size') buildSizeQ(kids, q, reveal, mineNow);
   else if (q.t === 'tf') buildTf(kids, q, reveal, mineNow);
   else if (q.t === 'memo' && !reveal && memoHold(S, q, kids)) return;
-  else q.a.forEach((t, i) => {
+  else if (q.t !== 'cups') q.a.forEach((t, i) => {
     const b = h('button', 'opt' + (pick === i ? ' sel' : '') + (reveal && i === S.qa ? ' good' : '') + (reveal && pick === i && i !== S.qa ? ' wrong' : ''), t);
     if (q.t === 'memo') { b.textContent = reveal && i === S.qa ? '✓' : reveal && pick === i ? '✕' : ''; b.style.background = t; b.classList.add('sw'); }
     b.type = 'button'; b.disabled = reveal || !mineNow || pick != null;
@@ -662,6 +721,7 @@ function buildQuiz(kids, p, reveal) {
     kids.push(b);
   });
   if (!reveal) return;
+  if (q.why) kids.push(h('p', 'small', q.why));
   const ok = tp && tp.ok, bet = tp ? tp.bet || 0 : 0, none = S.pick === -1;
   if (mineNow) kids.push(h('p', ok ? 'good' : 'bad', ok ? 'Richtig! Du darfst werfen.' : (none ? 'Keine Antwort. ' : 'Falsch. ') + C(bet) + (bet === 1 ? ' ist weg.' : ' sind weg.')));
   else kids.push(h('p', ok ? 'good' : 'bad', (tp ? tp.n : '?') + (ok ? ' liegt richtig und darf werfen.' : (none ? ' hat nicht geantwortet. ' : ' liegt falsch. ') + C(bet) + (bet === 1 ? ' ist weg.' : ' sind weg.'))));

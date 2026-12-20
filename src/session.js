@@ -1,26 +1,27 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-2112';
-import { connect, netKind } from './transport.js?v=261220-2112';
-import { RULES, GAME_IDS } from './config.js?v=261220-2112';
-import { FRAGEN } from '../data/fragen.js?v=261220-2112';
-import { EMOJI } from '../data/emoji.js?v=261220-2112';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-2112';
-import { WORTKETTE } from '../data/wortkette.js?v=261220-2112';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261220-2112';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-2112';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-2112';
-import { PUZZLE } from '../data/puzzle.js?v=261220-2112';
-import { MARKEN } from '../data/marken.js?v=261220-2112';
-import { OBJ, sizePair } from './sketch.js?v=261220-2112';
-import { AUSSAGEN } from '../data/aussagen.js?v=261220-2112';
-import { WOERTER } from '../data/woerter.js?v=261220-2112';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-2112';
-import { ORTE } from '../data/orte.js?v=261220-2112';
+import { store, tab, clamp } from './util.js?v=261220-2123';
+import { connect, netKind } from './transport.js?v=261220-2123';
+import { RULES, GAME_IDS } from './config.js?v=261220-2123';
+import { FRAGEN } from '../data/fragen.js?v=261220-2123';
+import { EMOJI } from '../data/emoji.js?v=261220-2123';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-2123';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-2123';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-2123';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-2123';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-2123';
+import { PUZZLE } from '../data/puzzle.js?v=261220-2123';
+import { MARKEN } from '../data/marken.js?v=261220-2123';
+import { OBJ, sizePair } from './sketch.js?v=261220-2123';
+import { AUSSAGEN } from '../data/aussagen.js?v=261220-2123';
+import { WOERTER } from '../data/woerter.js?v=261220-2123';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-2123';
+import { ORTE } from '../data/orte.js?v=261220-2123';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261220-2123';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
-const LISTS = { normal: FRAGEN, emoji: EMOJI, flag: FLAGGEN, brand: MARKEN };
+const LISTS = { normal: FRAGEN, emoji: EMOJI, flag: FLAGGEN, brand: MARKEN, odd: PASSTNICHT.map(x => ({ f: 'Was passt nicht dazu?', a: x.a, r: x.r, w: x.w })) };
 // Gültige Anordnung der Teile der aktuellen Sortierfrage (Flagge oder Markenfarben)
 const isPerm = o => { const q = ses.S && ses.S.q, n = q && q.parts ? q.parts.length : 3; return Array.isArray(o) && o.length === n && new Set(o).size === n && o.every(k => Number.isInteger(k) && k >= 0 && k < n); };
 
@@ -235,7 +236,7 @@ function qstat(id, ok) {
 }
 export function questionStats() {
   let q = {}; try { q = JSON.parse(store('co-qstats') || '{}') || {}; } catch (e) {}
-  const names = { 'q-normal': ['Quiz', x => x.f], 'q-emoji': ['Emoji', x => x.e], 'q-flag': ['Flagge', x => x.wo], 'q-brand': ['Farben', x => x.f], 'q-word': ['Wort', x => x.w] }, lists = { 'q-normal': FRAGEN, 'q-emoji': EMOJI, 'q-flag': FLAGGEN, 'q-brand': MARKEN, 'q-word': WOERTER };
+  const names = { 'q-normal': ['Quiz', x => x.f], 'q-emoji': ['Emoji', x => x.e], 'q-flag': ['Flagge', x => x.wo], 'q-brand': ['Farben', x => x.f], 'q-word': ['Wort', x => x.w], 'q-odd': ['Passt nicht', x => x.a.join(', ')] }, lists = { 'q-odd': PASSTNICHT, 'q-normal': FRAGEN, 'q-emoji': EMOJI, 'q-flag': FLAGGEN, 'q-brand': MARKEN, 'q-word': WOERTER };
   return Object.keys(q).map(id => { const k = id.slice(0, id.lastIndexOf(':')), i = +id.slice(id.lastIndexOf(':') + 1), it = lists[k] && lists[k][i]; return it ? { kind: names[k][0], label: names[k][1](it), n: q[id][0], ok: q[id][1] } : null; }).filter(Boolean);
 }
 const refund = () => ses.S.p.forEach(p => { p.sc += p.bet || 0; p.bet = 0; });
@@ -379,7 +380,21 @@ function pickQuestion() {
   // Erst die Fragenart nach Gewicht auslosen, dann daraus eine Frage, die auf diesem Gerät noch nicht dran war
   // Die Fragenart gilt für die ganze Runde: Alle bekommen dieselbe Art, nur eine andere Frage
   const kind = H.rkind || pickKind(); H.qid = null;
-  S.qa = -1; S.arr = null;
+  S.qa = -1; S.arr = null; H.why = '';
+  if (kind === 'gone') {
+    // Was fehlt? Sechs Bilder kurz zeigen, dann fehlt eines. Zur Wahl stehen das fehlende und drei, die nie zu sehen waren.
+    const ids = Object.keys(OBJ).sort(() => Math.random() - 0.5), show = ids.slice(0, 6), miss = show[Math.floor(Math.random() * 6)];
+    const opts = [miss].concat(ids.slice(6, 9)).sort(() => Math.random() - 0.5);
+    H.qr = opts.indexOf(miss); S.q = { t: 'gone', f: 'Merk dir die sechs Bilder. Welches fehlt danach?', show, left: show.filter(x => x !== miss).sort(() => Math.random() - 0.5), ids: opts, a: opts.map(x => OBJ[x].n) };
+    return;
+  }
+  if (kind === 'cups') {
+    // Hütchenspiel: Der Coin liegt unter einem von drei Bechern, dann werden Plätze getauscht
+    const c = Math.floor(Math.random() * 3), n = 5 + Math.floor(Math.random() * 3), sw = []; let pos = c, last = -1;
+    for (let i = 0; i < n; i++) { let k; do { k = Math.floor(Math.random() * 3); } while (k === last); last = k; const pair = [[0, 1], [1, 2], [0, 2]][k]; sw.push(pair); if (pos === pair[0]) pos = pair[1]; else if (pos === pair[1]) pos = pair[0]; }
+    H.qr = pos; S.q = { t: 'cups', f: 'Unter welchem Becher liegt der Coin?', c, sw, ms: 430 - n * 10, a: ['Links', 'Mitte', 'Rechts'] };
+    return;
+  }
   if (kind === 'tf') {
     // Drei Aussagen: jede wahr oder falsch, alle drei müssen stimmen
     const three_ = [draw(AUSSAGEN, 'q-tf'), draw(AUSSAGEN, 'q-tf'), draw(AUSSAGEN, 'q-tf')];
@@ -412,7 +427,7 @@ function pickQuestion() {
   } else {
     // Antworten mischen, damit die richtige nicht immer an derselben Stelle steht
     const o = q.a.map((_, k) => k).sort(() => Math.random() - 0.5);
-    H.qr = o.indexOf(q.r); S.q = { t: 'mc', f: q.f, a: o.map(k => q.a[k]), e: q.e || '' };
+    H.qr = o.indexOf(q.r); S.q = { t: 'mc', f: q.f, a: o.map(k => q.a[k]), e: q.e || '' }; H.why = q.w || '';
   }
 }
 // Duell: Punkte der Runde gutschreiben
@@ -446,7 +461,7 @@ function hostTick() {
     if (over || !tp || tp.ad) {
       const fl = S.q && S.q.t === 'flag', sz = S.q && S.q.t === 'size', tf = S.q && S.q.t === 'tf';
       // Flagge: Läuft die Zeit ab, zählt die Anordnung, die gerade liegt
-      S.qa = H.qr; S.pick = tp && H.ans[tp.id] != null ? H.ans[tp.id] : fl && isPerm(S.arr) ? S.arr : sz && typeof S.arr === 'number' ? S.arr : -1;
+      S.qa = H.qr; if (H.why && S.q) S.q.why = H.why; S.pick = tp && H.ans[tp.id] != null ? H.ans[tp.id] : fl && isPerm(S.arr) ? S.arr : sz && typeof S.arr === 'number' ? S.arr : -1;
       // Größenvergleich als Einzelfrage (derzeit nicht im Mix): richtig ist, wer höchstens ein Drittel danebenliegt
       if (tp) { tp.ok = tf ? Array.isArray(S.pick) && S.pick.every((v, j) => v === H.qr[j]) : fl ? isPerm(S.pick) && S.pick.every((k, j) => S.q.parts[k] === H.qr[j]) : sz ? S.pick > 0 && Math.abs(Math.log(S.pick / H.qr)) <= Math.log(RULES.sizeTol) : S.pick === H.qr; if (!tp.ok) settleTurn(tp); if (H.qid) qstat(H.qid, tp.ok); }
       setPhase('reveal', 3500);
