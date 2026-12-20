@@ -1,2 +1,2 @@
 // Wird von tools/stamp.mjs bei jeder Veröffentlichung neu gesetzt.
-export const VERSION = '261220-1758';
+export const VERSION = '261220-1821';

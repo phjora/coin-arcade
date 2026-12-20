@@ -1,16 +1,17 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1758';
-import { connect, netKind } from './transport.js?v=261220-1758';
-import { RULES, GAME_IDS } from './config.js?v=261220-1758';
-import { FRAGEN } from '../data/fragen.js?v=261220-1758';
-import { EMOJI } from '../data/emoji.js?v=261220-1758';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1758';
-import { WORTKETTE } from '../data/wortkette.js?v=261220-1758';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1758';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1758';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1758';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1758';
+import { store, tab, clamp } from './util.js?v=261220-1821';
+import { connect, netKind } from './transport.js?v=261220-1821';
+import { RULES, GAME_IDS } from './config.js?v=261220-1821';
+import { FRAGEN } from '../data/fragen.js?v=261220-1821';
+import { EMOJI } from '../data/emoji.js?v=261220-1821';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1821';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-1821';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1821';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1821';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1821';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1821';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1821';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // k = Topf für die Gewichtung (RULES.mix)
@@ -99,6 +100,7 @@ function hostAct(d) {
       H.oa[p.id] = { ok: o.every((k, j) => S.g.items[k] === H.ordQ.o[j]), at: H.cseq++ }; p.gv = true;
     }
   }
+  else if (d.t === 'gpz') { const a = d.a; if (S.ph === 'gpuz' && d.r === S.r && !p.out && !H.pzWin && S.g.pz && Array.isArray(a) && a.length === S.g.pz.c * S.g.pz.r && a.every((k, j) => k === j)) { H.pzWin = p.id; p.gv = true; } }
   else if (d.t === 'gstp') { if (S.ph === 'gstop' && d.r === S.r && !p.out && !p.gv && isFinite(+d.e)) { H.st[p.id] = { e: Math.round(clamp(+d.e, -60000, 60000)), at: H.cseq++ }; p.gv = true; } }
   // Zweierrunde: Einsatz der beiden, dann Wahl (die befragte Person sagt die Wahrheit, die beiden raten)
   else if (d.t === 'pbid') { if (S.ph === 'pbid' && d.r === S.r && S.pr && (p.id === S.pr.a || p.id === S.pr.b) && p.bet == null) { p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } }
@@ -196,13 +198,18 @@ function startGroup() {
   S.p.forEach(p => { p.out = p.sc <= 0; });
   const alive = S.p.filter(p => !p.out); if (!RULES.group || alive.length < 2) return false;
   resetRound(); S.p.forEach(p => { if (p.out) p.bet = 0; });
-  const kinds = ['call', 'chain', 'est', 'order', 'stop'].filter(k => k !== H.gkind), kind = kinds[Math.floor(Math.random() * kinds.length)]; H.gkind = kind;
+  const kinds = ['call', 'chain', 'est', 'order', 'stop', 'puzzle'].filter(k => k !== H.gkind), kind = kinds[Math.floor(Math.random() * kinds.length)]; H.gkind = kind;
   H.calls = {}; H.cseq = 0; H.votes = {}; H.wv = {}; H.est = {};
   S.g = { kind, topic: '', who: null, n: 0, ok: null, y: 0, no: 0 }; S.turn = null; S.tw = []; S.cu = null; S.du = null; S.pr = null;
   if (kind === 'call') S.g.topic = draw(ANSAGEN, 'call');
   else if (kind === 'chain') { S.g.topic = 'Wortkette: ' + draw(WORTKETTE, 'chain'); S.g.start = alive[(S.r - 1) % alive.length].id; }
   else if (kind === 'order') { H.ordQ = draw(REIHENFOLGE, 'order'); S.g.topic = 'Reihenfolge'; }
   else if (kind === 'stop') S.g.topic = 'Stoppuhr';
+  else if (kind === 'puzzle') {
+    // 6 bis 12 Teile, das Motiv wird auf jedem Handy aus der Angabe gezeichnet
+    const grid = [[3, 2], [4, 2], [3, 3], [4, 3]][Math.floor(Math.random() * 4)];
+    S.g.topic = 'Puzzle'; S.g.pz = { c: grid[0], r: grid[1], pic: Math.floor(Math.random() * PUZZLE.length), perm: null };
+  }
   else { H.estQ = draw(SCHAETZEN, 'est'); S.g.topic = 'Schätzfrage'; }
   setPhase('gbid', RULES.groupBidSecs * 1000); return true;
 }
@@ -317,6 +324,10 @@ function hostTick() {
         const q = H.ordQ; let o; do { o = [0, 1, 2, 3].sort(() => Math.random() - 0.5); } while (o.every((k, j) => k === j));
         S.g.q = q.f; S.g.items = o.map(k => q.o[k]); H.oa = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gord', 35000);
       }
+      else if (S.g.kind === 'puzzle') {
+        const n = S.g.pz.c * S.g.pz.r; let o; do { o = Array.from({ length: n }, (_, k) => k).sort(() => Math.random() - 0.5); } while (o.every((k, j) => k === j) || (o.some((k, j) => k === j) && Math.random() < 0.9));
+        S.g.pz.perm = o; H.pzWin = null; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gpuz', 120000);
+      }
       else if (S.g.kind === 'stop') {
         // Countdown von 8 bis 15 Sekunden, sichtbar sind nur die ersten drei Zahlen
         S.g.n = 8 + Math.floor(Math.random() * 8); H.st = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gstop', (S.g.n + 9) * 1000);
@@ -331,6 +342,10 @@ function hostTick() {
       if (ok.length) { S.g.who = ok[0].id; S.g.ok = true; S.turn = ok[0].id; setPhase('gres', 7000); }
       else { S.g.who = null; S.g.ok = false; S.turn = null; setPhase('gres', 6000); }
     }
+  } else if (S.ph === 'gpuz') {
+    // Wer zuerst fertig ist, gewinnt sofort
+    if (H.pzWin) { S.g.who = H.pzWin; S.g.ok = true; S.turn = H.pzWin; setPhase('gres', 5000); }
+    else if (over) { S.g.who = null; S.g.ok = false; S.turn = null; setPhase('gres', 4500); }
   } else if (S.ph === 'gstop') {
     const alive = S.p.filter(p => !p.out);
     if (over || alive.every(p => p.gv)) {
@@ -459,6 +474,7 @@ function clientTick() {
   if (S.ph === 'gtie' && S.g && ses.my.tie && ses.my.tie.k === S.g.tr && !p.gt) send('act', { t: 'gtie', id: me.id, r: S.r, k: S.g.tr, call: ses.my.tie.n });
   if (S.ph === 'gwin' && ses.my.vote != null && !p.gv) send('act', { t: 'gwv', id: me.id, r: S.r, w: ses.my.vote });
   if (S.ph === 'gord' && ses.my.ord != null && !p.gv) send('act', { t: 'gord', id: me.id, r: S.r, o: ses.my.ord });
+  if (S.ph === 'gpuz' && ses.my.pz != null && !p.gv) send('act', { t: 'gpz', id: me.id, r: S.r, a: ses.my.pz });
   if (S.ph === 'gstop' && ses.my.stop != null && !p.gv) send('act', { t: 'gstp', id: me.id, r: S.r, e: ses.my.stop });
   if (S.ph === 'gest' && ses.my.est != null && !p.gv) send('act', { t: 'gest', id: me.id, r: S.r, n: ses.my.est });
   if (S.ph === 'pbid' && ses.my.bet != null && p.bet == null) send('act', { t: 'pbid', id: me.id, r: S.r, v: ses.my.bet });
@@ -478,7 +494,7 @@ export function quit() {
 export function sync() {
   const S = ses.S, p = mine(); if (!S) return;
   const tk = tkey(); let k = S.m + ':' + S.r + (S.g ? ':g' : S.pr ? ':p' : '');
-  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null, est: null, ord: null, stop: null };
+  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null, est: null, ord: null, stop: null, pz: null };
   if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== tk)) {
     const sits = coins() && !(S.tw || []).includes(me.id); k = tk;
     ses.T = { k, r: S.r, balls: coins() ? (S.cu || S.du ? 3 : 1) : S.balls, thr: 0, made: 0, pts: 0, streak: 0, mu: 0, done: sits };
@@ -517,3 +533,4 @@ export function pairPick(i) { const S = ses.S; if (!S || S.ph !== 'pq' || ses.my
 export function sendOrder(o) { const S = ses.S; if (!S || S.ph !== 'gord' || ses.my.ord != null) return; ses.my.ord = o.slice(); act({ t: 'gord', r: S.r, o: ses.my.ord }); hooks.ui(); }
 export function sendStop(e) { const S = ses.S; if (!S || S.ph !== 'gstop' || ses.my.stop != null) return; ses.my.stop = Math.round(e); act({ t: 'gstp', r: S.r, e: ses.my.stop }); hooks.ui(); }
 export function cancelGroup() { const S = ses.S; if (!S || !ses.isHost) return; act({ t: 'gx', r: S.r }); hooks.ui(); }
+export function sendPuzzle(a) { const S = ses.S; if (!S || S.ph !== 'gpuz' || ses.my.pz != null) return; ses.my.pz = a.slice(); act({ t: 'gpz', r: S.r, a: ses.my.pz }); hooks.ui(); }

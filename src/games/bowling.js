@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
-// ein Bogen im Wisch gibt dem Ball Drall. Drei Aufstellungen: ein einzelner Pin, ein Pin hinter einer Bande
+// ein Bogen im Wisch gibt dem Ball Drall. Drei Aufstellungen: ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp } from '../util.js?v=261220-1758';
-import { sfx, buzz } from '../audio.js?v=261220-1758';
-import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1758';
+import { clamp } from '../util.js?v=261220-1821';
+import { sfx, buzz } from '../audio.js?v=261220-1821';
+import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1821';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP, YN = 146, YF = 56, KX = 3.4;
@@ -13,7 +13,9 @@ const ku = t => KX * sc(t);                      // Bildschirm-Einheiten pro Bah
 const sx = (x, y) => 50 + x * ku(y / 100), sy = y => gy(y / 100);
 
 let emit = () => {};
-let lvl = 1, x0 = 0, pins = [], block = null, kind = 'one';
+let lvl = 1, x0 = 0, pins = [], block = null, kind = 'one', bph = 0;
+// Die Bande steht fest (block.x) oder pendelt quer über die Bahn (block.mv)
+const blockX = () => block.mv ? block.mv[0] * Math.sin(bph) : block.x;
 let ball = null, armed = false, gold = false, drag = null, hinted = false, replayQ = [], label = '', labelT = 0, demoT = 0, ghost = false, nextLay = null, deckFx = 0;
 
 // Neue Aufstellung je nach Stufe
@@ -28,15 +30,17 @@ function layout() {
     // Zwei Pins nebeneinander: einen außen anschneiden, damit er in den anderen fliegt
     const c = (Math.random() * 2 - 1) * 3; pins = [{ x: c - 3, y: 95 }, { x: c + 3, y: 95 }]; x0 = Math.round((Math.random() * 2 - 1) * 5);
   } else {
+    // Ein Pin, davor pendelt die Bande: Man muss die Lücke abpassen. Mit der Stufe pendelt sie schneller.
     pins = [{ x: (Math.random() * 2 - 1) * 6.5, y: 95 }]; x0 = Math.round((Math.random() * 2 - 1) * 6);
+    block = { x: 0, y: 53, mv: [5.2, 0.9 + 0.2 * (lvl - 1)] };
   }
   pins.forEach(p => { p.down = false; p.fall = 0; p.dir = 0; });
 }
-const layData = () => ({ lay: 1, x0, k: kind, pins: pins.map(p => [p.x, p.y]), bl: block ? block.x : null, g: gold });
-function setLay(L) { x0 = L.x0; kind = L.k; pins = L.pins.map(q => ({ x: q[0], y: q[1], down: false, fall: 0, dir: 0 })); block = L.bl == null ? null : { x: L.bl, y: 53 }; gold = L.g; ghost = true; }
+const layData = () => ({ lay: 1, x0, k: kind, pins: pins.map(p => [p.x, p.y]), bl: block ? block.x : null, mv: block && block.mv ? block.mv : null, bph, g: gold });
+function setLay(L) { x0 = L.x0; kind = L.k; pins = L.pins.map(q => ({ x: q[0], y: q[1], down: false, fall: 0, dir: 0 })); block = L.bl == null ? null : { x: L.bl, y: 53, mv: L.mv }; bph = L.bph; gold = L.g; ghost = true; }
 function cleanLay(d) {
   if (!Array.isArray(d.pins) || !d.pins.length || d.pins.length > 3) return null;
-  return { x0: clamp(+d.x0 || 0, -8, 8), k: String(d.k || 'one'), pins: d.pins.map(q => [clamp(+q[0] || 0, -9, 9), clamp(+q[1] || 95, 80, 99)]), bl: d.bl == null ? null : clamp(+d.bl, -9, 9), g: !!d.g };
+  return { x0: clamp(+d.x0 || 0, -8, 8), k: String(d.k || 'one'), pins: d.pins.map(q => [clamp(+q[0] || 0, -9, 9), clamp(+q[1] || 95, 80, 99)]), bl: d.bl == null ? null : clamp(+d.bl, -9, 9), mv: Array.isArray(d.mv) ? [clamp(+d.mv[0] || 0, 0, 7), clamp(+d.mv[1] || 0, 0, 4)] : null, bph: +d.bph || 0, g: !!d.g };
 }
 function knock(p, dir, b) {
   if (p.down) return; p.down = true; p.dir = dir; deckFx = 1;
@@ -67,14 +71,20 @@ function drawBall(x, y, r, rot, g, alpha) {
   cx.restore();
 }
 function drawPin(p) {
-  const k = ku(p.y / 100), x = sx(p.x, p.y), y = sy(p.y), w = 2.6 * k, hh = 8.5 * k;
+  const k = ku(p.y / 100), x = sx(p.x, p.y), y = sy(p.y), w = 4 * k, hh = 12 * k;
   cx.save(); cx.translate(x, y);
   if (p.down) { cx.rotate(p.dir * Math.min(1, p.fall * 4) * 1.45); cx.globalAlpha = clamp(1.6 - p.fall * 1.4, 0, 1); }
-  else { cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(0, 0, w * 0.8, w * 0.25, 0, 0, 7); cx.fill(); }
-  cx.fillStyle = '#f4f1ff'; cx.fillRect(-w / 2, -hh * 0.62, w, hh * 0.62);            // Bauch
-  cx.fillRect(-w * 0.3, -hh * 0.8, w * 0.6, hh * 0.2);                                  // Hals
-  cx.fillRect(-w * 0.4, -hh, w * 0.8, hh * 0.24);                                       // Kopf
-  cx.fillStyle = '#ff2e88'; cx.fillRect(-w * 0.3, -hh * 0.76, w * 0.6, hh * 0.06); cx.fillRect(-w * 0.3, -hh * 0.66, w * 0.6, hh * 0.05);
+  else { cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(0, 0, w * 0.55, w * 0.16, 0, 0, 7); cx.fill(); }
+  // Klassische Pin-Silhouette: schmaler Fuß, Bauch, Taille, runder Kopf
+  const side = m => { cx.bezierCurveTo(m * 0.66 * w, -0.16 * hh, m * 0.6 * w, -0.5 * hh, m * 0.2 * w, -0.68 * hh); cx.bezierCurveTo(m * 0.1 * w, -0.76 * hh, m * 0.34 * w, -0.84 * hh, m * 0.26 * w, -0.93 * hh); };
+  cx.beginPath(); cx.moveTo(-0.26 * w, 0); side(-1); cx.bezierCurveTo(-0.2 * w, -1.03 * hh, 0.2 * w, -1.03 * hh, 0.26 * w, -0.93 * hh);
+  cx.bezierCurveTo(0.34 * w, -0.84 * hh, 0.1 * w, -0.76 * hh, 0.2 * w, -0.68 * hh); cx.bezierCurveTo(0.6 * w, -0.5 * hh, 0.66 * w, -0.16 * hh, 0.26 * w, 0); cx.closePath();
+  cx.fillStyle = '#f4f1ff'; cx.fill();
+  cx.save(); cx.clip();
+  cx.fillStyle = 'rgba(13,11,30,.16)'; cx.fillRect(0.12 * w, -hh * 1.1, w, hh * 1.2);                 // Schattenseite
+  cx.fillStyle = '#ff2e88'; cx.fillRect(-w, -0.79 * hh, 2 * w, 0.04 * hh); cx.fillRect(-w, -0.71 * hh, 2 * w, 0.04 * hh); // zwei Ringe am Hals
+  cx.restore();
+  cx.strokeStyle = '#0d0b1e'; cx.lineWidth = Math.max(0.3, 0.12 * k); cx.stroke();
   cx.restore();
 }
 
@@ -98,9 +108,9 @@ export const bowling = {
     g.strokeStyle = '#ff2e88'; g.lineWidth = 0.8; g.beginPath(); { const a = L(-HW, 0), b = L(HW, 0); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); } g.stroke(); // Foullinie
     g.fillStyle = '#ff2e88'; for (const x of [-6, -3, 0, 3, 6]) { const q = L(x, 26 - Math.abs(x) * 1.2), k = ku(0.26); g.beginPath(); g.moveTo(q[0], q[1] - 1.6 * k); g.lineTo(q[0] + 0.5 * k, q[1]); g.lineTo(q[0] - 0.5 * k, q[1]); g.closePath(); g.fill(); } // Pfeile
     // Kasten am Bahnende
-    const a = L(-13, 104), b = L(13, 104); g.fillStyle = '#05040d'; g.fillRect(a[0], a[1] - 15, b[0] - a[0], 15);
-    g.strokeStyle = '#ff2e88'; g.lineWidth = 0.9; g.strokeRect(a[0], a[1] - 15, b[0] - a[0], 15);
-    g.fillStyle = '#f9f871'; g.font = '400 2.6px ' + DISP; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TRICK SHOT', 50, a[1] - 10.5);
+    const a = L(-13, 104), b = L(13, 104); g.fillStyle = '#05040d'; g.fillRect(a[0], a[1] - 22, b[0] - a[0], 22);
+    g.strokeStyle = '#ff2e88'; g.lineWidth = 0.9; g.strokeRect(a[0], a[1] - 22, b[0] - a[0], 22);
+    g.fillStyle = '#f9f871'; g.font = '400 2.6px ' + DISP; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TRICK SHOT', 50, a[1] - 18.6);
   },
   reset() { ghost = false; nextLay = null; ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
@@ -123,7 +133,7 @@ export const bowling = {
     let t0 = (m.x - a.x) / Math.max(3, a.y - m.y), t1 = (b.x - m.x) / Math.max(3, m.y - b.y);
     if (s.length < 5 || m === b) t0 = t1 = (b.x - a.x) / Math.max(3, up);
     t0 = clamp(t0, -1, 1); t1 = clamp(t1, -1.4, 1.4);
-    const pw = clamp((sp - 200) / 800, 0, 1), shot = { x0, a: t0 * 38, c: clamp(t1 - t0, -1.2, 1.2) * 44 * (1.3 - 0.6 * pw), p: pw };
+    const pw = clamp((sp - 200) / 800, 0, 1), shot = { x0, a: t0 * 50, c: clamp(t1 - t0, -1.2, 1.2) * 56 * (1.3 - 0.6 * pw), p: pw };
     hinted = true; armed = false; kick(shot, gold, true, false); buzz(12);
     emit('launch', Object.assign(layData(), { lay: 0, a: shot.a, c: shot.c, p: shot.p }));
   },
@@ -132,11 +142,12 @@ export const bowling = {
     if (!d) return; const L = cleanLay(d); if (!L) return;
     if (d.lay) { if (armed) return; if (ball) nextLay = L; else setLay(L); return; }
     if (replayQ.length >= 6 || !isFinite(d.a) || !isFinite(d.c)) return;
-    replayQ.push({ n: String(d.n || '').slice(0, 14), L, a: clamp(+d.a, -40, 40), c: clamp(+d.c, -70, 70), p: clamp(+d.p || 0, 0, 1) });
+    replayQ.push({ n: String(d.n || '').slice(0, 14), L, a: clamp(+d.a, -50, 50), c: clamp(+d.c, -90, 90), p: clamp(+d.p || 0, 0, 1) });
   },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     deckFx = Math.max(0, deckFx - DT * 3); labelT = Math.max(0, labelT - DT);
+    if (block && block.mv && (o.moving || ball)) bph += block.mv[1] * DT;
     for (const p of pins) if (p.down) p.fall += DT;
     if (!ball && replayQ.length && o.replays) { const q = replayQ.shift(); setLay(q.L); ghost = false; kick({ x0: q.L.x0, a: q.a, c: q.c, p: q.p }, q.L.g, false, false); label = q.n; labelT = 2.2; }
     if (o.demo && !ball) { demoT -= DT; if (demoT <= 0) { demoT = 1.6; layout(); const tx = pins[0].x + (Math.random() * 2 - 1) * 5; kick({ x0, a: tx - x0, c: 0, p: 0.5 }, Math.random() < 0.2, false, true); } }
@@ -148,7 +159,7 @@ export const bowling = {
       if (!b.gut) { b.x = b.x0 + b.a * b.s + 0.5 * b.c * b.s * b.s; if (Math.abs(b.x) > HW - 0.4) { b.gut = Math.sign(b.x); b.why = 'Rinne'; if (!b.quiet) sfx.floor(); } }
       if (b.gut) b.x = b.gut * (HW + 1.5);
       else {
-        if (block && Math.abs(y - (block.y + 3)) < 3 + RB * 0.8 && Math.abs(b.x - block.x) < 2.2 + RB * 0.8) { b.why = 'Bande'; if (!b.quiet) { sfx.board(); fx.shake = 2; if (b.own) buzz(25); } finish(b, o); return; }
+        if (block && Math.abs(y - (block.y + 3)) < 3 + RB * 0.8 && Math.abs(b.x - blockX()) < 2.2 + RB * 0.8) { b.why = 'Bande'; if (!b.quiet) { sfx.board(); fx.shake = 2; if (b.own) buzz(25); } finish(b, o); return; }
         for (const p of pins) {
           if (p.down || Math.hypot(b.x - p.x, y - p.y) > HIT) continue;
           const d = b.x - p.x, dir = d > 0 ? -1 : 1; knock(p, dir, b);
@@ -165,7 +176,7 @@ export const bowling = {
   },
   draw(o) {
     const bx0 = sx(x0, 2), by0 = sy(2);
-    if (deckFx > 0) { const a = sx(-13, 104), b = sx(13, 104), y = sy(104); cx.fillStyle = 'rgba(249,248,113,' + deckFx * 0.25 + ')'; cx.fillRect(a, y - 15, b - a, 15); }
+    if (deckFx > 0) { const a = sx(-13, 104), b = sx(13, 104), y = sy(104); cx.fillStyle = 'rgba(249,248,113,' + deckFx * 0.25 + ')'; cx.fillRect(a, y - 22, b - a, 22); }
     for (const p of pins) drawPin(p);
     const ballT = ball ? clamp(ball.s, 0, 1.04) : 0, drawB = () => {
       const y = ballT * 100, k = ku(ballT), X = sx(ball.x, y), Y = sy(y), r = RB * k, fade = ball.st === 'after' ? clamp(1 - (ball.at - 0.3) / 0.5, 0, 1) : 1;
@@ -174,7 +185,7 @@ export const bowling = {
     };
     if (ball && block && ballT * 100 > block.y + 3) drawB();
     if (block) { // Bande: Klotz quer auf der Bahn
-      const k = ku(block.y / 100), a = sx(block.x - 2.2, block.y), b = sx(block.x + 2.2, block.y), y = sy(block.y), hh = 5 * k;
+      const k = ku(block.y / 100), a = sx(blockX() - 2.2, block.y), b = sx(blockX() + 2.2, block.y), y = sy(block.y), hh = 5 * k;
       cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse((a + b) / 2, y, (b - a) * 0.6, 1.2 * k, 0, 0, 7); cx.fill();
       cx.fillStyle = '#0d0b1e'; cx.fillRect(a, y - hh, b - a, hh); cx.strokeStyle = '#2de2e6'; cx.lineWidth = 0.9; cx.strokeRect(a, y - hh, b - a, hh);
       cx.fillStyle = '#f9f871'; for (let i = 0; i < 3; i++) cx.fillRect(a + (b - a) * (0.14 + i * 0.3), y - hh * 0.62, (b - a) * 0.14, hh * 0.24);

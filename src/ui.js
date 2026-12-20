@@ -1,10 +1,11 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp } from './util.js?v=261220-1758';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1758';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup } from './session.js?v=261220-1758';
-import { RULES, GAME_IDS } from './config.js?v=261220-1758';
-import { GAMES, SOON } from './games/index.js?v=261220-1758';
-import { confettiRain, fx } from './stage.js?v=261220-1758';
+import { $, h, clamp } from './util.js?v=261220-1821';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1821';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle } from './session.js?v=261220-1821';
+import { RULES, GAME_IDS } from './config.js?v=261220-1821';
+import { GAMES, SOON } from './games/index.js?v=261220-1821';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1821';
+import { confettiRain, fx } from './stage.js?v=261220-1821';
 
 let prac = null;
 let ctx = {};
@@ -106,8 +107,26 @@ function machine(kids, p, onStart, note) {
   kids.push(h('p', 'small', note));
 }
 /* ---------- Gemeinsame Runde: ansagen, setzen, aufzählen, abstimmen ---------- */
-let gCall = null, gStep = 1, gKey = '', tieKey = '', estVal = null, ordKey = '', ordArr = [0, 1, 2, 3], ordSel = -1, stopKey = '', stopT0 = 0, stopIv = 0;
+let gCall = null, gStep = 1, gKey = '', tieKey = '', estVal = null, ordKey = '', ordArr = [0, 1, 2, 3], ordSel = -1, pzKey = '', pzArr = [], pzSel = -1, stopKey = '', stopT0 = 0, stopIv = 0;
 const secs = ms => (ms >= 0 ? '+' : '−') + (Math.abs(ms) / 1000).toFixed(2).replace('.', ',') + ' s';
+// Puzzle-Bild aus der Motiv-Angabe zeichnen (auf jedem Handy gleich aufgebaut) und als Bild-Adresse zurückgeben
+const pzCache = {};
+function puzzleImage(i) {
+  if (pzCache[i]) return pzCache[i];
+  const m = PUZZLE[i % PUZZLE.length], c = document.createElement('canvas'), W = 480, H = 320; c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = m.c[0]; g.fillRect(0, 0, W, H);
+  g.fillStyle = m.c[1]; g.beginPath(); g.moveTo(0, H); g.lineTo(W, 0); g.lineTo(W, H); g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(13,11,30,.28)'; g.lineWidth = 10; for (let x = -H; x < W; x += 44) { g.beginPath(); g.moveTo(x, H); g.lineTo(x + H, 0); g.stroke(); }
+  g.fillStyle = 'rgba(13,11,30,.82)'; g.beginPath(); g.arc(W / 2, H / 2, 118, 0, 7); g.fill();
+  g.strokeStyle = '#f4f1ff'; g.lineWidth = 8; g.beginPath(); g.arc(W / 2, H / 2, 118, 0, 7); g.stroke();
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '150px system-ui,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillText(m.e, W / 2, H / 2 + 10);
+  g.font = '64px system-ui,"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  [[58, 52], [W - 58, 52], [58, H - 46], [W - 58, H - 46]].forEach((q, k) => g.fillText(m.s[k], q[0], q[1]));
+  g.strokeStyle = '#0d0b1e'; g.lineWidth = 12; g.strokeRect(0, 0, W, H);
+  return pzCache[i] = c.toDataURL('image/jpeg', 0.85);
+}
 // Ansage wählen: Schieberegler, große Zahl darüber, Tippfeld für alles über dem Regler
 function picker(kids, min, val, onChange, max) {
   const big = h('div', 'big', String(val));
@@ -149,6 +168,11 @@ function buildGBid(kids, p) {
   if (g.kind === 'order') {
     kids.push(h('p', null, 'Gleich sortiert ihr vier Dinge. Der Schnellste mit der richtigen Reihenfolge darf um seinen Einsatz werfen.'));
     machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg. Liegt keiner richtig, gibt es die Einsätze zurück.');
+    return;
+  }
+  if (g.kind === 'puzzle') {
+    kids.push(h('p', null, 'Gleich setzt ihr ein Bild aus ' + (g.pz.c * g.pz.r) + ' Teilen zusammen. Wer zuerst fertig ist, darf um seinen Einsatz werfen.'));
+    machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg. Wird keiner fertig, gibt es die Einsätze zurück.');
     return;
   }
   if (g.kind === 'stop') {
@@ -203,13 +227,51 @@ function buildGroup(kids, p) {
     if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
     if (ses.my.ord != null || p.gv) { kids.push(h('p', null, 'Abgegeben. Warte auf die anderen …')); return; }
     if (ordKey !== ses.my.k) { ordKey = ses.my.k; ordArr = [0, 1, 2, 3]; ordSel = -1; }
-    const redo = () => { lastKey = ''; betBuilt = ''; ui(); };
+    // Liste per Ziehen sortieren: Eintrag greifen, an die neue Stelle schieben, loslassen
+    const list = h('div', 'ordlist'), els = [];
     ordArr.forEach((k, pos) => {
-      const o = h('button', 'opt' + (ordSel === pos ? ' sel' : ''), (pos + 1) + '. ' + g.items[k]); o.type = 'button';
-      o.onclick = () => { audio(); sfx.beep(); if (ordSel < 0) ordSel = pos; else if (ordSel === pos) ordSel = -1; else { [ordArr[ordSel], ordArr[pos]] = [ordArr[pos], ordArr[ordSel]]; ordSel = -1; } redo(); };
-      kids.push(o);
+      const o = h('div', 'opt ord', g.items[k]); let d = null;
+      const rest = () => { d = null; els.forEach(x => { x.style.transform = ''; x.classList.remove('lift'); }); };
+      o.onpointerdown = e => { audio(); try { o.setPointerCapture(e.pointerId); } catch (_) {} const rs = els.map(x => x.getBoundingClientRect()); d = { y: e.clientY, rs, step: rs.length > 1 ? rs[1].top - rs[0].top : rs[0].height, tgt: pos }; o.classList.add('lift'); };
+      o.onpointermove = e => {
+        if (!d) return; const dy = e.clientY - d.y, mid = d.rs[pos].top + d.rs[pos].height / 2 + dy;
+        d.tgt = d.rs.filter((r, j) => j !== pos && r.top + r.height / 2 < mid).length;
+        o.style.transform = 'translateY(' + dy + 'px)';
+        els.forEach((x, j) => { if (j !== pos) x.style.transform = pos < d.tgt && j > pos && j <= d.tgt ? 'translateY(' + -d.step + 'px)' : pos > d.tgt && j >= d.tgt && j < pos ? 'translateY(' + d.step + 'px)' : ''; });
+      };
+      o.onpointerup = () => { if (!d) return; const t = d.tgt; rest(); if (t !== pos) { const m = ordArr.splice(pos, 1)[0]; ordArr.splice(t, 0, m); sfx.beep(); buzz(10); lastKey = ''; betBuilt = ''; ui(); } };
+      o.onpointercancel = rest;
+      els.push(o); list.append(o);
     });
-    kids.push(h('p', 'small', 'Tipp zwei Einträge an, um sie zu tauschen. Der Schnellste mit der richtigen Reihenfolge gewinnt.'), btn('Fertig', '', () => { sfx.go(); sendOrder(ordArr); }));
+    kids.push(list, h('p', 'small', 'Zieh die Einträge in die richtige Reihenfolge. Der Schnellste mit der richtigen Lösung gewinnt.'), btn('Fertig', '', () => { sfx.go(); sendOrder(ordArr); }));
+    betBuilt = ses.my.k;
+    return;
+  }
+  if (S.ph === 'gpuz') {
+    const z = g.pz, n = z.c * z.r;
+    kids.push(h('div', 'turnbar all', 'Puzzle'));
+    if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
+    if (ses.my.pz != null) { kids.push(h('h2', null, 'Fertig!'), h('p', null, 'Warte kurz …')); return; }
+    if (pzKey !== ses.my.k) { pzKey = ses.my.k; pzArr = z.perm.slice(); pzSel = -1; }
+    const url = puzzleImage(z.pic), grid = h('div', 'pzgrid'), tiles = [];
+    grid.style.gridTemplateColumns = 'repeat(' + z.c + ',1fr)';
+    const paint = pos => { const k = pzArr[pos], t = tiles[pos]; t.style.backgroundPosition = (z.c > 1 ? (k % z.c) / (z.c - 1) * 100 : 0) + '% ' + (z.r > 1 ? Math.floor(k / z.c) / (z.r - 1) * 100 : 0) + '%'; t.classList.toggle('ok', k === pos); };
+    const at = e => tiles.findIndex(el => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+    const swap = (i, j) => { [pzArr[i], pzArr[j]] = [pzArr[j], pzArr[i]]; paint(i); paint(j); pzSel = -1; tiles.forEach(x => x.classList.remove('sel')); sfx.beep(); buzz(10); if (pzArr.every((k, q) => k === q)) { sfx.right(); sendPuzzle(pzArr); } };
+    for (let pos = 0; pos < n; pos++) {
+      const t = h('div', 'pz'); t.style.backgroundImage = 'url(' + url + ')'; t.style.backgroundSize = z.c * 100 + '% ' + z.r * 100 + '%'; t.style.aspectRatio = (3 / z.c) + ' / ' + (2 / z.r);
+      let d = null; const rest = () => { d = null; t.classList.remove('lift'); t.style.transform = ''; tiles.forEach(x => x.classList.remove('over')); };
+      t.onpointerdown = e => { audio(); try { t.setPointerCapture(e.pointerId); } catch (_) {} d = { x: e.clientX, y: e.clientY, moved: false }; };
+      t.onpointermove = e => { if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.hypot(dx, dy) > 8) d.moved = true; if (d.moved) { t.classList.add('lift'); t.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; const j = at(e); tiles.forEach((x, q) => x.classList.toggle('over', q === j && q !== pos)); } };
+      t.onpointerup = e => {
+        if (!d) return; const moved = d.moved; rest();
+        if (moved) { const j = at(e); if (j >= 0 && j !== pos) swap(pos, j); }
+        else if (pzSel < 0) { pzSel = pos; t.classList.add('sel'); } else if (pzSel === pos) { pzSel = -1; t.classList.remove('sel'); } else swap(pzSel, pos);
+      };
+      t.onpointercancel = rest;
+      tiles.push(t); grid.append(t); paint(pos);
+    }
+    kids.push(grid, h('p', 'small', 'Zieh ein Teil auf ein anderes, um die beiden zu tauschen. Wer zuerst fertig ist, gewinnt.'));
     betBuilt = ses.my.k;
     return;
   }
@@ -227,12 +289,14 @@ function buildGroup(kids, p) {
     betBuilt = ses.my.k;
     return;
   }
-  if (S.ph === 'gres' && (g.kind === 'order' || g.kind === 'stop')) {
+  if (S.ph === 'gres' && (g.kind === 'order' || g.kind === 'stop' || g.kind === 'puzzle')) {
     const w = g.who ? S.p.find(x => x.id === g.who) : null, mineW = g.who === me.id, ul = h('ul', 'plist'), list = S.p.filter(x => !x.out);
     kids.push(w ? turnBar() : h('div', 'turnbar all', g.topic));
     if (g.kind === 'order') {
       kids.push(h('h2', null, 'Richtige Reihenfolge'), h('p', null, (g.ans || []).map((t, i) => (i + 1) + '. ' + t).join('  ·  ')));
       list.forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am schnellsten' : '')), h('span', 'pt', x.call === 1 ? 'richtig' : x.call === 0 ? 'falsch' : '–')])));
+    } else if (g.kind === 'puzzle') {
+      kids.push(h('h2', null, w ? (mineW ? 'Du warst am schnellsten!' : w.n + ' war am schnellsten') : 'Keiner ist fertig geworden'));
     } else {
       kids.push(h('h2', null, 'Ziel: ' + g.n + ' Sekunden'));
       list.sort((a, b) => (a.call == null ? 1e9 : Math.abs(a.call)) - (b.call == null ? 1e9 : Math.abs(b.call))).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am nächsten' : '')), h('span', 'pt', x.call == null ? 'nicht gestoppt' : secs(x.call))])));
@@ -412,7 +476,7 @@ function build() {
   } else if (S.ph === 'bet') buildBet(kids, p);
   else if (S.ph === 'gbid') buildGBid(kids, p);
   else if (S.ph === 'gtie') buildTie(kids, p);
-  else if (['gwin', 'gest', 'gord', 'gstop', 'gdo', 'gres', 'gpick'].includes(S.ph)) buildGroup(kids, p);
+  else if (['gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gdo', 'gres', 'gpick'].includes(S.ph)) buildGroup(kids, p);
   else if (['pbid', 'pq', 'pres'].includes(S.ph)) buildPair(kids, p);
   else if (S.ph === 'cask' || S.ph === 'cres') buildCatch(kids, p);
   else if (S.ph === 'dask' || S.ph === 'dres') buildDuel(kids, p);
@@ -454,7 +518,7 @@ function onPhase(S, p) {
   else if (S.ph === 'tres') { if (tp && tp.gain > 0) { sfx.jackpot(); fx.hype = 1; confettiRain(50); } else if (tp && tp.mu) sfx.coin(); else sfx.wrong(); }
   else if (S.ph === 'quiz') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'end') { confettiRain(140); fx.hype = 1; sfx.win(); }
-  else if (['bet', 'gbid', 'gtie', 'gwin', 'gest', 'gord', 'gstop', 'pbid', 'pq'].includes(S.ph)) sfx.go();
+  else if (['bet', 'gbid', 'gtie', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'pbid', 'pq'].includes(S.ph)) sfx.go();
   else if (S.ph === 'pres') { if (S.pr && S.pr.ok) sfx.right(); else sfx.wrong(); }
   else if (S.ph === 'gdo') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'gres') { if (S.g && S.g.ok) sfx.right(); else sfx.wrong(); }
@@ -497,8 +561,8 @@ export function ui() {
   $('hcode').textContent = ses.code.toUpperCase();
   $('hround').textContent = S && S.r ? (isCoins() ? 'R ' : 'Runde ') + Math.min(S.r, S.n) + '/' + S.n : (p ? p.n : '');
   hc.hidden = !(S && isCoins() && p && S.ph !== 'lobby'); if (!hc.hidden) hc.textContent = C(p.sc);
-  const timed = S && ['throw', 'ready', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq'].includes(S.ph), sec = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
-  $('htime').textContent = S && ['throw', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq'].includes(S.ph) ? String(sec) : '';
+  const timed = S && ['throw', 'ready', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gpuz', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq'].includes(S.ph), sec = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
+  $('htime').textContent = S && ['throw', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gpuz', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq'].includes(S.ph) ? String(sec) : '';
   if (timed && sec !== lastSec) { lastSec = sec; if (S.ph === 'ready' && sec > 0) sfx.beep(); else if (sec <= 3 && sec > 0) sfx.beep(); }
   const thr = !!S && S.ph === 'throw';
   // Coin-Partie: Reihenfolge der Spieler, der Aktive ist gelb hinterlegt
@@ -539,7 +603,7 @@ export function ui() {
   }
   const tying = !!S && S.ph === 'gtie' && !!S.g && !!S.g.tie && S.g.tie.includes(me.id) && !!p && !p.gt && !(ses.my.tie && ses.my.tie.k === S.g.tr);
   if (tying && gCall && ses.deadline - Date.now() < 700) placeTie(gCall); // Zeit um: eingestellte Zahl zählt
-  const guessing = !!S && !!p && !p.out && !p.gv && ((S.ph === 'gest' && ses.my.est == null) || (S.ph === 'gord' && ses.my.ord == null) || (S.ph === 'gstop' && ses.my.stop == null));
+  const guessing = !!S && !!p && !p.out && !p.gv && ((S.ph === 'gest' && ses.my.est == null) || (S.ph === 'gord' && ses.my.ord == null) || (S.ph === 'gstop' && ses.my.stop == null) || (S.ph === 'gpuz' && ses.my.pz == null));
   const asking = !!S && S.ph === 'dask' && !!S.du && S.du.a === me.id && ses.my.du == null;
   if (key !== lastKey) { if ((betting || tying || asking || guessing) && betBuilt === ses.my.k) return; lastKey = key; if (!thr) build(); }
 }
