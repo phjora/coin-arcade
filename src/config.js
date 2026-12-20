@@ -14,6 +14,8 @@ export const RULES = {
   mix: { normal: 0.3, emoji: 0.35, flag: 0.35 },
   // Gemeinsame Runde nach jeder Runde: Ansage und Einsatz, der Höchste muss aufzählen
   group: true, groupBidSecs: 45, groupSecs: 60,
+  // Zweierrunde der beiden Letzten zur Halbzeit (ab drei Spielern)
+  pair: true,
   // Aufholwürfe für den Letzten in der zweiten Hälfte der Partie
   catchup: true,
   // Duell: Wer weniger als die Hälfte der Coins des Ersten hat, kann ihn einmal pro Partie herausfordern (zweite Hälfte)

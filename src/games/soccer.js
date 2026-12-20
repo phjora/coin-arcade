@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp } from '../util.js?v=261220-1708';
-import { sfx, buzz } from '../audio.js?v=261220-1708';
-import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1708';
+import { clamp } from '../util.js?v=261220-1727';
+import { sfx, buzz } from '../audio.js?v=261220-1727';
+import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1727';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
@@ -19,7 +19,7 @@ const sx = (X, t) => 50 + X * kf(t), sy = (H, t) => gy(t) - H * kf(t);
 
 let emit = () => {};
 let lvl = 1, x0 = 0, wallX = -6, wallN = 3, gkX = 10;
-let ball = null, armed = false, gold = false, drag = null, hinted = false, replayQ = [], label = '', labelT = 0, demoT = 0, netFx = 0, wallFx = 0, gkFx = 0;
+let ball = null, armed = false, gold = false, drag = null, hinted = false, replayQ = [], label = '', labelT = 0, demoT = 0, netFx = 0, wallFx = 0, gkFx = 0, ghost = false, nextLay = null;
 
 const Xof = (b, t) => b.x0 + b.a * t + 0.5 * b.c * t * t;
 const Hof = (b, t) => Math.max(0, b.v * t - 0.5 * G * t * t);
@@ -38,6 +38,7 @@ function layout() {
   // Der Torwart steht auf der Seite, die die Mauer nicht deckt
   gkX = clamp((P > 0 ? -1 : 1) * (5 + Math.random() * 13), -24, 24);
 }
+function setLay(L) { dist = L.d; dq = 2.2 / (1 - 0.3 * dist) - 1; kw = L.kw; x0 = L.x0; wallX = L.wx; wallN = L.wn; gkX = L.gx; ghost = true; gold = L.g; }
 function result(b, ok, text, color) {
   b.st = 'after'; b.at = 0; b.ok = ok;
   if (!b.quiet && text) pop(text, 50, 58, color || '#f4f1ff', ok ? 6.5 : 4.8, ok ? 1.3 : 1.1);
@@ -129,10 +130,11 @@ export const soccer = {
     for (let i = 0; i < 5; i++) { const a = gy(1 - i * 0.2), b = gy(1 - i * 0.2 - 0.1); g.fillStyle = 'rgba(45,226,230,.07)'; g.fillRect(B.X0, a, B.W, b - a); }
     g.strokeStyle = '#2de2e6'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(B.X0, GY); g.lineTo(B.X1, GY); g.stroke();
   },
-  reset() { ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
+  reset() { ghost = false; nextLay = null; ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
-  resetPhase() { layout(); },
-  arm(g) { armed = true; gold = !!g; layout(); },
+  resetPhase() { ghost = false; nextLay = null; layout(); },
+  // Die neue Aufstellung geht sofort an die Zuschauer, damit sie dasselbe Bild sehen wie der Schütze
+  arm(g) { armed = true; gold = !!g; ghost = false; layout(); emit('layout', { lay: 1, x0, wx: wallX, wn: wallN, gx: gkX, d: dist, kw, g: gold }); },
   disarm() { armed = false; drag = null; },
   armed: () => armed,
   busy: () => !!ball,
@@ -159,6 +161,11 @@ export const soccer = {
   },
   cancel() { drag = null; },
   queueReplay(d) {
+    if (d && d.lay) { // Aufstellung des Schützen übernehmen (nur wer selbst gerade nicht schießt)
+      const L = { x0: clamp(+d.x0 || 0, -11, 11), wx: clamp(+d.wx || 0, -30, 30), wn: clamp(d.wn | 0, 3, 5), gx: clamp(+d.gx || 0, -24, 24), d: clamp(+d.d || 0, 0, 1), kw: clamp(+d.kw || 11, 8, 16), g: !!d.g };
+      if (armed) return; if (ball) nextLay = L; else setLay(L);
+      return;
+    }
     if (replayQ.length >= 6 || !d || !isFinite(d.a) || !isFinite(d.c) || !isFinite(d.v)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), x0: clamp(+d.x0 || 0, -11, 11), a: clamp(+d.a, -220, 220), c: clamp(+d.c, -220, 220), v: clamp(+d.v, 38, 140), d: clamp(+d.d || 0, 0, 1), kw: clamp(+d.kw || 11, 8, 16), wx: clamp(+d.wx || 0, -30, 30), wn: clamp(d.wn | 0, 3, 5), gx: clamp(+d.gx || 0, -24, 24), g: !!d.g });
   },
@@ -175,7 +182,7 @@ export const soccer = {
       if (b.st === 'fly' && b.t >= 1) { b.t = 1; atGoal(b, o); }
     } else {
       b.at += DT;
-      if (b.at > 0.85) { ball = null; if (b.own) emit('end', { ok: !!b.ok }); }
+      if (b.at > 0.85) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) emit('end', { ok: !!b.ok }); }
     }
   },
   draw(o) {
@@ -214,6 +221,8 @@ export const soccer = {
       }
       if (!hinted) { cx.save(); cx.translate(bx - 50, 0); drawHint(BY0 + 2, true); cx.restore(); cx.fillStyle = '#2de2e6'; cx.font = '400 3px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText('WISCHEN · BOGEN GIBT EFFET', 50, 158.5); }
     }
+    // Zuschauer: Ball liegt am Freistoßpunkt des Schützen
+    if (ghost && !armed && !ball) { const bx = sx(x0, 0); cx.fillStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.ellipse(bx, BY0 + 0.3, 6.6, 1.8, 0, 0, 7); cx.fill(); drawBall(bx, BY0 - 6.5, 6.5, 0, gold); cx.fillStyle = '#f4f1ff'; cx.font = '400 2.6px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText(Math.round(18 + 14 * dist) + ' M', bx, BY0 + 8); }
     const leftN = o.reserve | 0;
     for (let i = 0; i < leftN; i++) drawBall(6 + i * 7.5, 156, 3, 0, o.reserveGold && i === leftN - 1);
     if (labelT > 0 && label) { cx.font = '700 5.2px Rubik,system-ui,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; const tw = cx.measureText(label + ' schießt').width + 6; cx.fillStyle = '#05040d'; cx.fillRect(50 - tw / 2, 52, tw, 8); cx.fillStyle = '#f4f1ff'; cx.fillText(label + ' schießt', 50, 57.8); }

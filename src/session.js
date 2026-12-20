@@ -1,12 +1,15 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1708';
-import { connect, netKind } from './transport.js?v=261220-1708';
-import { RULES, GAME_IDS } from './config.js?v=261220-1708';
-import { FRAGEN } from '../data/fragen.js?v=261220-1708';
-import { EMOJI } from '../data/emoji.js?v=261220-1708';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1708';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1708';
+import { store, tab, clamp } from './util.js?v=261220-1727';
+import { connect, netKind } from './transport.js?v=261220-1727';
+import { RULES, GAME_IDS } from './config.js?v=261220-1727';
+import { FRAGEN } from '../data/fragen.js?v=261220-1727';
+import { EMOJI } from '../data/emoji.js?v=261220-1727';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1727';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-1727';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1727';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1727';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1727';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // k = Topf für die Gewichtung (RULES.mix)
@@ -86,6 +89,18 @@ function hostAct(d) {
   else if (d.t === 'gbid') { if (S.ph === 'gbid' && d.r === S.r && p.bet == null && !p.out) { H.calls[p.id] = { n: clamp(d.call | 0, 0, 999), at: H.cseq++ }; p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } }
   // Stechen: neue Ansage, mindestens so hoch wie die alte
   else if (d.t === 'gtie') { if (S.ph === 'gtie' && d.r === S.r && S.g && S.g.tie && S.g.tie.includes(p.id) && !p.gt && d.k === S.g.tr) { H.tie[p.id] = { n: clamp(d.call | 0, S.g.tn, 999), at: H.cseq++ }; p.gt = true; } }
+  // Wortkette: Stimme für den Sieger. Schätzfrage: eigene Zahl.
+  else if (d.t === 'gwv') { const w = byId(d.w); if (S.ph === 'gwin' && d.r === S.r && w && !w.out) { H.wv[p.id] = w.id; p.gv = true; } }
+  else if (d.t === 'gest') { if (S.ph === 'gest' && d.r === S.r && !p.out && !p.gv && isFinite(+d.n)) { H.est[p.id] = { n: Math.round(clamp(+d.n, 0, 1e9)), at: H.cseq++ }; p.gv = true; } }
+  // Zweierrunde: Einsatz der beiden, dann Wahl (die befragte Person sagt die Wahrheit, die beiden raten)
+  else if (d.t === 'pbid') { if (S.ph === 'pbid' && d.r === S.r && S.pr && (p.id === S.pr.a || p.id === S.pr.b) && p.bet == null) { p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } }
+  else if (d.t === 'ppk') {
+    const i = d.i | 0;
+    if (S.ph === 'pq' && d.r === S.r && S.pr && !p.ad && i >= 0 && i < 3) {
+      if (p.id === S.pr.x) H.pr.t = i; else if (p.id === S.pr.a || p.id === S.pr.b) H.pr.g[p.id] = i; else return;
+      p.ad = true;
+    }
+  }
   else if (d.t === 'gvote') { if (S.ph === 'gdo' && d.r === S.r && S.g && p.id !== S.g.who) { H.votes[p.id] = !!d.y; p.gv = true; } }
   else if (d.t === 'gpick') { if (S.ph === 'gpick' && d.r === S.r && S.g && p.id === S.g.who && GAME_IDS.includes(d.g)) groupGo(d.g); }
   // Duell: Der Herausforderer nennt den Einsatz (0 = kein Duell)
@@ -113,7 +128,7 @@ export function rematch() { const S = ses.S; S.p.forEach(x => { x.sc = 0; x.gain
 function resetRound() { ses.S.p.forEach(p => { p.pts = 0; p.made = 0; p.thr = 0; p.done = false; p.gain = 0; p.bet = null; p.ad = false; p.ok = null; p.mu = 0; p.call = null; p.gv = false; p.gt = false; }); }
 function nextRound() {
   const S = ses.S;
-  S.g = null; S.cu = null; S.du = null; S.tw = [];
+  S.g = null; S.cu = null; S.du = null; S.pr = null; S.sg = 0; S.tw = [];
   S.r++; if (S.r > S.n) { setPhase('end', 0); return; }
   // Coin-Partie: vorbei, sobald höchstens einer noch Coins hat
   if (coins() && S.r > 1) { const alive = S.p.filter(p => p.sc > 0).length; if (!alive || (S.p.length > 1 && alive < 2)) { S.r--; setPhase('end', 0); return; } }
@@ -156,23 +171,44 @@ function startCatch() {
   S.cu = { who: last.id, price: clamp(Math.ceil(gap / 4), 1, last.sc), st: 'ask', hits: 0 };
   S.turn = last.id; setPhase('cask', 15000); return true;
 }
-// Gemeinsame Runde: Alle sagen an und setzen. Wer am meisten ansagt, muss aufzählen.
+// Zieht einen Eintrag, der in dieser Partie noch nicht dran war
+function draw(list, key) {
+  const H = ses.H; if (!H.seen) H.seen = {}; if (!H.seen[key]) H.seen[key] = [];
+  let free = list.map((_, i) => i).filter(i => !H.seen[key].includes(i)); if (!free.length) { H.seen[key] = []; free = list.map((_, i) => i); }
+  const i = free[Math.floor(Math.random() * free.length)]; H.seen[key].push(i); return list[i];
+}
+const refund = () => ses.S.p.forEach(p => { p.sc += p.bet || 0; p.bet = 0; });
+// Gemeinsame Runde nach jeder Runde, in drei Arten, die sich abwechseln:
+// call = Ansage (wer am meisten ansagt, muss aufzählen), chain = Wortkette (Sieger wirft), est = Schätzfrage (wer am nächsten liegt, wirft)
 function startGroup() {
   const S = ses.S, H = ses.H;
   S.p.forEach(p => { p.out = p.sc <= 0; });
-  if (!RULES.group || S.p.filter(p => !p.out).length < 2) return false;
+  const alive = S.p.filter(p => !p.out); if (!RULES.group || alive.length < 2) return false;
   resetRound(); S.p.forEach(p => { if (p.out) p.bet = 0; });
-  if (!H.gused) H.gused = [];
-  let free = ANSAGEN.map((_, i) => i).filter(i => !H.gused.includes(i)); if (!free.length) { H.gused = []; free = ANSAGEN.map((_, i) => i); }
-  const i = free[Math.floor(Math.random() * free.length)]; H.gused.push(i);
-  H.calls = {}; H.cseq = 0; H.votes = {};
-  S.g = { topic: ANSAGEN[i], who: null, n: 0, ok: null, y: 0, no: 0 }; S.turn = null; S.tw = []; S.cu = null;
+  const kinds = ['call', 'chain', 'est'].filter(k => k !== H.gkind), kind = kinds[Math.floor(Math.random() * kinds.length)]; H.gkind = kind;
+  H.calls = {}; H.cseq = 0; H.votes = {}; H.wv = {}; H.est = {};
+  S.g = { kind, topic: '', who: null, n: 0, ok: null, y: 0, no: 0 }; S.turn = null; S.tw = []; S.cu = null; S.du = null; S.pr = null;
+  if (kind === 'call') S.g.topic = draw(ANSAGEN, 'call');
+  else if (kind === 'chain') { S.g.topic = 'Wortkette: ' + draw(WORTKETTE, 'chain'); S.g.start = alive[(S.r - 1) % alive.length].id; }
+  else { H.estQ = draw(SCHAETZEN, 'est'); S.g.topic = 'Schätzfrage'; }
   setPhase('gbid', RULES.groupBidSecs * 1000); return true;
+}
+// Zweierrunde: Einmal pro Partie (zur Halbzeit, nach der gemeinsamen Runde) raten die beiden Letzten, was ein Dritter gewählt hat.
+// Liegen beide richtig, dürfen beide werfen. Sonst sind beide Einsätze weg.
+function startPair() {
+  const S = ses.S, H = ses.H; if (!RULES.pair || S.r !== Math.ceil(S.n / 2) || S.p.length < 3) return false;
+  S.p.forEach(p => { p.out = p.sc <= 0; });
+  const alive = S.p.filter(p => !p.out).sort((a, b) => a.sc - b.sc); if (alive.length < 2) return false;
+  const a = alive[0], b = alive[1], others = S.p.filter(p => p !== a && p !== b), x = others[Math.floor(Math.random() * others.length)], q = draw(PAARFRAGEN, 'pair');
+  resetRound(); S.p.forEach(p => { if (p !== a && p !== b) p.bet = 0; });
+  S.g = null; S.cu = null; S.du = null; S.tw = []; S.turn = null;
+  S.pr = { a: a.id, b: b.id, x: x.id, f: q.f.replace('{X}', x.n), o: q.o, t: -1, ga: -1, gb: -1, ok: null, st: 'bid' };
+  H.pr = { t: null, g: {} }; setPhase('pbid', 25000); return true;
 }
 // Höchste Ansage muss ran. Bei Gleichstand gibt es ein Stechen (höchstens dreimal), erst danach entscheidet, wer schneller war.
 function resolveCalls(c) {
   const S = ses.S, H = ses.H;
-  if (!c.length) { S.p.forEach(p => { p.sc += p.bet || 0; }); nextRound(); return; }
+  if (!c.length) { refund(); nextRound(); return; }
   const max = Math.max(...c.map(p => p.call)), top = c.filter(p => p.call === max);
   if (top.length > 1 && (S.g.tr || 0) < 3) {
     S.g.tr = (S.g.tr || 0) + 1; S.g.tie = top.map(p => p.id); S.g.tn = max; H.tie = {}; top.forEach(p => { p.gt = false; });
@@ -261,7 +297,49 @@ function hostTick() {
     const alive = S.p.filter(p => !p.out);
     if (over || alive.every(p => p.bet != null)) {
       S.p.forEach(p => { if (p.bet == null) p.bet = 0; p.call = H.calls[p.id] ? H.calls[p.id].n : 0; });
-      resolveCalls(alive.filter(p => p.call > 0));
+      if (S.g.kind === 'chain') { S.p.forEach(p => { p.gv = false; }); setPhase('gwin', 300000); }
+      else if (S.g.kind === 'est') { S.g.q = H.estQ.f; S.g.u = H.estQ.u || ''; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gest', 35000); }
+      else resolveCalls(alive.filter(p => p.call > 0));
+    }
+  } else if (S.ph === 'gwin') {
+    // Wortkette wird am Tisch gespielt. Danach stimmen alle ab, wer gewonnen hat: Mehrheit entscheidet.
+    const cnt = {}; S.p.forEach(p => { const v = H.wv[p.id]; if (v) cnt[v] = (cnt[v] || 0) + 1; });
+    const ranked = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]), votes = ranked.reduce((t, k) => t + cnt[k], 0);
+    if (JSON.stringify(S.g.cnt || {}) !== JSON.stringify(cnt)) { S.g.cnt = cnt; dirty = true; }
+    let w = null;
+    if (ranked.length && cnt[ranked[0]] * 2 > S.p.length) w = ranked[0]; else if (ranked.length && (votes >= S.p.length || over)) w = ranked[0];
+    if (w) { S.g.who = w; S.g.ok = true; S.turn = w; setPhase('gres', 4000); }
+    else if (over) { refund(); nextRound(); }
+  } else if (S.ph === 'gest') {
+    const alive = S.p.filter(p => !p.out);
+    if (over || alive.every(p => p.gv)) {
+      // Am nächsten dran gewinnt, bei gleichem Abstand der Schnellere
+      const q = H.estQ, c = alive.filter(p => H.est[p.id]).sort((a, b) => Math.abs(H.est[a.id].n - q.a) - Math.abs(H.est[b.id].n - q.a) || H.est[a.id].at - H.est[b.id].at);
+      S.g.ans = q.a; S.p.forEach(p => { p.call = H.est[p.id] ? H.est[p.id].n : null; });
+      if (!c.length) { refund(); nextRound(); }
+      else { S.g.who = c[0].id; S.g.ok = true; S.turn = c[0].id; setPhase('gres', 7000); }
+    }
+  } else if (S.ph === 'pbid') {
+    const a = byId(S.pr.a), b = byId(S.pr.b);
+    if (over || (a.bet != null && b.bet != null)) {
+      [a, b].forEach(p => { if (p.bet == null) { p.bet = Math.min(RULES.minBet, p.sc); p.sc -= p.bet; } });
+      S.p.forEach(p => { p.ad = false; }); S.pr.st = 'q'; setPhase('pq', 25000);
+    }
+  } else if (S.ph === 'pq') {
+    const a = byId(S.pr.a), b = byId(S.pr.b), x = byId(S.pr.x);
+    if (over || [a, b, x].every(p => p && p.ad)) {
+      if (H.pr.t == null) { [a, b].forEach(p => { p.sc += p.bet || 0; p.gain = 0; }); S.pr.st = 'void'; setPhase('pres', 4500); }
+      else {
+        const ga = H.pr.g[a.id], gb = H.pr.g[b.id];
+        S.pr.t = H.pr.t; S.pr.ga = ga == null ? -1 : ga; S.pr.gb = gb == null ? -1 : gb; S.pr.ok = ga === H.pr.t && gb === H.pr.t;
+        if (!S.pr.ok) [a, b].forEach(p => { p.gain = -(p.bet || 0); });
+        S.pr.st = 'res'; setPhase('pres', 6500);
+      }
+    }
+  } else if (S.ph === 'pres') {
+    if (over) {
+      if (S.pr.ok) { S.tw = [S.pr.a, S.pr.b]; S.tw.forEach(id => { byId(id).ok = true; }); setPhase('ready', 3500); }
+      else setPhase('scores', 6000);
     }
   } else if (S.ph === 'gtie') {
     const tied = S.g.tie.map(byId).filter(Boolean);
@@ -298,13 +376,24 @@ function hostTick() {
         }
         else if (S.cu) { const p = byId(S.cu.who); if (p) { S.cu.hits = p.made; const pay = p.made * S.cu.price; p.sc += pay; p.gain = pay - S.cu.price; } S.cu.st = 'res'; setPhase('cres', 4000); }
         else if (S.g) groupEnd();
+        else if (S.pr) { S.tw.forEach(id => settleTurn(byId(id))); setPhase('scores', 6000); }
         else { settleTurn(tp); setPhase('tres', 3000); }
       }
     }
     else if (now >= H.end + 3000 || S.p.every(p => p.done)) { settle(); setPhase('scores', 5500); }
   } else if (S.ph === 'tres') { if (over) nextTurn(); }
   else if (S.ph === 'cres') { if (over) beginBet(); }
-  else if (S.ph === 'scores') { if (over) { if (!(coins() && !S.g && startGroup())) nextRound(); } }
+  else if (S.ph === 'scores') {
+    if (over) {
+      // Nach der normalen Runde kommt die gemeinsame Runde, danach (einmal pro Partie) die Zweierrunde, dann die nächste Runde
+      let started = false;
+      if (coins()) {
+        if (!S.sg) { S.sg = 1; started = startGroup(); }
+        if (!started && S.sg === 1) { S.sg = 2; started = startPair(); }
+      }
+      if (!started) nextRound();
+    }
+  }
   S.left = Math.max(0, H.end - now); ses.deadline = H.end;
   if (dirty || now - lastSent > 600) {
     dirty = false; lastSent = now; send('state', S);
@@ -327,6 +416,10 @@ function clientTick() {
   if (S.ph === 'gbid' && ses.my.bet != null && p.bet == null) send('act', { t: 'gbid', id: me.id, r: S.r, call: ses.my.call, v: ses.my.bet });
   if (S.ph === 'dask' && S.du && S.du.a === me.id && ses.my.du != null) send('act', { t: 'dyes', id: me.id, r: S.r, v: ses.my.du });
   if (S.ph === 'gtie' && S.g && ses.my.tie && ses.my.tie.k === S.g.tr && !p.gt) send('act', { t: 'gtie', id: me.id, r: S.r, k: S.g.tr, call: ses.my.tie.n });
+  if (S.ph === 'gwin' && ses.my.vote != null && !p.gv) send('act', { t: 'gwv', id: me.id, r: S.r, w: ses.my.vote });
+  if (S.ph === 'gest' && ses.my.est != null && !p.gv) send('act', { t: 'gest', id: me.id, r: S.r, n: ses.my.est });
+  if (S.ph === 'pbid' && ses.my.bet != null && p.bet == null) send('act', { t: 'pbid', id: me.id, r: S.r, v: ses.my.bet });
+  if (S.ph === 'pq' && ses.my.ans != null && !p.ad) send('act', { t: 'ppk', id: me.id, r: S.r, i: ses.my.ans });
   if (S.ph === 'gdo' && ses.my.vote != null && !p.gv) send('act', { t: 'gvote', id: me.id, r: S.r, y: ses.my.vote });
   if (S.ph === 'quiz' && S.turn === me.id && ses.my.ans != null && !p.ad) send('act', { t: 'ans', id: me.id, r: S.r, i: ses.my.ans });
   if (S.ph === 'throw' && ses.T && ses.T.k === tkey()) sendRes();
@@ -341,8 +434,8 @@ export function quit() {
 // Nach jedem neuen Zustand: eigenen Rundenstand anlegen
 export function sync() {
   const S = ses.S, p = mine(); if (!S) return;
-  const tk = tkey(); let k = S.m + ':' + S.r + (S.g ? ':g' : '');
-  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null };
+  const tk = tkey(); let k = S.m + ':' + S.r + (S.g ? ':g' : S.pr ? ':p' : '');
+  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null, est: null };
   if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== tk)) {
     const sits = coins() && !(S.tw || []).includes(me.id); k = tk;
     ses.T = { k, r: S.r, balls: coins() ? (S.cu || S.du ? 3 : 1) : S.balls, thr: 0, made: 0, pts: 0, streak: 0, mu: 0, done: sits };
@@ -350,7 +443,7 @@ export function sync() {
   }
 }
 // Schlüssel für den Wurfstand: in der Coin-Partie pro Spieler, der dran ist
-function tkey() { const S = ses.S; return S.m + ':' + S.r + (coins() ? ':' + (S.g ? 'g' : S.cu ? 'c' : S.du ? 'd' : '') + (S.tw || []).join(',') : ''); }
+function tkey() { const S = ses.S; return S.m + ':' + S.r + (coins() ? ':' + (S.g ? 'g' : S.cu ? 'c' : S.du ? 'd' : S.pr ? 'p' : '') + (S.tw || []).join(',') : ''); }
 export function throwing() { const S = ses.S, T = ses.T; return ses.mode === 'game' && !!S && S.ph === 'throw' && !!T && T.k === tkey() && !T.done; }
 export function sendRes() { const T = ses.T, S = ses.S; if (T && S) act({ t: 'res', m: S.m, r: T.r, made: T.made, pts: T.pts, thr: T.thr, mu: T.mu, done: T.done }); }
 export function sendShot(game, d) { send('act', { t: 'shot', id: me.id, n: me.name, g: game, d }); }
@@ -374,3 +467,7 @@ export function pickGame(g) { const S = ses.S; if (!S || S.ph !== 'gpick') retur
 export function catchAnswer(y) { const S = ses.S; if (!S || S.ph !== 'cask') return; act({ t: 'cyes', r: S.r, y: !!y }); hooks.ui(); }
 export function placeTie(call) { const S = ses.S; if (!S || S.ph !== 'gtie' || !S.g || (ses.my.tie && ses.my.tie.k === S.g.tr)) return; ses.my.tie = { k: S.g.tr, n: clamp(call | 0, S.g.tn, 999) }; act({ t: 'gtie', r: S.r, k: S.g.tr, call: ses.my.tie.n }); hooks.ui(); }
 export function duelAnswer(v) { const S = ses.S; if (!S || S.ph !== 'dask' || !S.du || S.du.a !== me.id || ses.my.du != null) return; ses.my.du = Math.max(0, v | 0); act({ t: 'dyes', r: S.r, v: ses.my.du }); hooks.ui(); }
+export function voteWinner(id) { const S = ses.S; if (!S || S.ph !== 'gwin') return; ses.my.vote = id; act({ t: 'gwv', r: S.r, w: id }); hooks.ui(); }
+export function estimate(n) { const S = ses.S; if (!S || S.ph !== 'gest' || ses.my.est != null || !isFinite(n)) return; ses.my.est = Math.round(clamp(+n, 0, 1e9)); act({ t: 'gest', r: S.r, n: ses.my.est }); hooks.ui(); }
+export function pairBet(v) { const S = ses.S, p = mine(); if (!S || !p || S.ph !== 'pbid' || ses.my.bet != null) return; ses.my.bet = clamp(v | 0, 1, p.sc); act({ t: 'pbid', r: S.r, v: ses.my.bet }); hooks.ui(); }
+export function pairPick(i) { const S = ses.S; if (!S || S.ph !== 'pq' || ses.my.ans != null) return; ses.my.ans = i; act({ t: 'ppk', r: S.r, i }); hooks.ui(); }

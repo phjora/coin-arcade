@@ -1,0 +1,27 @@
+// Zweierrunde: Die beiden Letzten raten, was eine dritte Person gewählt hat. {X} wird durch den Namen ersetzt.
+export const PAARFRAGEN = [
+  { f: 'Was isst {X} am liebsten?', o: ['Döner', 'Pizza', 'Burger'] },
+  { f: 'Was trinkt {X} am liebsten?', o: ['Bier', 'Wein', 'Cocktail'] },
+  { f: 'Wo macht {X} am liebsten Urlaub?', o: ['Strand', 'Berge', 'Stadt'] },
+  { f: 'Was wäre {X} am liebsten?', o: ['Reich', 'Berühmt', 'Unsterblich'] },
+  { f: 'Was schaut {X} am liebsten?', o: ['Fußball', 'Serie', 'Reality-TV'] },
+  { f: 'Was ist {X} morgens?', o: ['Frühaufsteher', 'Langschläfer', 'Schlummertasten-Profi'] },
+  { f: 'Welches Haustier passt am besten zu {X}?', o: ['Hund', 'Katze', 'Keins'] },
+  { f: 'Was bestellt {X} beim Italiener?', o: ['Pizza', 'Pasta', 'Salat'] },
+  { f: 'Womit kommt {X} am liebsten ans Ziel?', o: ['Auto', 'Fahrrad', 'Bahn'] },
+  { f: 'Was macht {X} an einem freien Abend?', o: ['Ausgehen', 'Zocken', 'Sofa und Film'] },
+  { f: 'Welche Superkraft hätte {X} gern?', o: ['Fliegen', 'Unsichtbar sein', 'Gedanken lesen'] },
+  { f: 'Was kommt bei {X} aufs Frühstücksbrot?', o: ['Süßes', 'Wurst oder Käse', 'Gar kein Frühstück'] },
+  { f: 'Was kann {X} am wenigsten leiden?', o: ['Unpünktlichkeit', 'Schmatzen', 'Besserwisser'] },
+  { f: 'Welche Jahreszeit mag {X} am liebsten?', o: ['Sommer', 'Winter', 'Herbst'] },
+  { f: 'Was würde {X} auf eine einsame Insel mitnehmen?', o: ['Handy', 'Messer', 'Kumpel'] },
+  { f: 'Was wäre {X} in einer Band?', o: ['Sänger', 'Schlagzeuger', 'Manager'] },
+  { f: 'Was nimmt {X} im Kino?', o: ['Popcorn süß', 'Popcorn salzig', 'Nachos'] },
+  { f: 'Wie reagiert {X} auf eine Spinne im Zimmer?', o: ['Raustragen', 'Draufhauen', 'Flüchten'] },
+  { f: 'Was macht {X} mit einem Lottogewinn zuerst?', o: ['Haus kaufen', 'Weltreise', 'Kündigen'] },
+  { f: 'Was ist {X} beim Spielen?', o: ['Schlechter Verlierer', 'Schlechter Gewinner', 'Ganz entspannt'] },
+  { f: 'Welche Eissorte nimmt {X}?', o: ['Schokolade', 'Vanille', 'Erdbeere'] },
+  { f: 'Was hört {X} am liebsten?', o: ['Rap', 'Rock', 'Schlager'] },
+  { f: 'Wobei wird {X} zuerst schwach?', o: ['Schokolade', 'Chips', 'Gummibärchen'] },
+  { f: 'Wie plant {X} einen Urlaub?', o: ['Alles durchgeplant', 'Spontan', 'Lässt andere planen'] }
+];

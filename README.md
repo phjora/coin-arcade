@@ -22,7 +22,8 @@ Der Mehrspieler läuft über Supabase Realtime (Projekt „tyt“, nur Broadcast
 - `data/fragen.js`: Fragen mit vier Antworten (derzeit Platzhalter)
 - `data/flaggen.js`: Flaggen-Puzzle
 - `data/emoji.js`: Emoji-Rätsel
-- `data/ansagen.js`: Themen für die gemeinsame Runde
+- `data/ansagen.js`, `data/wortkette.js`, `data/schaetzen.js`: gemeinsame Runde (Ansage, Wortkette, Schätzfrage)
+- `data/paarfragen.js`: Zweierrunde der beiden Letzten
 
 ## Veröffentlichen
 
