@@ -1,0 +1,22 @@
+# Coin-Op (Arbeitstitel)
+
+Partyspiel für mehrere Handys im selben Raum: Coins einwerfen, Frage beantworten, am Automaten werfen.
+Interne Notizen liegen lokal unter `docs/` und werden nicht mit veröffentlicht.
+
+## Starten
+
+    node tools/serve.mjs
+
+Dann http://127.0.0.1:8790 öffnen. Es gibt keinen Build-Schritt.
+Der Mehrspieler läuft über Supabase Realtime (Projekt „tyt“, nur Broadcast-Kanäle). Ist in `src/config.js` kein Zugang eingetragen, gilt der lokale Testmodus: Mitspieler sind dann weitere Fenster desselben Browsers.
+
+## Aufbau
+
+- `index.html`, `css/style.css`: Gerüst und Aussehen
+- `src/config.js`: Name, Regeln der Coin-Partie, Supabase-Zugang
+- `src/session.js`: Rahmenspiel (Lobby, Runden, Coins, Spielleitung)
+- `src/transport.js`: einzige Stelle, die den Transport kennt (lokal oder Supabase Realtime)
+- `src/stage.js`: Leinwand, Kulisse, Effekte
+- `src/games/`: je Minispiel eine Datei mit gleicher Schnittstelle
+- `src/ui.js`: Leiste und Karten
+- `data/fragen.js`: Fragen (derzeit Platzhalter)

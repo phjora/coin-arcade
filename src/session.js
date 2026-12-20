@@ -1,0 +1,181 @@
+// Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
+// Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
+import { store, tab, clamp } from './util.js';
+import { connect, netKind } from './transport.js';
+import { RULES, GAME_IDS } from './config.js';
+import { FRAGEN } from '../data/fragen.js';
+
+export const me = { id: tab('co-id') || Math.random().toString(36).slice(2, 10), name: store('co-name') || '' };
+tab('co-id', me.id);
+
+export const ses = {
+  mode: 'home',          // home | practice | game
+  code: null, isHost: false, S: null, H: null, room: null,
+  net: netKind === 'off' ? 'off' : 'on', netKind,
+  deadline: 0, lastState: 0, joinedAt: 0,
+  T: null,               // mein Wurfstand in dieser Runde
+  my: { k: '', bet: null, ans: null }, // mein Einsatz und meine Antwort in dieser Runde
+  pracGame: store('co-game') || 'basketball'
+};
+export const hooks = { ui() {}, shot() {}, newThrow() {} };
+let lastSent = 0, dirty = false;
+
+export const byId = id => ses.S && ses.S.p.find(p => p.id === id);
+export const mine = () => byId(me.id);
+const coins = () => ses.S.mode === 'coins';
+
+/* ---------- Netz ---------- */
+function send(topic, data) { if (ses.room) ses.room.emit(topic, data); }
+export function act(d) { d.id = me.id; if (ses.isHost) hostAct(d); else send('act', d); }
+async function enterRoom(c) {
+  if (ses.net === 'off') return;
+  try {
+    const r = await connect(c); if (ses.code !== c) { r.leave(); return; }
+    ses.room = r; r.on('state', onState); r.on('act', onAct); dirty = true;
+  } catch (e) { console.error(e); ses.net = 'off'; }
+  hooks.ui();
+}
+function onState(d) {
+  if (ses.isHost) return;
+  if (!d || typeof d !== 'object' || d.c !== ses.code || !Array.isArray(d.p) || typeof d.ph !== 'string') return;
+  ses.S = d; ses.deadline = Date.now() + (+d.left || 0); ses.lastState = Date.now(); hooks.ui();
+}
+function onAct(d) {
+  if (!d || typeof d !== 'object' || typeof d.id !== 'string') return;
+  if (d.t === 'shot') { if (d.id !== me.id) hooks.shot(d); return; }
+  if (ses.isHost) hostAct(d);
+}
+
+/* ---------- Spielleitung ---------- */
+export function createGame() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz'; let code = ''; for (let i = 0; i < 4; i++) code += abc[Math.floor(Math.random() * abc.length)];
+  ses.code = code; ses.isHost = true; ses.mode = 'game';
+  // m = Partie-Zähler, mode = coins | duel, disc = Disziplin oder 'mix', game = Minispiel dieser Runde, lvl = Schwierigkeit
+  ses.S = { c: code, m: 0, ph: 'lobby', r: 0, n: 5, mode: 'coins', disc: 'mix', game: GAME_IDS[0], balls: 5, start: 50, lvl: 1, left: 0, p: [], q: null, qa: -1 };
+  ses.H = { end: 0, used: [], ans: {}, qr: -1 };
+  hostAct({ t: 'join', id: me.id, n: me.name }); enterRoom(code); hooks.ui();
+}
+function setPhase(ph, ms) { ses.S.ph = ph; ses.H.end = Date.now() + ms; dirty = true; }
+export function setOpt(k, v) { const S = ses.S; if (!S || !ses.isHost || S.ph !== 'lobby') return; S[k] = (k === 'n' || k === 'start') ? +v : v; dirty = true; hooks.ui(); }
+function hostAct(d) {
+  const S = ses.S, H = ses.H; if (!S) return; const p = byId(d.id);
+  if (d.t === 'join') {
+    if (!p && S.p.length < 10) S.p.push({ id: d.id.slice(0, 12), n: (String(d.n || '').trim().slice(0, 14)) || 'Spieler ' + (S.p.length + 1), sc: coins() && S.ph !== 'lobby' ? S.start : 0, pts: 0, made: 0, thr: 0, done: S.ph !== 'lobby', gain: 0, bet: null, ad: false, ok: null });
+  }
+  else if (!p) return;
+  else if (d.t === 'res') {
+    if (S.ph === 'throw' && d.r === S.r && d.m === S.m && (!coins() || p.ok)) {
+      const balls = coins() ? 1 : S.balls;
+      p.thr = clamp(d.thr | 0, 0, balls); p.made = clamp(d.made | 0, 0, p.thr); p.pts = clamp(d.pts | 0, 0, p.thr * 10); p.done = !!d.done;
+    }
+  }
+  else if (d.t === 'bet') { if (S.ph === 'bet' && d.r === S.r && p.bet == null && p.sc > 0) { p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } }
+  else if (d.t === 'ans') { if (S.ph === 'quiz' && d.r === S.r && !p.ad) { H.ans[p.id] = d.i | 0; p.ad = true; } }
+  else if (d.t === 'leave') { if (S.ph === 'lobby') S.p = S.p.filter(x => x !== p); }
+  else return;
+  dirty = true;
+}
+export function startMatch() {
+  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; }); S.r = 0; ses.H.used = []; nextRound(); hooks.ui();
+}
+export function rematch() { const S = ses.S; S.p.forEach(x => { x.sc = 0; x.gain = 0; }); S.r = 0; setPhase('lobby', 0); hooks.ui(); }
+function nextRound() {
+  const S = ses.S, H = ses.H;
+  S.r++; if (S.r > S.n) { setPhase('end', 0); return; }
+  S.p.forEach(p => { p.pts = 0; p.made = 0; p.thr = 0; p.done = false; p.gain = 0; p.bet = null; p.ad = false; p.ok = null; });
+  S.game = GAME_IDS.includes(S.disc) ? S.disc : GAME_IDS[(S.r - 1) % GAME_IDS.length];
+  if (coins()) {
+    S.lvl = Math.min(5, 1 + Math.floor((S.r - 1) / 2));
+    // Wer pleite ist, bekommt Trostcoins, damit alle weiterspielen können
+    S.p.forEach(p => { if (p.sc <= 0) p.sc = Math.max(1, Math.round(S.start * RULES.pity)); });
+    S.q = null; S.qa = -1; H.ans = {}; setPhase('bet', RULES.betSecs * 1000);
+  } else { S.lvl = S.r; setPhase('ready', 3500); }
+}
+function pickQuestion() {
+  const S = ses.S, H = ses.H;
+  let free = FRAGEN.map((_, i) => i).filter(i => !H.used.includes(i)); if (!free.length) { H.used = []; free = FRAGEN.map((_, i) => i); }
+  const i = free[Math.floor(Math.random() * free.length)], q = FRAGEN[i];
+  H.used.push(i); H.qr = q.r; S.q = { f: q.f, a: q.a }; S.qa = -1;
+}
+function settle() {
+  const S = ses.S;
+  S.p.forEach(p => {
+    if (!coins()) { p.gain = p.pts; p.sc += p.pts; return; }
+    const bet = p.bet || 0;
+    if (p.ok && p.made >= 1) { p.sc += 2 * bet; p.gain = bet; }      // Wurf geschafft: Einsatz verdoppelt
+    else if (p.ok && RULES.missRefund) { p.sc += bet; p.gain = 0; }
+    else p.gain = -bet;                                             // Einsatz weg
+  });
+}
+function hostTick() {
+  const S = ses.S, H = ses.H; if (!S) return; const now = Date.now(), over = now >= H.end;
+  if (S.ph === 'bet') {
+    if (over || S.p.every(p => p.bet != null)) {
+      S.p.forEach(p => { if (p.bet == null) { p.bet = Math.min(RULES.minBet, p.sc); p.sc -= p.bet; } });
+      pickQuestion(); setPhase('quiz', RULES.quizSecs * 1000);
+    }
+  } else if (S.ph === 'quiz') {
+    if (over || S.p.every(p => p.ad)) { S.qa = H.qr; S.p.forEach(p => { p.ok = H.ans[p.id] === H.qr; }); setPhase('reveal', 4000); }
+  } else if (S.ph === 'reveal') {
+    if (over) { if (S.p.some(p => p.ok)) setPhase('ready', 3500); else { settle(); setPhase('scores', 6000); } }
+  } else if (S.ph === 'ready') {
+    if (over) { if (coins()) { S.p.forEach(p => { if (!p.ok) p.done = true; }); setPhase('throw', RULES.throwSecs * 1000); } else setPhase('throw', S.balls * 5000 + 8000); }
+  } else if (S.ph === 'throw') {
+    if (now >= H.end + 3000 || S.p.every(p => p.done)) { settle(); setPhase('scores', coins() ? 6000 : 5500); }
+  } else if (S.ph === 'scores') { if (over) nextRound(); }
+  S.left = Math.max(0, H.end - now); ses.deadline = H.end;
+  if (dirty || now - lastSent > 600) {
+    dirty = false; lastSent = now; send('state', S);
+    tab('co-host', JSON.stringify({ S, H, t: now })); // übersteht ein Neuladen der Seite
+  }
+}
+
+/* ---------- Mitspieler ---------- */
+export function joinGame(c) {
+  ses.code = c; ses.isHost = false; ses.S = null; ses.H = null; ses.mode = 'game'; ses.joinedAt = Date.now(); lastSent = 0;
+  tab('co-join', c); enterRoom(c); hooks.ui();
+}
+function clientTick() {
+  const S = ses.S;
+  if (ses.mode !== 'game' || ses.isHost || !ses.room) return;
+  const now = Date.now(); if (now - lastSent < 800) return; lastSent = now;
+  const p = mine();
+  if (!S || !p) { send('act', { t: 'join', id: me.id, n: me.name }); return; }
+  if (S.ph === 'bet' && ses.my.bet != null && p.bet == null) send('act', { t: 'bet', id: me.id, r: S.r, v: ses.my.bet });
+  if (S.ph === 'quiz' && ses.my.ans != null && !p.ad) send('act', { t: 'ans', id: me.id, r: S.r, i: ses.my.ans });
+  if (S.ph === 'throw' && ses.T && ses.T.k === S.m + ':' + S.r) sendRes();
+}
+export function tick() { if (ses.isHost) hostTick(); clientTick(); }
+export function quit() {
+  if (ses.mode === 'game' && !ses.isHost) send('act', { t: 'leave', id: me.id });
+  if (ses.room) { ses.room.leave(); ses.room = null; }
+  tab('co-host', null); tab('co-join', null);
+  ses.mode = 'home'; ses.code = null; ses.isHost = false; ses.S = null; ses.H = null; ses.T = null; hooks.ui();
+}
+// Nach jedem neuen Zustand: eigenen Rundenstand anlegen
+export function sync() {
+  const S = ses.S, p = mine(); if (!S) return;
+  const k = S.m + ':' + S.r;
+  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null };
+  if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== k)) {
+    const sits = coins() && !p.ok;
+    ses.T = { k, r: S.r, balls: coins() ? 1 : S.balls, thr: 0, made: 0, pts: 0, streak: 0, done: sits };
+    hooks.newThrow(sits);
+  }
+}
+export function throwing() { const S = ses.S, T = ses.T; return ses.mode === 'game' && !!S && S.ph === 'throw' && !!T && T.k === S.m + ':' + S.r && !T.done; }
+export function sendRes() { const T = ses.T, S = ses.S; if (T && S) act({ t: 'res', m: S.m, r: T.r, made: T.made, pts: T.pts, thr: T.thr, done: T.done }); }
+export function sendShot(game, d) { send('act', { t: 'shot', id: me.id, n: me.name, g: game, d }); }
+export function placeBet(v) { const S = ses.S, p = mine(); if (!S || !p || S.ph !== 'bet' || ses.my.bet != null) return; ses.my.bet = clamp(v | 0, 1, p.sc); act({ t: 'bet', r: S.r, v: ses.my.bet }); hooks.ui(); }
+export function answer(i) { const S = ses.S; if (!S || S.ph !== 'quiz' || ses.my.ans != null) return; ses.my.ans = i; act({ t: 'ans', r: S.r, i }); hooks.ui(); }
+
+// Laufendes Spiel über ein Neuladen der Seite retten
+export function resume() {
+  try {
+    const d = JSON.parse(tab('co-host') || 'null');
+    if (d && d.S && d.H && Date.now() - d.t < 600000 && d.S.ph !== 'end') {
+      ses.code = d.S.c; ses.isHost = true; ses.mode = 'game'; ses.S = d.S; ses.H = d.H; dirty = true; enterRoom(ses.code); return;
+    }
+  } catch (e) {}
+  const c = tab('co-join'); if (c && me.name) joinGame(c);
+}
