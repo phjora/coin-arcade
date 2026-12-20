@@ -1,13 +1,13 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261220-1854';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1854';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize } from './session.js?v=261220-1854';
-import { RULES, GAME_IDS } from './config.js?v=261220-1854';
-import { GAMES, SOON } from './games/index.js?v=261220-1854';
-import { OBJ, drawObj } from './sketch.js?v=261220-1854';
-import { PUZZLE } from '../data/puzzle.js?v=261220-1854';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-1854';
-import { confettiRain, fx } from './stage.js?v=261220-1854';
+import { $, h, clamp, store } from './util.js?v=261220-1901';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1901';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize } from './session.js?v=261220-1901';
+import { RULES, GAME_IDS } from './config.js?v=261220-1901';
+import { GAMES, SOON } from './games/index.js?v=261220-1901';
+import { OBJ, drawObj } from './sketch.js?v=261220-1901';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1901';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-1901';
+import { confettiRain, fx } from './stage.js?v=261220-1901';
 
 let prac = null;
 let ctx = {};
@@ -486,12 +486,12 @@ function buildFlag(kids, q, reveal, mineNow) {
   } else if (!reveal && mineNow) kids.push(h('p', 'small', 'Abgegeben.'));
   if (reveal && tp && !tp.ok && Array.isArray(S.qa)) kids.push(h('p', 'small', 'Richtig wäre:'), flagEl(S.qa, q.dir, 'mini'));
 }
-// Farbe merken: Die Farbe ist drei Sekunden zu sehen, dann kommen die vier Töne zur Auswahl
+// Farbe merken: Die Farbe ist zweieinhalb Sekunden zu sehen, dann kommen die vier Töne zur Auswahl
 let memoKey = '', memoT0 = 0;
 function memoHold(S, q, kids) {
   const k = S.m + ':' + S.r + ':' + S.turn;
-  if (memoKey !== k) { memoKey = k; memoT0 = performance.now(); setTimeout(() => { lastKey = ''; ui(); }, 3100); }
-  if (performance.now() - memoT0 >= 3000) return false;
+  if (memoKey !== k) { memoKey = k; memoT0 = performance.now(); setTimeout(() => { lastKey = ''; ui(); }, 2600); }
+  if (performance.now() - memoT0 >= 2500) return false;
   const sw = h('div', 'swatch'); sw.style.background = q.col;
   kids.push(sw, h('p', 'small', 'Gleich verschwindet sie.'));
   return true;

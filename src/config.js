@@ -22,6 +22,8 @@ export const RULES = {
   duel: true,
   // Der alleinige Führende wirft so viele Stufen schwerer (0 = aus)
   leaderHandicap: 1,
+  // Farbe merken: Abstand der falschen Töne zur richtigen Farbe (kleiner = schwerer, 0.03 ist schon sehr knapp)
+  memoGap: 0.03,
   // Größenvergleich: Faktor, um den man danebenliegen darf (1.25 = ein Viertel)
   sizeTol: 1.25,
   betSecs: 20,

@@ -1,19 +1,19 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1854';
-import { connect, netKind } from './transport.js?v=261220-1854';
-import { RULES, GAME_IDS } from './config.js?v=261220-1854';
-import { FRAGEN } from '../data/fragen.js?v=261220-1854';
-import { EMOJI } from '../data/emoji.js?v=261220-1854';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1854';
-import { WORTKETTE } from '../data/wortkette.js?v=261220-1854';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1854';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1854';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1854';
-import { PUZZLE } from '../data/puzzle.js?v=261220-1854';
-import { MARKEN } from '../data/marken.js?v=261220-1854';
-import { OBJ, sizePair } from './sketch.js?v=261220-1854';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1854';
+import { store, tab, clamp } from './util.js?v=261220-1901';
+import { connect, netKind } from './transport.js?v=261220-1901';
+import { RULES, GAME_IDS } from './config.js?v=261220-1901';
+import { FRAGEN } from '../data/fragen.js?v=261220-1901';
+import { EMOJI } from '../data/emoji.js?v=261220-1901';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1901';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-1901';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1901';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1901';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1901';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1901';
+import { MARKEN } from '../data/marken.js?v=261220-1901';
+import { OBJ, sizePair } from './sketch.js?v=261220-1901';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1901';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -288,7 +288,25 @@ function groupEnd() {
   });
   S.turn = null; setPhase('scores', 6500);
 }
-const hsl = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12, c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(255 * c).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+// Farbe aus dem OKLCH-Farbraum: Dort ist ein gleicher Abstand für das Auge überall etwa gleich groß,
+// egal ob Rot, Grün oder Blau. null, wenn die Farbe am Bildschirm nicht darstellbar ist.
+function oklch(L, C, hDeg) {
+  const h = hDeg * Math.PI / 180, a = C * Math.cos(h), b = C * Math.sin(h);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const lin = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+  if (lin.some(v => v < -0.002 || v > 1.002)) return null;
+  return '#' + lin.map(v => { v = Math.max(0, Math.min(1, v)); v = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; return Math.round(v * 255).toString(16).padStart(2, '0'); }).join('');
+}
+// Farbe merken: eine Farbe und drei Töne, die alle gleich weit entfernt sind (zweimal im Farbton, einmal in der Helligkeit)
+function memoColors() {
+  const d = RULES.memoGap;
+  for (let n = 0; n < 60; n++) {
+    const L = 0.56 + Math.random() * 0.2, C = 0.09 + Math.random() * 0.07, h = Math.random() * 360, dh = d / C * 180 / Math.PI, dl = Math.random() < 0.5 ? d : -d;
+    const cols = [oklch(L, C, h), oklch(L, C, h + dh), oklch(L, C, h - dh), oklch(L + dl, C, h)];
+    if (cols.every(Boolean) && new Set(cols).size === 4) return cols;
+  }
+  return ['#4a90d9', '#4a9bd0', '#5a86dd', '#5c9ee6'];
+}
 function pickQuestion() {
   const S = ses.S, H = ses.H;
   // Erst die Fragenart nach Gewicht auslosen, dann daraus eine Frage, die auf diesem Gerät noch nicht dran war
@@ -302,8 +320,7 @@ function pickQuestion() {
   }
   if (kind === 'memo') {
     // Farbe merken: eine Farbe und drei ähnliche Töne
-    const h0 = Math.random() * 360, s0 = 0.55 + Math.random() * 0.35, l0 = 0.4 + Math.random() * 0.2;
-    const cols = [hsl(h0, s0, l0), hsl((h0 + 22) % 360, s0, l0), hsl((h0 + 338) % 360, s0, l0), hsl(h0, s0, l0 + (l0 > 0.5 ? -0.13 : 0.13))];
+    const cols = memoColors();
     const o = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
     H.qr = o.indexOf(0); S.q = { t: 'memo', f: 'Merk dir diese Farbe. Welche war es?', col: cols[0], a: o.map(k => cols[k]) };
     return;
