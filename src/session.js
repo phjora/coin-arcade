@@ -1,14 +1,15 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1544';
-import { connect, netKind } from './transport.js?v=261220-1544';
-import { RULES, GAME_IDS } from './config.js?v=261220-1544';
-import { FRAGEN } from '../data/fragen.js?v=261220-1544';
-import { EMOJI } from '../data/emoji.js?v=261220-1544';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1544';
+import { store, tab, clamp } from './util.js?v=261220-1602';
+import { connect, netKind } from './transport.js?v=261220-1602';
+import { RULES, GAME_IDS } from './config.js?v=261220-1602';
+import { FRAGEN } from '../data/fragen.js?v=261220-1602';
+import { EMOJI } from '../data/emoji.js?v=261220-1602';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1602';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
-const POOL = [...FRAGEN.map(q => Object.assign({ t: 'mc' }, q)), ...EMOJI.map(q => Object.assign({ t: 'mc' }, q)), ...FLAGGEN.map(q => Object.assign({ t: 'flag' }, q))];
+// k = Topf für die Gewichtung (RULES.mix)
+const POOL = [...FRAGEN.map(q => Object.assign({ t: 'mc', k: 'normal' }, q)), ...EMOJI.map(q => Object.assign({ t: 'mc', k: 'emoji' }, q)), ...FLAGGEN.map(q => Object.assign({ t: 'flag', k: 'flag' }, q))];
 const isPerm = o => Array.isArray(o) && o.length === 3 && [0, 1, 2].every(k => o.includes(k));
 
 export const me = { id: tab('co-id') || Math.random().toString(36).slice(2, 10), name: store('co-name') || '' };
@@ -104,7 +105,11 @@ function nextRound() {
 }
 function pickQuestion() {
   const S = ses.S, H = ses.H;
-  let free = POOL.map((_, i) => i).filter(i => !H.used.includes(i)); if (!free.length) { H.used = []; free = POOL.map((_, i) => i); }
+  // Erst die Fragenart nach Gewicht auslosen, dann daraus eine Frage, die in dieser Partie noch nicht dran war
+  const kinds = Object.keys(RULES.mix); let x = Math.random() * kinds.reduce((t, k) => t + RULES.mix[k], 0), kind = kinds[0];
+  for (const k of kinds) { x -= RULES.mix[k]; if (x < 0) { kind = k; break; } }
+  const all = POOL.map((_, i) => i).filter(i => POOL[i].k === kind);
+  let free = all.filter(i => !H.used.includes(i)); if (!free.length) { H.used = H.used.filter(i => !all.includes(i)); free = all; }
   const i = free[Math.floor(Math.random() * free.length)], q = POOL[i];
   H.used.push(i); S.qa = -1; S.arr = null;
   if (q.t === 'flag') {

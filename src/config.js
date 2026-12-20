@@ -10,6 +10,8 @@ export const RULES = {
   minBet: 1,                 // Annahme: Mindesteinsatz 1, alles setzen ist erlaubt
   // Wer keine Coins mehr hat, ist raus und schaut zu. Es gibt nichts geschenkt.
   // Wurf verfehlt nach richtiger Antwort = Einsatz weg. Auszahlung je Minispiel: siehe settleTurn in session.js.
+  // Wie oft welche Fragenart kommt (Anteile): normale Quizfrage, Emoji-Rätsel, Flaggen-Puzzle
+  mix: { normal: 0.3, emoji: 0.35, flag: 0.35 },
   betSecs: 20,
   quizSecs: 20,
   throwSecs: 14              // Annahme: ein Wurf pro richtiger Antwort
