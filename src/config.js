@@ -2,7 +2,7 @@
 export const NAME = 'Coin-Op';
 
 // Reihenfolge = Reihenfolge bei "Gemischt".
-export const GAME_IDS = ['basketball', 'darts', 'soccer', 'bowling', 'slice'];
+export const GAME_IDS = ['basketball', 'darts', 'soccer', 'bowling', 'slice', 'lukas'];
 
 // Regeln der Coin-Partie. Die mit "Annahme" markierten Werte sind noch nicht bestätigt.
 export const RULES = {
@@ -10,9 +10,9 @@ export const RULES = {
   minBet: 1,                 // Annahme: Mindesteinsatz 1, alles setzen ist erlaubt
   // Wer keine Coins mehr hat, ist raus und schaut zu. Es gibt nichts geschenkt.
   // Wurf verfehlt nach richtiger Antwort = Einsatz weg. Auszahlung je Minispiel: siehe settleTurn in session.js.
-  // Wie oft welche Fragenart kommt (Anteile): normale Quizfrage, Emoji-Rätsel, Flaggen-Puzzle, Markenfarben, Farbe merken.
+  // Wie oft welche Fragenart kommt (Anteile): normale Quizfrage, Emoji-Rätsel, Flaggen-Puzzle, Markenfarben, Farbe merken, Drei Aussagen, Buchstabensalat.
   // Der Größenvergleich läuft nur als gemeinsame Runde (wer am nächsten dran ist, gewinnt). Mit size: 0.1 käme er auch als Einzelfrage
-  mix: { normal: 0.3, emoji: 0.25, flag: 0.15, brand: 0.15, memo: 0.15 },
+  mix: { normal: 0.26, emoji: 0.2, flag: 0.12, brand: 0.1, memo: 0.12, tf: 0.1, word: 0.1 },
   // Gemeinsame Runde nach jeder Runde: Ansage und Einsatz, der Höchste muss aufzählen
   group: true, groupBidSecs: 45, groupSecs: 60,
   // Zweierrunde der beiden Letzten zur Halbzeit (ab drei Spielern)

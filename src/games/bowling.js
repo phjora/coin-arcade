@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
 // ein Bogen im Wisch gibt dem Ball Drall. Drei Aufstellungen: ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp } from '../util.js?v=261220-1945';
-import { sfx, buzz } from '../audio.js?v=261220-1945';
-import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1945';
+import { clamp } from '../util.js?v=261220-2017';
+import { sfx, buzz } from '../audio.js?v=261220-2017';
+import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-2017';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;

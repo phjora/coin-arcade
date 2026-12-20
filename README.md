@@ -22,7 +22,8 @@ Der Mehrspieler läuft über Supabase Realtime (Projekt „tyt“, nur Broadcast
 - `data/fragen.js`: Fragen mit vier Antworten (derzeit Platzhalter)
 - `data/flaggen.js`: Flaggen-Puzzle
 - `data/emoji.js`: Emoji-Rätsel
-- `data/marken.js`: Markenfarben sortieren (Farbe merken wird erzeugt und braucht keine Daten)
+- `data/marken.js`: Farben sortieren (Farbe merken wird erzeugt und braucht keine Daten)
+- `data/aussagen.js`, `data/woerter.js`: Drei Aussagen und Buchstabensalat
 - `data/ansagen.js`, `data/wortkette.js`, `data/schaetzen.js`, `data/reihenfolge.js`: gemeinsame Runde (Ansage, Wortkette, Schätzfrage, Reihenfolge; die Stoppuhr braucht keine Daten)
 - `data/paarfragen.js`: Zweierrunde der beiden Letzten
 

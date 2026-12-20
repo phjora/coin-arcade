@@ -1,0 +1,27 @@
+// Drei Aussagen: s = Aussage, w = true, wenn sie stimmt. Pro Frage werden drei gezogen, alle drei müssen richtig bewertet werden.
+export const AUSSAGEN = [
+  { s: 'Ein Oktopus hat drei Herzen.', w: true }, { s: 'Die Chinesische Mauer ist vom Mond aus mit bloßem Auge zu sehen.', w: false },
+  { s: 'Bananen wachsen an Bäumen mit Holzstamm.', w: false }, { s: 'Honig kann praktisch nicht verderben.', w: true },
+  { s: 'Der Mount Everest ist der höchste Berg der Erde über dem Meeresspiegel.', w: true }, { s: 'Australien ist größer als Europa.', w: false },
+  { s: 'Ein Jahr auf der Venus ist kürzer als ein Tag auf der Venus.', w: true }, { s: 'Spinnen sind Insekten.', w: false },
+  { s: 'Der Eiffelturm ist im Sommer höher als im Winter.', w: true }, { s: 'Goldfische haben ein Gedächtnis von nur drei Sekunden.', w: false },
+  { s: 'Wale sind Säugetiere.', w: true }, { s: 'Die Hauptstadt der Schweiz ist Zürich.', w: false },
+  { s: 'Tomaten sind botanisch gesehen Früchte.', w: true }, { s: 'Strauße stecken bei Gefahr den Kopf in den Sand.', w: false },
+  { s: 'Ein Schaltjahr hat 366 Tage.', w: true }, { s: 'Der Amazonas fließt durch Afrika.', w: false },
+  { s: 'Der menschliche Körper besteht zu mehr als der Hälfte aus Wasser.', w: true }, { s: 'Fledermäuse sind blind.', w: false },
+  { s: 'Die Erde dreht sich in rund 24 Stunden einmal um sich selbst.', w: true }, { s: 'Der Mond leuchtet von selbst.', w: false },
+  { s: 'Kängurus können nicht rückwärts hüpfen.', w: true }, { s: 'Wien liegt an der Donau.', w: true },
+  { s: 'Ein Fußballtor ist 7,32 Meter breit.', w: true }, { s: 'Ein Marathon ist genau 40 Kilometer lang.', w: false },
+  { s: 'Die Olympischen Ringe haben sechs Farben.', w: false }, { s: 'Im Schach darf der König auch diagonal ziehen.', w: true },
+  { s: 'Deutschland grenzt an neun Nachbarländer.', w: true }, { s: 'Hamburg ist die größte Stadt Deutschlands.', w: false },
+  { s: 'Die Zugspitze ist höher als 3000 Meter.', w: false }, { s: 'Der Rhein mündet in die Nordsee.', w: true },
+  { s: 'Leonardo da Vinci malte die Mona Lisa.', w: true }, { s: 'Beethoven war am Ende seines Lebens fast taub.', w: true },
+  { s: 'Die Titanic sank auf ihrer ersten Fahrt.', w: true }, { s: 'Albert Einstein erhielt den Nobelpreis für die Relativitätstheorie.', w: false },
+  { s: 'Das Herz eines Blauwals ist etwa so groß wie ein Kleinwagen.', w: true }, { s: 'Schnecken können mehrere Jahre schlafen.', w: true },
+  { s: 'Erdnüsse sind Nüsse.', w: false }, { s: 'Diamanten bestehen aus Kohlenstoff.', w: true },
+  { s: 'Schall breitet sich im Wasser langsamer aus als in der Luft.', w: false }, { s: 'Licht braucht von der Sonne zur Erde etwa acht Minuten.', w: true },
+  { s: 'Kolibris können rückwärts fliegen.', w: true }, { s: 'Ein Tennisball ist größer als ein Golfball.', w: true },
+  { s: 'Island liegt südlich von Irland.', w: false }, { s: 'Die Sahara ist die größte Wüste der Erde, wenn man Eiswüsten mitzählt.', w: false },
+  { s: 'Der Vatikan ist der kleinste Staat der Welt.', w: true }, { s: 'Koalas sind Bären.', w: false },
+  { s: 'Ein Regenbogen hat immer Rot außen.', w: true }, { s: 'Brasilien ist das größte Land Südamerikas.', w: true }
+];
