@@ -1,22 +1,24 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1824';
-import { connect, netKind } from './transport.js?v=261220-1824';
-import { RULES, GAME_IDS } from './config.js?v=261220-1824';
-import { FRAGEN } from '../data/fragen.js?v=261220-1824';
-import { EMOJI } from '../data/emoji.js?v=261220-1824';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1824';
-import { WORTKETTE } from '../data/wortkette.js?v=261220-1824';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1824';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1824';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1824';
-import { PUZZLE } from '../data/puzzle.js?v=261220-1824';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1824';
+import { store, tab, clamp } from './util.js?v=261220-1838';
+import { connect, netKind } from './transport.js?v=261220-1838';
+import { RULES, GAME_IDS } from './config.js?v=261220-1838';
+import { FRAGEN } from '../data/fragen.js?v=261220-1838';
+import { EMOJI } from '../data/emoji.js?v=261220-1838';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1838';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-1838';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1838';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1838';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1838';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1838';
+import { MARKEN } from '../data/marken.js?v=261220-1838';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1838';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
-// k = Topf für die Gewichtung (RULES.mix)
-const POOL = [...FRAGEN.map(q => Object.assign({ t: 'mc', k: 'normal' }, q)), ...EMOJI.map(q => Object.assign({ t: 'mc', k: 'emoji' }, q)), ...FLAGGEN.map(q => Object.assign({ t: 'flag', k: 'flag' }, q))];
-const isPerm = o => Array.isArray(o) && o.length === 3 && [0, 1, 2].every(k => o.includes(k));
+// Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
+const LISTS = { normal: FRAGEN, emoji: EMOJI, flag: FLAGGEN, brand: MARKEN };
+// Gültige Anordnung der Teile der aktuellen Sortierfrage (Flagge oder Markenfarben)
+const isPerm = o => { const q = ses.S && ses.S.q, n = q && q.parts ? q.parts.length : 3; return Array.isArray(o) && o.length === n && new Set(o).size === n && o.every(k => Number.isInteger(k) && k >= 0 && k < n); };
 
 export const me = { id: tab('co-id') || Math.random().toString(36).slice(2, 10), name: store('co-name') || '' };
 tab('co-id', me.id);
@@ -155,8 +157,18 @@ function nextRound() {
   if (RULES.leaderHandicap && S.r > 1 && top.length > 1 && top[0].sc > top[1].sc) top[0].hc = RULES.leaderHandicap;
   if (!startDuel() && !startCatch()) beginBet();
 }
+// Coin-Partie: Wer bei 0 ist, ist raus. Sobald höchstens einer noch Coins hat, ist die Partie vorbei.
+// Geprüft wird nur, wenn keine Einsätze mehr offen sind (vor dem Setzen und nach jeder Abrechnung).
+function gameOver() {
+  const S = ses.S; if (!coins()) return false;
+  S.p.forEach(p => { p.out = p.sc <= 0; });
+  const alive = S.p.filter(p => !p.out).length;
+  if (alive && !(S.p.length > 1 && alive < 2)) return false;
+  S.g = null; S.cu = null; S.du = null; S.pr = null; S.tw = []; S.turn = null; setPhase('end', 0); return true;
+}
 function beginBet() {
   const S = ses.S, H = ses.H;
+  if (gameOver()) return;
   resetRound(); S.cu = null; S.du = null; S.tw = []; S.turn = null;
   S.p.forEach(p => { if (p.out) p.bet = 0; });
   S.q = null; S.qa = -1; S.pick = -1; H.ans = {}; setPhase('bet', RULES.betSecs * 1000);
@@ -183,11 +195,13 @@ function startCatch() {
   S.cu = { who: last.id, price: clamp(Math.ceil(gap / 4), 1, last.sc), st: 'ask', hits: 0 };
   S.turn = last.id; setPhase('cask', 15000); return true;
 }
-// Zieht einen Eintrag, der in dieser Partie noch nicht dran war
+// Zieht einen Eintrag, der auf diesem Gerät noch nicht dran war. Das Gedächtnis liegt im Browser des Spielleiters
+// und gilt über Partien hinweg: Erst wenn eine Liste durch ist, fängt sie von vorn an.
 function draw(list, key) {
-  const H = ses.H; if (!H.seen) H.seen = {}; if (!H.seen[key]) H.seen[key] = [];
-  let free = list.map((_, i) => i).filter(i => !H.seen[key].includes(i)); if (!free.length) { H.seen[key] = []; free = list.map((_, i) => i); }
-  const i = free[Math.floor(Math.random() * free.length)]; H.seen[key].push(i); return list[i];
+  let seen = {}; try { seen = JSON.parse(store('co-seen') || '{}') || {}; } catch (e) {}
+  let used = Array.isArray(seen[key]) ? seen[key].filter(i => i < list.length) : [];
+  let free = list.map((_, i) => i).filter(i => !used.includes(i)); if (!free.length) { used = []; free = list.map((_, i) => i); }
+  const i = free[Math.floor(Math.random() * free.length)]; used.push(i); seen[key] = used; store('co-seen', JSON.stringify(seen)); return list[i];
 }
 const refund = () => ses.S.p.forEach(p => { p.sc += p.bet || 0; p.bet = 0; });
 // Gemeinsame Runde nach jeder Runde, in drei Arten, die sich abwechseln:
@@ -256,19 +270,26 @@ function groupEnd() {
   });
   S.turn = null; setPhase('scores', 6500);
 }
+const hsl = (h, s, l) => { const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h / 30) % 12, c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(255 * c).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
 function pickQuestion() {
   const S = ses.S, H = ses.H;
-  // Erst die Fragenart nach Gewicht auslosen, dann daraus eine Frage, die in dieser Partie noch nicht dran war
+  // Erst die Fragenart nach Gewicht auslosen, dann daraus eine Frage, die auf diesem Gerät noch nicht dran war
   const kinds = Object.keys(RULES.mix); let x = Math.random() * kinds.reduce((t, k) => t + RULES.mix[k], 0), kind = kinds[0];
   for (const k of kinds) { x -= RULES.mix[k]; if (x < 0) { kind = k; break; } }
-  const all = POOL.map((_, i) => i).filter(i => POOL[i].k === kind);
-  let free = all.filter(i => !H.used.includes(i)); if (!free.length) { H.used = H.used.filter(i => !all.includes(i)); free = all; }
-  const i = free[Math.floor(Math.random() * free.length)], q = POOL[i];
-  H.used.push(i); S.qa = -1; S.arr = null;
-  if (q.t === 'flag') {
+  S.qa = -1; S.arr = null;
+  if (kind === 'memo') {
+    // Farbe merken: eine Farbe und drei ähnliche Töne
+    const h0 = Math.random() * 360, s0 = 0.55 + Math.random() * 0.35, l0 = 0.4 + Math.random() * 0.2;
+    const cols = [hsl(h0, s0, l0), hsl((h0 + 22) % 360, s0, l0), hsl((h0 + 338) % 360, s0, l0), hsl(h0, s0, l0 + (l0 > 0.5 ? -0.13 : 0.13))];
+    const o = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+    H.qr = o.indexOf(0); S.q = { t: 'memo', f: 'Merk dir diese Farbe. Welche war es?', col: cols[0], a: o.map(k => cols[k]) };
+    return;
+  }
+  const q = draw(LISTS[kind], 'q-' + kind);
+  if (kind === 'flag' || kind === 'brand') {
     // Teile mischen, bis sie nicht schon richtig liegen
-    let o; do { o = [0, 1, 2].sort(() => Math.random() - 0.5); } while (o.every((k, j) => q.c[k] === q.c[j]));
-    H.qr = q.c; S.q = { t: 'flag', f: 'Setz die Flagge ' + q.wo + ' zusammen.', dir: q.dir, parts: o.map(k => q.c[k]) }; S.arr = [0, 1, 2];
+    const n = q.c.length; let o; do { o = q.c.map((_, k) => k).sort(() => Math.random() - 0.5); } while (o.every((k, j) => q.c[k] === q.c[j]));
+    H.qr = q.c; S.q = { t: 'flag', f: kind === 'flag' ? 'Setz die Flagge ' + q.wo + ' zusammen.' : q.f, dir: kind === 'flag' ? q.dir : q.d || 't', parts: o.map(k => q.c[k]) }; S.arr = q.c.map((_, k) => k);
   } else {
     // Antworten mischen, damit die richtige nicht immer an derselben Stelle steht
     const o = q.a.map((_, k) => k).sort(() => Math.random() - 0.5);
@@ -287,7 +308,7 @@ function settleTurn(p) {
 // Coin-Partie: Der Nächste ist dran und bekommt eine eigene Frage. Alle anderen schauen zu.
 function nextTurn() {
   const S = ses.S, H = ses.H;
-  do { S.ti++; } while (S.ti < S.order.length && !byId(S.order[S.ti]));
+  do { S.ti++; } while (S.ti < S.order.length && (!byId(S.order[S.ti]) || byId(S.order[S.ti]).out));
   if (S.ti >= S.order.length) { S.turn = null; setPhase('scores', 6000); return; }
   S.turn = S.order[S.ti]; S.pick = -1; H.ans = {}; pickQuestion(); setPhase('quiz', RULES.quizSecs * 1000);
 }
@@ -443,7 +464,8 @@ function hostTick() {
     if (over) {
       // Nach der normalen Runde kommt die gemeinsame Runde, danach (einmal pro Partie) die Zweierrunde, dann die nächste Runde
       let started = false;
-      if (coins()) {
+      if (gameOver()) started = true;
+      else if (coins()) {
         if (!S.sg) { S.sg = 1; started = startGroup(); }
         if (!started && S.sg === 1) { S.sg = 2; started = startPair(); }
       }

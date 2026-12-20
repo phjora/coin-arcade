@@ -1,12 +1,12 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261220-1824';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1824';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle } from './session.js?v=261220-1824';
-import { RULES, GAME_IDS } from './config.js?v=261220-1824';
-import { GAMES, SOON } from './games/index.js?v=261220-1824';
-import { PUZZLE } from '../data/puzzle.js?v=261220-1824';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-1824';
-import { confettiRain, fx } from './stage.js?v=261220-1824';
+import { $, h, clamp, store } from './util.js?v=261220-1838';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1838';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle } from './session.js?v=261220-1838';
+import { RULES, GAME_IDS } from './config.js?v=261220-1838';
+import { GAMES, SOON } from './games/index.js?v=261220-1838';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1838';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-1838';
+import { confettiRain, fx } from './stage.js?v=261220-1838';
 
 let prac = null;
 let ctx = {};
@@ -21,10 +21,10 @@ function sel(label, opts, val, fn) {
 const isCoins = () => ses.S.mode === 'coins';
 const discName = d => GAMES[d] ? GAMES[d].name : 'Gemischt';
 
-function ranking(showGain) {
+function ranking(showGain, crown) {
   const S = ses.S, ul = h('ol', 'plist'), unit = isCoins() ? ' C' : ' P';
   S.p.slice().sort((a, b) => b.sc - a.sc).forEach((p, i) => {
-    const li = h('li', (p.id === me.id ? 'me' : '') + (isCoins() && p.sc <= 0 ? ' out' : ''), null, [h('span', 'rk', String(i + 1)), h('span', 'nm', p.n + (isCoins() && p.sc <= 0 ? ' · raus' : ''))]);
+    const li = h('li', (crown && i === 0 ? 'top ' : '') + (p.id === me.id ? 'me' : '') + (isCoins() && p.sc <= 0 ? ' out' : ''), null, [h('span', 'rk', String(i + 1)), h('span', 'nm', p.n + (isCoins() && p.sc <= 0 ? ' · raus' : ''))]);
     if (showGain) li.append(h('span', 'gn' + (p.gain < 0 ? ' neg' : ''), (p.gain >= 0 ? '+' : '') + p.gain));
     li.append(h('span', 'pt', p.sc + unit)); ul.append(li);
   });
@@ -292,7 +292,7 @@ function buildGroup(kids, p) {
   }
   if (S.ph === 'gres' && (g.kind === 'order' || g.kind === 'stop' || g.kind === 'puzzle')) {
     const w = g.who ? S.p.find(x => x.id === g.who) : null, mineW = g.who === me.id, ul = h('ul', 'plist'), list = S.p.filter(x => !x.out);
-    kids.push(w ? turnBar() : h('div', 'turnbar all', g.topic));
+    kids.push(w ? turnBar() : h('div', 'turnbar all', g.topic)); if (w) kids.push(winBox(w, (mineW ? 'gewinnst' : 'gewinnt') + ' die Runde'));
     if (g.kind === 'order') {
       kids.push(h('h2', null, 'Richtige Reihenfolge'), h('p', null, (g.ans || []).map((t, i) => (i + 1) + '. ' + t).join('  ·  ')));
       list.forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am schnellsten' : '')), h('span', 'pt', x.call === 1 ? 'richtig' : x.call === 0 ? 'falsch' : '–')])));
@@ -307,14 +307,14 @@ function buildGroup(kids, p) {
   }
   kids.push(turnBar(), h('h3', 'q', g.kind === 'est' ? g.q || g.topic : g.topic));
   if (S.ph === 'gres' && g.kind === 'est') {
-    kids.push(h('h2', null, 'Richtig: ' + g.ans + (g.u ? ' ' + g.u : '')));
+    kids.push(winBox(tp, mineNow ? 'bist am nächsten dran' : 'ist am nächsten dran'), h('h2', null, 'Richtig: ' + g.ans + (g.u ? ' ' + g.u : '')));
     const ul = h('ul', 'plist');
     S.p.filter(x => !x.out && x.call != null).sort((a, b) => Math.abs(a.call - g.ans) - Math.abs(b.call - g.ans)).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am nächsten' : '')), h('span', 'pt', String(x.call))])));
     kids.push(ul, h('p', 'good', (mineNow ? 'Du darfst' : nm + ' darf') + ' werfen und das Spiel aussuchen. Die anderen Einsätze sind weg.'));
     return;
   }
   if (S.ph === 'gres' && g.kind === 'chain') {
-    kids.push(h('h2', null, mineNow ? 'Du gewinnst die Wortkette!' : nm + ' gewinnt die Wortkette'), h('p', 'good', (mineNow ? 'Du darfst' : nm + ' darf') + ' werfen und das Spiel aussuchen. Die anderen Einsätze sind weg.'));
+    kids.push(winBox(tp, mineNow ? 'gewinnst die Wortkette' : 'gewinnt die Wortkette'), h('p', 'good', (mineNow ? 'Du darfst' : nm + ' darf') + ' werfen und das Spiel aussuchen. Die anderen Einsätze sind weg.'));
     return;
   }
   if (S.ph === 'gdo') {
@@ -326,7 +326,7 @@ function buildGroup(kids, p) {
     kids.push(h('p', 'small', 'Stimmen: ' + (g.y || 0) + ' geschafft, ' + (g.no || 0) + ' nicht geschafft'));
     if (ses.isHost) kids.push(btn('Runde abbrechen (Einsätze zurück)', 'ghost', cancelGroup));
   } else if (S.ph === 'gres') {
-    kids.push(h('h2', null, g.ok ? 'Geschafft!' : 'Nicht geschafft'));
+    kids.push(winBox(tp, g.ok ? (mineNow ? 'hast es geschafft' : 'hat es geschafft') : (mineNow ? 'hast es nicht geschafft' : 'hat es nicht geschafft'), !g.ok));
     kids.push(h('p', g.ok ? 'good' : 'bad', g.ok ? (mineNow ? 'Du darfst' : nm + ' darf') + ' werfen und das Spiel aussuchen. Die Einsätze der anderen sind weg.' : (mineNow ? 'Dein Einsatz ist weg.' : nm + ' verliert den Einsatz.') + ' Die anderen werfen.'));
   } else {
     if (mineNow) kids.push(h('p', null, g.ok ? 'Such dir dein Spiel aus.' : 'Such aus, was die anderen werfen müssen.'), ...GAME_IDS.map(id => btn(GAMES[id].name, 'alt', () => pickGame(id))));
@@ -375,7 +375,7 @@ function buildDuel(kids, p) {
     } else kids.push(h('p', null, an + ' darf ' + (d.b === me.id ? 'dich' : bn) + ' zum Duell herausfordern und überlegt den Einsatz …'));
   } else {
     const w = d.w ? S.p.find(x => x.id === d.w) : null, mineIn = d.a === me.id || d.b === me.id;
-    kids.push(h('div', 'turnbar all', 'Duell'), h('h2', null, w ? (w.id === me.id ? 'Du gewinnst!' : w.n + ' gewinnt!') : 'Unentschieden'));
+    kids.push(h('div', 'turnbar all', 'Duell'), (w ? winBox(w, w.id === me.id ? 'gewinnst das Duell' : 'gewinnt das Duell') : h('h2', null, 'Unentschieden')));
     kids.push(h('div', 'big', (a ? a.made : 0) + ' : ' + (b ? b.made : 0)), h('p', 'small', an + ' gegen ' + bn + ' · Treffer aus 3 Würfen'));
     kids.push(h('p', w ? (mineIn && w.id !== me.id ? 'bad' : 'good') : '', w ? C(Math.abs(w.gain)) + ' wechseln zu ' + (w.id === me.id ? 'dir' : w.n) + '.' : 'Keiner verliert etwas.'));
   }
@@ -397,9 +397,9 @@ function buildCatch(kids, p) {
 let flagSel = -1, flagKey = '';
 function flagEl(cols, dir, cls) { const f = h('div', 'flag ' + dir + (cls ? ' ' + cls : '')); cols.forEach(c => { const d = h('div', 'piece'); d.style.background = c; f.append(d); }); return f; }
 function buildFlag(kids, q, reveal, mineNow) {
-  const S = ses.S, tp = turnP(), perm = o => Array.isArray(o) && o.length === 3;
+  const S = ses.S, tp = turnP(), perm = o => Array.isArray(o) && o.length === q.parts.length;
   if (flagKey !== ses.my.k + S.turn) { flagKey = ses.my.k + S.turn; flagSel = -1; }
-  const order = reveal && perm(S.pick) ? S.pick : mineNow && perm(ses.my.arr) ? ses.my.arr : perm(S.arr) ? S.arr : [0, 1, 2];
+  const order = reveal && perm(S.pick) ? S.pick : mineNow && perm(ses.my.arr) ? ses.my.arr : perm(S.arr) ? S.arr : q.parts.map((_, k) => k);
   const locked = reveal || !mineNow || ses.my.ans != null;
   const f = flagEl(order.map(k => q.parts[k]), q.dir, reveal ? (tp && tp.ok ? 'good' : 'wrong') : locked ? '' : 'live');
   kids.push(f);
@@ -429,6 +429,21 @@ function buildFlag(kids, q, reveal, mineNow) {
   } else if (!reveal && mineNow) kids.push(h('p', 'small', 'Abgegeben.'));
   if (reveal && tp && !tp.ok && Array.isArray(S.qa)) kids.push(h('p', 'small', 'Richtig wäre:'), flagEl(S.qa, q.dir, 'mini'));
 }
+// Farbe merken: Die Farbe ist drei Sekunden zu sehen, dann kommen die vier Töne zur Auswahl
+let memoKey = '', memoT0 = 0;
+function memoHold(S, q, kids) {
+  const k = S.m + ':' + S.r + ':' + S.turn;
+  if (memoKey !== k) { memoKey = k; memoT0 = performance.now(); setTimeout(() => { lastKey = ''; ui(); }, 3100); }
+  if (performance.now() - memoT0 >= 3000) return false;
+  const sw = h('div', 'swatch'); sw.style.background = q.col;
+  kids.push(sw, h('p', 'small', 'Gleich verschwindet sie.'));
+  return true;
+}
+// Deutlicher Kasten für den Sieger einer Runde, eines Duells oder der Partie
+function winBox(who, what, lose) {
+  const mineW = who && who.id === me.id;
+  return h('div', 'winbox' + (lose ? ' lose' : '') + (mineW ? ' me' : ''), null, [h('div', 'star', lose ? '✕' : '★'), h('div', 'who', who ? (mineW ? 'Du' : who.n) : '?'), h('div', 'what', what)]);
+}
 /* ---------- Quiz: Einer ist dran, alle anderen sehen dasselbe und schauen zu ---------- */
 function buildQuiz(kids, p, reveal) {
   const S = ses.S, q = S.q || { f: '', a: [] }, tp = turnP(), mineNow = myTurn();
@@ -436,8 +451,10 @@ function buildQuiz(kids, p, reveal) {
   kids.unshift(turnBar()); kids.push(h('h3', 'q', q.f)); if (q.e) kids.push(h('div', 'emo', q.e));
   const pick = reveal ? S.pick : (mineNow ? ses.my.ans : null);
   if (q.t === 'flag') buildFlag(kids, q, reveal, mineNow);
+  else if (q.t === 'memo' && !reveal && memoHold(S, q, kids)) return;
   else q.a.forEach((t, i) => {
     const b = h('button', 'opt' + (pick === i ? ' sel' : '') + (reveal && i === S.qa ? ' good' : '') + (reveal && pick === i && i !== S.qa ? ' wrong' : ''), t);
+    if (q.t === 'memo') { b.textContent = reveal && i === S.qa ? '✓' : reveal && pick === i ? '✕' : ''; b.style.background = t; b.classList.add('sw'); }
     b.type = 'button'; b.disabled = reveal || !mineNow || pick != null;
     b.onclick = () => { audio(); sfx.beep(); answer(i); };
     kids.push(b);
@@ -498,7 +515,7 @@ function build() {
     }
   } else if (S.ph === 'tres') {
     const tp = turnP(), mu = tp ? tp.mu || 0 : 0, gain = tp ? tp.gain : 0;
-    kids.push(turnBar(), h('h2', null, myTurn() ? (mu ? 'Getroffen!' : 'Nichts gewonnen') : (tp ? tp.n : '?') + (mu ? ' trifft!' : ' geht leer aus')));
+    kids.push(turnBar(), winBox(tp, mu ? (myTurn() ? 'triffst' : 'trifft') : (myTurn() ? 'gehst leer aus' : 'geht leer aus'), !mu));
     kids.push(h('div', 'big' + (gain < 0 ? ' neg' : ''), gain > 0 ? '+' + gain : gain < 0 ? '−' + (-gain) : '±0'));
     kids.push(h('p', gain < 0 ? 'bad' : 'good', mu === 4 ? 'Einsatz verdoppelt.' : mu === 3 ? 'Das 1,5-Fache zurück.' : mu === 2 ? 'Einsatz zurück.' : 'Der Einsatz ist weg.'));
   } else if (S.ph === 'scores') {
@@ -506,7 +523,7 @@ function build() {
     kids.push(ranking(true));
   } else if (S.ph === 'end') {
     const top = S.p.slice().sort((a, b) => b.sc - a.sc)[0];
-    kids.push(h('p', 'small', 'Endstand'), h('h2', null, top ? top.n + ' gewinnt!' : 'Vorbei'), ranking(false));
+    kids.push(h('p', 'small', 'Endstand'), (top ? winBox(S.p.filter(x => x.sc === top.sc).length > 1 ? { id: '', n: S.p.filter(x => x.sc === top.sc).map(x => x.n).join(' & ') } : top, S.p.filter(x => x.sc === top.sc).length > 1 ? 'teilen sich den Sieg' : top.id === me.id ? 'gewinnst die Partie' : 'gewinnt die Partie') : h('h2', null, 'Vorbei')), ranking(false, true));
     // Eigene Serie über mehrere Partien (ab zwei Spielern)
     if (p && S.p.length > 1) {
       const won = !!top && p.sc === top.sc, st = recordMatch(S.c + ':' + S.m, won, isCoins() ? p.sc : null, S.p.length);

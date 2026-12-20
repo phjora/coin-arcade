@@ -23,5 +23,15 @@ export const PAARFRAGEN = [
   { f: 'Welche Eissorte nimmt {X}?', o: ['Schokolade', 'Vanille', 'Erdbeere'] },
   { f: 'Was hört {X} am liebsten?', o: ['Rap', 'Rock', 'Schlager'] },
   { f: 'Wobei wird {X} zuerst schwach?', o: ['Schokolade', 'Chips', 'Gummibärchen'] },
-  { f: 'Wie plant {X} einen Urlaub?', o: ['Alles durchgeplant', 'Spontan', 'Lässt andere planen'] }
+  { f: 'Wie plant {X} einen Urlaub?', o: ['Alles durchgeplant', 'Spontan', 'Lässt andere planen'] },
+  { f: "Was macht {X} bei Stress?", o: ["Essen", "Sport", "Schlafen"] },
+  { f: "Was ist {X} auf einer Party?", o: ["Tanzfläche", "Küche", "Früh zu Hause"] },
+  { f: "Was bestellt {X} an der Bar?", o: ["Bier", "Longdrink", "Wasser"] },
+  { f: "Wie antwortet {X} auf Nachrichten?", o: ["Sofort", "Nach Stunden", "Gar nicht"] },
+  { f: "Was sammelt {X} am ehesten?", o: ["Schuhe", "Technik", "Pfandflaschen"] },
+  { f: "Was würde {X} nie essen?", o: ["Rosenkohl", "Fisch", "Pilze"] },
+  { f: "Welchen Sport schaut {X} am liebsten?", o: ["Fußball", "Formel 1", "Darts"] },
+  { f: "Was ist {X} im Auto?", o: ["Fahrer", "Beifahrer mit Navi", "Schläft hinten"] },
+  { f: "Wohin geht {X} beim Volksfest zuerst?", o: ["Bierzelt", "Fahrgeschäft", "Essensstand"] },
+  { f: "Was passiert {X} am ehesten?", o: ["Schlüssel vergessen", "Zug verpassen", "Handy fallen lassen"] }
 ];

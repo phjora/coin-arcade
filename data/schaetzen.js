@@ -35,5 +35,19 @@ export const SCHAETZEN = [
   { f: 'Wie viele Karten hat ein Pokerblatt ohne Joker?', a: 52, u: 'Karten' },
   { f: 'In welchem Jahr sank die Titanic?', a: 1912, u: '' },
   { f: 'In welchem Jahr wurde das erste iPhone vorgestellt?', a: 2007, u: '' },
-  { f: 'Wie viele Kilometer sind es Luftlinie von München nach Berlin?', a: 504, u: 'km' }
+  { f: 'Wie viele Kilometer sind es Luftlinie von München nach Berlin?', a: 504, u: 'km' },
+  { f: "Wie hoch ist die Freiheitsstatue mit Sockel in Metern?", a: 93, u: "m" },
+  { f: "Wie lang war die Titanic in Metern?", a: 269, u: "m" },
+  { f: "Wie hoch ist der Olympiaturm in München in Metern?", a: 291, u: "m" },
+  { f: "In welchem Jahr wurde die Berliner Mauer gebaut?", a: 1961, u: "" },
+  { f: "In welchem Jahr wurde das Deutsche Kaiserreich gegründet?", a: 1871, u: "" },
+  { f: "In welchem Jahr erreichte Kolumbus Amerika?", a: 1492, u: "" },
+  { f: "Wie viele Karten hat ein Uno-Spiel?", a: 108, u: "Karten" },
+  { f: "Wie viele Zähne hat ein vollständiges Milchgebiss?", a: 20, u: "Zähne" },
+  { f: "Wie viele Kilometer lang ist die Autobahn A7?", a: 962, u: "km" },
+  { f: "Wie hoch ist das Matterhorn in Metern?", a: 4478, u: "m" },
+  { f: "Wie hoch ist der Mont Blanc in Metern?", a: 4806, u: "m" },
+  { f: "Wie tief ist der Bodensee an seiner tiefsten Stelle in Metern?", a: 251, u: "m" },
+  { f: "Wie viele Stufen führen auf den Südturm des Kölner Doms?", a: 533, u: "Stufen" },
+  { f: "In welchem Jahr fanden die ersten Olympischen Spiele der Neuzeit statt?", a: 1896, u: "" }
 ];

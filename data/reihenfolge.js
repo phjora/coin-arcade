@@ -18,5 +18,16 @@ export const REIHENFOLGE = [
   { f: 'Planeten nach Größe, der größte zuerst', o: ['Jupiter', 'Saturn', 'Erde', 'Mars'] },
   { f: 'Bälle nach Größe, der größte zuerst', o: ['Basketball', 'Fußball', 'Handball', 'Tennisball'] },
   { f: 'Städte von Nord nach Süd', o: ['Hamburg', 'Hannover', 'Frankfurt am Main', 'München'] },
-  { f: 'Instrumente nach Anzahl der Saiten, die wenigsten zuerst', o: ['Geige', 'Gitarre', 'Harfe', 'Klavier'] }
+  { f: 'Instrumente nach Anzahl der Saiten, die wenigsten zuerst', o: ['Geige', 'Gitarre', 'Harfe', 'Klavier'] },
+  { f: "Sternzeichen im Jahresverlauf ab Ende Januar", o: ["Wassermann", "Fische", "Widder", "Stier"] },
+  { f: "James-Bond-Darsteller, der früheste zuerst", o: ["Sean Connery", "Roger Moore", "Pierce Brosnan", "Daniel Craig"] },
+  { f: "Bundeskanzler, der früheste zuerst", o: ["Konrad Adenauer", "Willy Brandt", "Helmut Kohl", "Angela Merkel"] },
+  { f: "Harry-Potter-Bände in der richtigen Reihenfolge", o: ["Stein der Weisen", "Kammer des Schreckens", "Gefangene von Askaban", "Feuerkelch"] },
+  { f: "Tiere nach Größe, das kleinste zuerst", o: ["Maus", "Katze", "Schaf", "Pferd"] },
+  { f: "Entfernung von München, die nächste Stadt zuerst", o: ["Salzburg", "Wien", "Rom", "Lissabon"] },
+  { f: "Ozeane nach Größe, der größte zuerst", o: ["Pazifik", "Atlantik", "Indischer Ozean", "Arktischer Ozean"] },
+  { f: "Länder von West nach Ost", o: ["Portugal", "Frankreich", "Deutschland", "Polen"] },
+  { f: "Nach Startjahr, das älteste zuerst", o: ["Facebook", "YouTube", "iPhone", "Instagram"] },
+  { f: "Musiker nach Geburtsjahr, der älteste zuerst", o: ["Elvis Presley", "Michael Jackson", "Eminem", "Billie Eilish"] },
+  { f: "Deutsche Fußballmeister nach Anzahl der Titel, die meisten zuerst", o: ["FC Bayern München", "1. FC Nürnberg", "Borussia Dortmund", "FC Schalke 04"] }
 ];

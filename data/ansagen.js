@@ -37,5 +37,19 @@ export const ANSAGEN = [
   'Wie viele Zeichentrickfiguren kannst du aufzählen?',
   'Wie viele Modemarken kannst du aufzählen?',
   'Wie viele Nudelsorten kannst du aufzählen?',
-  'Wie viele deutsche Flüsse kannst du aufzählen?'
+  'Wie viele deutsche Flüsse kannst du aufzählen?',
+  'Wie viele Schokoriegel kannst du aufzählen?',
+  'Wie viele Getränke kannst du aufzählen?',
+  'Wie viele Weihnachtslieder kannst du aufzählen?',
+  'Wie viele Pokémon kannst du aufzählen?',
+  'Wie viele Eissorten kannst du aufzählen?',
+  'Wie viele europäische Hauptstädte kannst du aufzählen?',
+  'Wie viele Märchen kannst du aufzählen?',
+  'Wie viele Kartenspiele kannst du aufzählen?',
+  'Wie viele Tänze kannst du aufzählen?',
+  'Wie viele Dinge, die rot sind kannst du aufzählen?',
+  'Wie viele Kinderfilme kannst du aufzählen?',
+  'Wie viele Wörter mit Z am Anfang kannst du aufzählen?',
+  'Wie viele Fußballstadien kannst du aufzählen?',
+  'Wie viele Pizzabeläge kannst du aufzählen?'
 ];

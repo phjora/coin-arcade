@@ -10,8 +10,8 @@ export const RULES = {
   minBet: 1,                 // Annahme: Mindesteinsatz 1, alles setzen ist erlaubt
   // Wer keine Coins mehr hat, ist raus und schaut zu. Es gibt nichts geschenkt.
   // Wurf verfehlt nach richtiger Antwort = Einsatz weg. Auszahlung je Minispiel: siehe settleTurn in session.js.
-  // Wie oft welche Fragenart kommt (Anteile): normale Quizfrage, Emoji-Rätsel, Flaggen-Puzzle
-  mix: { normal: 0.3, emoji: 0.35, flag: 0.35 },
+  // Wie oft welche Fragenart kommt (Anteile): normale Quizfrage, Emoji-Rätsel, Flaggen-Puzzle, Markenfarben, Farbe merken
+  mix: { normal: 0.3, emoji: 0.25, flag: 0.15, brand: 0.15, memo: 0.15 },
   // Gemeinsame Runde nach jeder Runde: Ansage und Einsatz, der Höchste muss aufzählen
   group: true, groupBidSecs: 45, groupSecs: 60,
   // Zweierrunde der beiden Letzten zur Halbzeit (ab drei Spielern)
