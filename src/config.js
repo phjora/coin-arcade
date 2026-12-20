@@ -8,8 +8,8 @@ export const GAME_IDS = ['basketball', 'darts'];
 export const RULES = {
   startCoins: [10, 50, 100], // Modi nach Coin-Menge
   minBet: 1,                 // Annahme: Mindesteinsatz 1, alles setzen ist erlaubt
-  missRefund: false,         // Annahme: Wurf verfehlt nach richtiger Antwort = Einsatz weg
-  pity: 0.1,                 // Annahme: Wer pleite ist, bekommt zur nächsten Runde 10 % des Startwerts
+  // Wer keine Coins mehr hat, ist raus und schaut zu. Es gibt nichts geschenkt.
+  // Wurf verfehlt nach richtiger Antwort = Einsatz weg. Auszahlung je Minispiel: siehe settleTurn in session.js.
   betSecs: 20,
   quizSecs: 20,
   throwSecs: 14              // Annahme: ein Wurf pro richtiger Antwort

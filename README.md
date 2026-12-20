@@ -21,3 +21,10 @@ Der Mehrspieler läuft über Supabase Realtime (Projekt „tyt“, nur Broadcast
 - `src/ui.js`: Leiste und Karten
 - `data/fragen.js`: Fragen mit vier Antworten (derzeit Platzhalter)
 - `data/flaggen.js`: Flaggen-Puzzle
+
+## Veröffentlichen
+
+    node tools/stamp.mjs
+    git commit -am "…" && git push
+
+Das Stempeln hängt eine Versionsnummer an alle Dateien, damit Handys nach einem Update keine alten Dateien mischen. Die Nummer steht auf der Startseite.

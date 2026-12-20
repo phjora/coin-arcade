@@ -104,3 +104,15 @@ select.field{font-size:15px;padding:11px 8px}
 .flag.good{border-color:var(--go);box-shadow:5px 5px 0 var(--go)}
 .flag.wrong{border-color:var(--pink)}
 .flag.mini{width:108px;height:72px;box-shadow:none;border-color:var(--go)}
+
+/* Wer ist dran */
+.turnbar{font-family:var(--display);font-size:10px;line-height:1.5;text-transform:uppercase;padding:9px 10px;margin:-16px -14px 0;background:#2a2550;color:#b9b5dc;border-bottom:3px dashed #8f8ab8}
+.turnbar.mine{background:var(--go);color:#0d0b1e;border-bottom:3px solid var(--pink);animation:blink 1s steps(2) 3}
+.card.watch{border-color:#8f8ab8;border-style:dashed;box-shadow:none;background:#141126}
+.card.watch .opt{opacity:.55;border-style:dashed}
+.card.watch .opt.good,.card.watch .opt.wrong,.card.watch .opt.sel{opacity:1}
+.card.watch .flag{box-shadow:none;border-style:dashed}
+#ticker .chip.turn{background:var(--go);color:#0d0b1e;border-color:var(--go)}
+#sub.watch{border-color:#8f8ab8;border-style:dashed;color:#b9b5dc}
+.plist li.out{opacity:.5}
+.ver{opacity:.45;font-size:11px;text-align:right}

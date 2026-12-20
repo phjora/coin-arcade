@@ -1,14 +1,14 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, h, store } from './util.js';
-import { NAME, GAME_IDS } from './config.js';
-import { audio, sfx, toggleMute } from './audio.js';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js';
-import { GAMES, SOON } from './games/index.js';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js';
-import { ui, bindUI } from './ui.js';
+import { $, store } from './util.js?v=261220-1528';
+import { NAME, GAME_IDS } from './config.js?v=261220-1528';
+import { VERSION } from './version.js?v=261220-1528';
+import { audio, sfx, toggleMute } from './audio.js?v=261220-1528';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1528';
+import { GAMES } from './games/index.js?v=261220-1528';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1528';
+import { ui, bindUI } from './ui.js?v=261220-1528';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
-bindUI({ prac });
 
 /* ---------- aktuelles Minispiel ---------- */
 let game = null, gameId = '';
@@ -28,7 +28,7 @@ function onGame(type, d) {
     else if (T) { T.thr++; sendShot(gameId, d); sendRes(); }
   } else if (type === 'score') {
     if (pr) { prac.pts += d.pts; if (d.ok) { prac.streak++; if (prac.streak > prac.best) { prac.best = prac.streak; store('co-best-' + gameId, String(prac.best)); } } }
-    else if (T) { T.pts += d.pts; if (d.ok) { T.made++; T.streak++; } sendRes(); }
+    else if (T) { T.pts += d.pts; if (d.ok) { T.made++; T.streak++; } T.mu = Math.max(T.mu || 0, Math.round((d.mult || 0) * 2)); sendRes(); }
     const s = streak(), word = { 3: 'HEISS!', 5: 'ON FIRE!', 8: 'UNAUFHALTSAM!', 12: 'LEGENDE!' }[s];
     if (d.ok && s >= 2) sfx.combo(s);
     if (d.ok && word) pop(word, 50, 88, '#f9f871', 7.5, 1.6);
@@ -66,13 +66,14 @@ function frame(t) {
   acc += dt * (fx.slow > 0 ? 0.3 : 1); fx.slow = Math.max(0, fx.slow - dt);
   fit(); useGame(wantGame());
   const S = ses.S, inGame = ses.mode === 'game' && S, pr = ses.mode === 'practice';
+  const idle = ses.mode === 'home' || ses.mode === 'pick';
   const live = pr || (inGame && S.ph === 'throw'), ready = inGame && (S.ph === 'ready' || S.ph === 'tres');
-  game.setLevel(pr ? 1 + Math.max(0, prac.streak - 2) * 0.5 : (live || ready) ? (+S.lvl || 1) : ses.mode === 'home' ? 1 : 0);
+  game.setLevel(pr ? 1 + Math.max(0, prac.streak - 2) * 0.5 : (live || ready) ? (+S.lvl || 1) : idle ? 1 : 0);
   if (!live && !ready) game.clearReplays();
   const want = canThrow();
   if (want && !game.armed() && !game.busy()) game.arm(nextIsGold());
   else if (!want && game.armed()) game.disarm();
-  const o = { moving: live || ready || ses.mode === 'home', replays: (live || ready) && !throwing(), demo: ses.mode === 'home', hot: streak() >= 3, quiet: ses.mode === 'home' };
+  const o = { moving: live || ready || idle, replays: (live || ready) && !throwing(), demo: idle, hot: streak() >= 3, quiet: idle, coins: !!inGame && S.mode === 'coins' };
   while (acc >= DT) { acc -= DT; game.step(o); stepFx(); }
   begin();
   const T = ses.T; let reserve = 0;
@@ -84,13 +85,7 @@ function frame(t) {
 
 /* ---------- Startseite ---------- */
 document.title = NAME; $('title').textContent = NAME;
-function disc() {
-  $('disc').replaceChildren(
-    ...GAME_IDS.map(id => { const b = h('button', ses.pracGame === id ? 'on' : '', GAMES[id].name); b.type = 'button'; b.setAttribute('aria-pressed', ses.pracGame === id); b.onclick = () => { audio(); ses.pracGame = id; store('co-game', id); disc(); }; return b; }),
-    ...SOON.map(n => h('span', null, n)));
-}
 if (!GAME_IDS.includes(ses.pracGame)) ses.pracGame = GAME_IDS[0];
-disc();
 function readName() { me.name = ($('name').value || '').trim().slice(0, 14); store('co-name', me.name); return me.name; }
 function awake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} }
 $('name').value = me.name;
@@ -101,10 +96,14 @@ $('bjoin').onclick = () => {
   if (!/^[a-z]{4}$/.test(c)) { $('code').focus(); return; }
   awake(); joinGame(c);
 };
-$('bprac').onclick = () => {
-  audio(); ses.mode = 'practice'; prac.pts = 0; prac.thr = 0; prac.streak = 0; prac.best = +(store('co-best-' + ses.pracGame) || 0);
+// Training: erst die Disziplin wählen
+$('bprac').onclick = () => { audio(); ses.mode = 'pick'; ui(); };
+function startPractice(id) {
+  ses.pracGame = id; store('co-game', id);
+  ses.mode = 'practice'; prac.pts = 0; prac.thr = 0; prac.streak = 0; prac.best = +(store('co-best-' + ses.pracGame) || 0);
   useGame(ses.pracGame); game.reset(); ui();
-};
+}
+bindUI({ prac, startPractice, version: VERSION });
 $('hquit').onclick = () => { game.reset(); quit(); };
 $('hmute').onclick = () => { toggleMute(); ui(); };
 // Beitritt per geteiltem Link: ?c=abcd

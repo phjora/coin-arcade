@@ -1,10 +1,10 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js';
-import { connect, netKind } from './transport.js';
-import { RULES, GAME_IDS } from './config.js';
-import { FRAGEN } from '../data/fragen.js';
-import { FLAGGEN } from '../data/flaggen.js';
+import { store, tab, clamp } from './util.js?v=261220-1528';
+import { connect, netKind } from './transport.js?v=261220-1528';
+import { RULES, GAME_IDS } from './config.js?v=261220-1528';
+import { FRAGEN } from '../data/fragen.js?v=261220-1528';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1528';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 const POOL = [...FRAGEN.map(q => Object.assign({ t: 'mc' }, q)), ...FLAGGEN.map(q => Object.assign({ t: 'flag' }, q))];
@@ -72,6 +72,7 @@ function hostAct(d) {
     if (S.ph === 'throw' && d.r === S.r && d.m === S.m && (!coins() || p.id === S.turn)) {
       const balls = coins() ? 1 : S.balls;
       p.thr = clamp(d.thr | 0, 0, balls); p.made = clamp(d.made | 0, 0, p.thr); p.pts = clamp(d.pts | 0, 0, p.thr * 10); p.done = !!d.done;
+      p.mu = [2, 3, 4].includes(d.mu | 0) ? d.mu | 0 : 0; // Auszahlung mal zwei: 4 = doppelt, 3 = 1,5-fach, 2 = Einsatz zurück
     }
   }
   else if (d.t === 'bet') { if (S.ph === 'bet' && d.r === S.r && p.bet == null && p.sc > 0) { p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } }
@@ -83,18 +84,20 @@ function hostAct(d) {
   dirty = true;
 }
 export function startMatch() {
-  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; }); S.r = 0; ses.H.used = []; nextRound(); hooks.ui();
+  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; }); S.r = 0; ses.H.used = []; nextRound(); hooks.ui();
 }
-export function rematch() { const S = ses.S; S.p.forEach(x => { x.sc = 0; x.gain = 0; }); S.r = 0; setPhase('lobby', 0); hooks.ui(); }
+export function rematch() { const S = ses.S; S.p.forEach(x => { x.sc = 0; x.gain = 0; x.out = false; }); S.r = 0; setPhase('lobby', 0); hooks.ui(); }
 function nextRound() {
   const S = ses.S, H = ses.H;
   S.r++; if (S.r > S.n) { setPhase('end', 0); return; }
-  S.p.forEach(p => { p.pts = 0; p.made = 0; p.thr = 0; p.done = false; p.gain = 0; p.bet = null; p.ad = false; p.ok = null; });
+  // Coin-Partie: vorbei, sobald höchstens einer noch Coins hat
+  if (coins() && S.r > 1) { const alive = S.p.filter(p => p.sc > 0).length; if (!alive || (S.p.length > 1 && alive < 2)) { S.r--; setPhase('end', 0); return; } }
+  S.p.forEach(p => { p.pts = 0; p.made = 0; p.thr = 0; p.done = false; p.gain = 0; p.bet = null; p.ad = false; p.ok = null; p.mu = 0; });
   S.game = GAME_IDS.includes(S.disc) ? S.disc : GAME_IDS[(S.r - 1) % GAME_IDS.length];
   if (coins()) {
     S.lvl = Math.min(5, 1 + Math.floor((S.r - 1) / 2));
-    // Wer pleite ist, bekommt Trostcoins, damit alle weiterspielen können
-    S.p.forEach(p => { if (p.sc <= 0) p.sc = Math.max(1, Math.round(S.start * RULES.pity)); });
+    // Wer pleite ist, ist raus: kein Einsatz, keine Frage, nur noch zuschauen
+    S.p.forEach(p => { if (p.sc <= 0) { p.out = true; p.bet = 0; } });
     S.q = null; S.qa = -1; S.turn = null; S.pick = -1; H.ans = {}; setPhase('bet', RULES.betSecs * 1000);
   } else { S.lvl = S.r; setPhase('ready', 3500); }
 }
@@ -114,9 +117,9 @@ function settle() { ses.S.p.forEach(p => { p.gain = p.pts; p.sc += p.pts; }); }
 // Coin-Partie: Einsatz des Spielers abrechnen, der gerade dran war
 function settleTurn(p) {
   if (!p) return; const bet = p.bet || 0;
-  if (p.ok && p.made >= 1) { p.sc += 2 * bet; p.gain = bet; }       // Wurf geschafft: Einsatz verdoppelt
-  else if (p.ok && RULES.missRefund) { p.sc += bet; p.gain = 0; }
-  else p.gain = -bet;                                              // Einsatz weg
+  // Auszahlung = Einsatz mal Faktor, immer auf ganze Coins aufgerundet. Faktor 0 = Einsatz weg.
+  const pay = p.ok ? Math.ceil(bet * (p.mu || 0) / 2) : 0;
+  p.sc += pay; p.gain = pay - bet;
 }
 // Coin-Partie: Der Nächste ist dran und bekommt eine eigene Frage. Alle anderen schauen zu.
 function nextTurn() {
@@ -131,7 +134,7 @@ function hostTick() {
     if (over || S.p.every(p => p.bet != null)) {
       S.p.forEach(p => { if (p.bet == null) { p.bet = Math.min(RULES.minBet, p.sc); p.sc -= p.bet; } });
       // Reihenfolge: jede Runde fängt ein anderer an
-      const ids = S.p.map(p => p.id), k = (S.r - 1) % ids.length;
+      const ids = S.p.filter(p => !p.out).map(p => p.id), k = ids.length ? (S.r - 1) % ids.length : 0;
       S.order = ids.slice(k).concat(ids.slice(0, k)); S.ti = -1; nextTurn();
     }
   } else if (S.ph === 'quiz') {
@@ -187,14 +190,14 @@ export function sync() {
   if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null };
   if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== tk)) {
     const sits = coins() && S.turn !== me.id; k = tk;
-    ses.T = { k, r: S.r, balls: coins() ? 1 : S.balls, thr: 0, made: 0, pts: 0, streak: 0, done: sits };
+    ses.T = { k, r: S.r, balls: coins() ? 1 : S.balls, thr: 0, made: 0, pts: 0, streak: 0, mu: 0, done: sits };
     hooks.newThrow(sits);
   }
 }
 // Schlüssel für den Wurfstand: in der Coin-Partie pro Spieler, der dran ist
 function tkey() { const S = ses.S; return S.m + ':' + S.r + (coins() ? ':' + S.turn : ''); }
 export function throwing() { const S = ses.S, T = ses.T; return ses.mode === 'game' && !!S && S.ph === 'throw' && !!T && T.k === tkey() && !T.done; }
-export function sendRes() { const T = ses.T, S = ses.S; if (T && S) act({ t: 'res', m: S.m, r: T.r, made: T.made, pts: T.pts, thr: T.thr, done: T.done }); }
+export function sendRes() { const T = ses.T, S = ses.S; if (T && S) act({ t: 'res', m: S.m, r: T.r, made: T.made, pts: T.pts, thr: T.thr, mu: T.mu, done: T.done }); }
 export function sendShot(game, d) { send('act', { t: 'shot', id: me.id, n: me.name, g: game, d }); }
 export function placeBet(v) { const S = ses.S, p = mine(); if (!S || !p || S.ph !== 'bet' || ses.my.bet != null) return; ses.my.bet = clamp(v | 0, 1, p.sc); act({ t: 'bet', r: S.r, v: ses.my.bet }); hooks.ui(); }
 export function answer(i) { const S = ses.S; if (!S || S.ph !== 'quiz' || S.turn !== me.id || ses.my.ans != null) return; ses.my.ans = i; if (Array.isArray(i)) ses.my.arr = i; act({ t: 'ans', r: S.r, i }); hooks.ui(); }

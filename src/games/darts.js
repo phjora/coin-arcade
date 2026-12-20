@@ -1,7 +1,7 @@
 // Darts. Wischen nach oben: Das Tempo bestimmt die Höhe, die Richtung die Seite. Die Scheibe pendelt.
-import { clamp } from '../util.js';
-import { sfx, buzz } from '../audio.js';
-import { cx, fx, pop, burst, drawHint, DT } from '../stage.js';
+import { clamp } from '../util.js?v=261220-1528';
+import { sfx, buzz } from '../audio.js?v=261220-1528';
+import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1528';
 
 const CX = 50, CY = 42, RB = 27, R_OK = 17, HX = 50, HY = 132, DUR = 0.42;
 
@@ -11,9 +11,11 @@ let dart = null, stuck = [], missed = [], armed = false, gold = false, drag = nu
 let endT = 0, endOk = false, demoT = 0, wob = 0, replayQ = [], label = '', labelT = 0;
 const bx = () => CX + A * Math.sin(ph);
 
-function land(d) {
+function land(d, o) {
   const dx = d.tx - bx(), dy = d.ty - CY, r = Math.hypot(dx, dy);
   const base = r < 3 ? 5 : r < 9 ? 3 : r < R_OK ? 2 : r < RB ? 1 : 0, pts = base * (d.g ? 2 : 1), ok = r < R_OK;
+  // Coin-Partie: Mitte (gelber Kreis) mal 2, pinker Ring mal 1,5, Rand mal 1
+  const mult = r < 9 ? 2 : r < R_OK ? 1.5 : r < RB ? 1 : 0;
   if (base) {
     stuck.push({ dx, dy, g: d.g }); if (stuck.length > 6) stuck.shift(); wob = 1;
     burst(d.tx, d.ty, base >= 3 ? 22 : 10, d.g ? ['#f9f871', '#ffffff', '#ff2e88'] : ['#ff2e88', '#2de2e6', '#f9f871'], { up: 20, v1: 45 });
@@ -21,13 +23,13 @@ function land(d) {
       sfx.thunk(); fx.shake = base >= 3 ? 2 : 1.1; fx.hype = Math.max(fx.hype, base / 5);
       if (base === 5) { sfx.gold(); fx.slow = 0.2; fx.flash = 1; fx.flashC = '#f9f871'; } else if (ok) sfx.score();
       if (d.own) buzz(base >= 3 ? [30, 40, 60] : 30);
-      pop((base === 5 ? 'BULLSEYE ' : d.g ? 'GOLD ' : '') + (d.own ? '+' + pts : ''), bx(), CY - RB - 4, base === 5 || d.g ? '#f9f871' : ok ? '#2de2e6' : '#f4f1ff', base >= 3 ? 6.5 : 6);
+      pop((base === 5 ? 'BULLSEYE ' : d.g ? 'GOLD ' : '') + (d.own ? (o.coins ? '×' + String(mult).replace('.', ',') : '+' + pts) : ''), bx(), CY - RB - 4, base === 5 || d.g ? '#f9f871' : ok ? '#2de2e6' : '#f4f1ff', base >= 3 ? 6.5 : 6);
     }
   } else {
     missed.push({ x: d.tx, y: d.ty, l: 0.8, g: d.g });
     if (!d.quiet) { sfx.floor(); pop(d.ty > CY + RB ? 'Zu kurz' : d.ty < CY - RB ? 'Zu hoch' : 'Daneben', 50, 98, '#f4f1ff', 4.6, 1.1); }
   }
-  if (d.own) { if (base) emit('score', { pts, ok }); endT = 0.45; endOk = ok; }
+  if (d.own) { if (base) emit('score', { pts, ok, mult }); endT = 0.45; endOk = ok; }
 }
 // Pfeil, Spitze nach oben, um (x,y) gedreht
 function drawDart(x, y, s, g, rot, alpha) {
@@ -51,6 +53,8 @@ export const darts = {
   id: 'darts', name: 'Darts',
   rules: 'Mitte 5 Punkte, nach außen 3, 2 und 1.',
   goal: 'Triff das pinke Feld oder die Mitte.',
+  coinGoal: 'Mitte verdoppelt den Einsatz, der pinke Ring bringt das 1,5-Fache, der Rand den Einsatz zurück.',
+  odds: 'Mitte ×2 · Ring ×1,5 · Rand ×1',
   init(e) { emit = e; },
   backdrop(g, B) {
     // Abwurflinie am Boden
@@ -88,7 +92,7 @@ export const darts = {
     wob = Math.max(0, wob - DT * 5); labelT = Math.max(0, labelT - DT);
     if (!dart && endT <= 0 && replayQ.length && o.replays) { const q = replayQ.shift(); ph = q.ph; dart = { tx: q.tx, ty: q.ty, t: 0, g: q.g, own: false, quiet: false }; label = q.n; labelT = 1.8; sfx.throw(); }
     if (o.demo && !dart) { demoT -= DT; if (demoT <= 0) { demoT = 1.5; dart = { tx: CX + (Math.random() - 0.5) * 44, ty: CY + (Math.random() - 0.5) * 44, t: 0, g: Math.random() < 0.2, own: false, quiet: true }; } }
-    if (dart) { dart.t += DT; if (dart.t >= DUR) { const d = dart; dart = null; land(d); } }
+    if (dart) { dart.t += DT; if (dart.t >= DUR) { const d = dart; dart = null; land(d, o); } }
     if (endT > 0) { endT -= DT; if (endT <= 0) emit('end', { ok: endOk }); }
     for (const m of missed) m.l -= DT; if (missed.length) missed = missed.filter(m => m.l > 0);
   },

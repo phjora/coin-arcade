@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js';
-import { sfx, buzz } from '../audio.js';
-import { cx, fx, pop, burst, drawHint, DT } from '../stage.js';
+import { clamp } from '../util.js?v=261220-1528';
+import { sfx, buzz } from '../audio.js?v=261220-1528';
+import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1528';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 
@@ -53,7 +53,7 @@ let ball = null, replay = null, replayQ = [], hoopPh = 0, hoopA = 0, hoopS = 1, 
 let armed = false, gold = false, drag = null, dragOff = { x: 0, y: 0 }, hinted = false, demoT = 0, trTick = 0, glow = 0, boardFx = 0;
 const hoopX = () => 50 + hoopA * Math.sin(hoopPh);
 
-function scored(b, own, quiet) {
+function scored(b, own, quiet, coins) {
   const hx = hoopX(), swish = !b.rim, pts = (swish ? 3 : 2) * (b.gold ? 2 : 1);
   if (!quiet) {
     if (b.gold) sfx.gold(); else if (swish) sfx.swish(); else sfx.score();
@@ -61,8 +61,8 @@ function scored(b, own, quiet) {
     if (own) { buzz(swish ? [30, 40, 60] : 40); if (swish || b.gold) { fx.slow = 0.2; fx.flash = 1; fx.flashC = b.gold ? '#f9f871' : '#2de2e6'; } }
   }
   burst(hx, HY + 6, swish ? 26 : 14, b.gold ? ['#f9f871', '#ffffff', '#ff2e88'] : ['#ff2e88', '#2de2e6', '#f9f871', '#f4f1ff'], { w: RW });
-  if (!quiet) pop((b.gold ? 'GOLD ' : swish ? 'SWISH ' : '') + (own ? '+' + pts : ''), hx, HY - 9, b.gold ? '#f9f871' : swish ? '#2de2e6' : '#f4f1ff', swish || b.gold ? 6.5 : 6);
-  if (own) emit('score', { pts, ok: true });
+  if (!quiet) pop((b.gold ? 'GOLD ' : swish ? 'SWISH ' : '') + (own ? (coins ? '×2' : '+' + pts) : ''), hx, HY - 9, b.gold ? '#f9f871' : swish ? '#2de2e6' : '#f4f1ff', swish || b.gold ? 6.5 : 6);
+  if (own) emit('score', { pts, ok: true, mult: 2 });
 }
 
 // Netz als Seilgeflecht: oben am Ring fest, hängt, schwingt und wird vom Ball verdrängt. Rein optisch.
@@ -119,6 +119,8 @@ export const basketball = {
   id: 'basketball', name: 'Basketball',
   rules: 'Treffer 2 Punkte, ohne Ringberührung 3.',
   goal: 'Triff den Korb.',
+  coinGoal: 'Triff den Korb, dann wird dein Einsatz verdoppelt.',
+  odds: 'Treffer ×2',
   init(e) { emit = e; },
   backdrop(g, B) {
     // Deckenschiene, an der der Korb hängt, und Wurfkreis am Boden
@@ -163,7 +165,7 @@ export const basketball = {
       stepBall(b, hoopX());
       if (trTick % 3 === 0) { b.tr.push([b.x, b.y, rad(b)]); if (b.tr.length > 6) b.tr.shift(); }
       for (const ev of b.ev) {
-        if (ev === 'score') scored(b, own, o.quiet);
+        if (ev === 'score') scored(b, own, o.quiet, o.coins);
         else if (!o.quiet) {
           if (ev === 'rim') { sfx.rim(); fx.shake = 1.6; if (own) buzz(15); }
           else if (ev === 'board') { sfx.board(); fx.shake = 2.2; boardFx = 1; if (own) buzz(25); }
