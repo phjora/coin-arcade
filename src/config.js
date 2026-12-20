@@ -12,6 +12,10 @@ export const RULES = {
   // Wurf verfehlt nach richtiger Antwort = Einsatz weg. Auszahlung je Minispiel: siehe settleTurn in session.js.
   // Wie oft welche Fragenart kommt (Anteile): normale Quizfrage, Emoji-Rätsel, Flaggen-Puzzle
   mix: { normal: 0.3, emoji: 0.35, flag: 0.35 },
+  // Gemeinsame Runde nach jeder Runde: Ansage und Einsatz, der Höchste muss aufzählen
+  group: true, groupBidSecs: 45, groupSecs: 60,
+  // Aufholwürfe für den Letzten in der zweiten Hälfte der Partie
+  catchup: true,
   betSecs: 20,
   quizSecs: 20,
   throwSecs: 14              // Annahme: ein Wurf pro richtiger Antwort

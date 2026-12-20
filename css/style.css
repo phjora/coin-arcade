@@ -118,3 +118,7 @@ select.field{font-size:15px;padding:11px 8px}
 
 /* Emoji-Rätsel */
 .emo{font-size:46px;line-height:1.25;text-align:center;letter-spacing:.08em;background:var(--wall2);border:2px solid var(--cyan);padding:10px 6px}
+
+/* Gemeinsame Runde */
+.turnbar.all{background:var(--cyan);color:#0d0b1e;border-bottom:3px solid var(--pink)}
+.field.num{flex:0 0 auto;font-family:var(--display);font-size:24px;text-align:center;padding:14px 10px}
