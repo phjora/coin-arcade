@@ -1,10 +1,10 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp } from './util.js?v=261220-1650';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1650';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie } from './session.js?v=261220-1650';
-import { RULES, GAME_IDS } from './config.js?v=261220-1650';
-import { GAMES, SOON } from './games/index.js?v=261220-1650';
-import { confettiRain, fx } from './stage.js?v=261220-1650';
+import { $, h, clamp } from './util.js?v=261220-1708';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1708';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer } from './session.js?v=261220-1708';
+import { RULES, GAME_IDS } from './config.js?v=261220-1708';
+import { GAMES, SOON } from './games/index.js?v=261220-1708';
+import { confettiRain, fx } from './stage.js?v=261220-1708';
 
 let prac = null;
 let ctx = {};
@@ -108,11 +108,11 @@ function machine(kids, p, onStart, note) {
 /* ---------- Gemeinsame Runde: ansagen, setzen, aufzählen, abstimmen ---------- */
 let gCall = null, gStep = 1, gKey = '', tieKey = '';
 // Ansage wählen: Schieberegler, große Zahl darüber, Tippfeld für alles über dem Regler
-function picker(kids, min, val, onChange) {
+function picker(kids, min, val, onChange, max) {
   const big = h('div', 'big', String(val));
-  const rng = h('input', 'rng'); rng.type = 'range'; rng.min = min; rng.max = Math.max(100, min + 50); rng.step = 1; rng.value = Math.min(val, +rng.max); rng.setAttribute('aria-label', 'Ansage');
-  const num = h('input', 'field num sm'); num.type = 'number'; num.inputMode = 'numeric'; num.min = min; num.max = 999; num.placeholder = 'oder Zahl tippen'; num.setAttribute('aria-label', 'Ansage als Zahl');
-  const set = (v, from) => { v = clamp(v | 0, min, 999); big.textContent = String(v); if (from !== rng) rng.value = Math.min(v, +rng.max); if (from !== num) num.value = ''; onChange(v); };
+  const rng = h('input', 'rng'); rng.type = 'range'; rng.min = min; rng.max = max || Math.max(100, min + 50); rng.step = 1; rng.value = Math.min(val, +rng.max); rng.setAttribute('aria-label', 'Ansage');
+  const num = h('input', 'field num sm'); num.type = 'number'; num.inputMode = 'numeric'; num.min = min; num.max = max || 999; num.placeholder = 'oder Zahl tippen'; num.setAttribute('aria-label', 'Ansage als Zahl');
+  const set = (v, from) => { v = clamp(v | 0, min, max || 999); big.textContent = String(v); if (from !== rng) rng.value = Math.min(v, +rng.max); if (from !== num) num.value = ''; onChange(v); };
   rng.oninput = () => set(+rng.value, rng);
   num.oninput = () => { if (num.value !== '') set(parseInt(num.value, 10) || min, num); };
   kids.push(big, rng, num);
@@ -168,6 +168,28 @@ function buildGroup(kids, p) {
   } else {
     if (mineNow) kids.push(h('p', null, g.ok ? 'Such dir dein Spiel aus.' : 'Such aus, was die anderen werfen müssen.'), ...GAME_IDS.map(id => btn(GAMES[id].name, 'alt', () => pickGame(id))));
     else kids.push(h('p', null, nm + ' sucht das Spiel aus …'));
+  }
+}
+/* ---------- Duell: Abgeschlagener gegen den Ersten ---------- */
+let duKey = '', duVal = 1;
+const duP = () => { const d = ses.S.du, f = id => ses.S.p.find(x => x.id === id); return [f(d.a), f(d.b)]; };
+function buildDuel(kids, p) {
+  const S = ses.S, d = S.du, [a, b] = duP(), an = a ? a.n : '?', bn = b ? b.n : '?', g = GAMES[S.game], iAm = d.a === me.id;
+  if (S.ph === 'dask') {
+    kids.push(turnBar(), h('h2', null, 'Duell'));
+    if (iAm) {
+      if (ses.my.du != null) { kids.push(h('p', null, ses.my.du ? 'Herausgefordert um ' + C(ses.my.du) + ' …' : 'Kein Duell.')); return; }
+      if (duKey !== ses.my.k) { duKey = ses.my.k; duVal = Math.max(1, Math.round(d.max / 2)); }
+      kids.push(h('p', null, 'Du liegst weit hinten. Fordere ' + bn + ' heraus: je 3 Würfe ' + g.name + ', wer mehr trifft, bekommt den Einsatz des anderen. Du bestimmst den Einsatz.'));
+      picker(kids, 1, duVal, v => { duVal = v; }, d.max);
+      kids.push(h('div', 'row', null, [btn('Kein Duell', 'ghost', () => duelAnswer(0)), btn('Herausfordern', '', () => duelAnswer(duVal))]));
+      betBuilt = ses.my.k;
+    } else kids.push(h('p', null, an + ' darf ' + (d.b === me.id ? 'dich' : bn) + ' zum Duell herausfordern und überlegt den Einsatz …'));
+  } else {
+    const w = d.w ? S.p.find(x => x.id === d.w) : null, mineIn = d.a === me.id || d.b === me.id;
+    kids.push(h('div', 'turnbar all', 'Duell'), h('h2', null, w ? (w.id === me.id ? 'Du gewinnst!' : w.n + ' gewinnt!') : 'Unentschieden'));
+    kids.push(h('div', 'big', (a ? a.made : 0) + ' : ' + (b ? b.made : 0)), h('p', 'small', an + ' gegen ' + bn + ' · Treffer aus 3 Würfen'));
+    kids.push(h('p', w ? (mineIn && w.id !== me.id ? 'bad' : 'good') : '', w ? C(Math.abs(w.gain)) + ' wechseln zu ' + (w.id === me.id ? 'dir' : w.n) + '.' : 'Keiner verliert etwas.'));
   }
 }
 /* ---------- Aufholwürfe für den Letzten ---------- */
@@ -240,7 +262,7 @@ function buildQuiz(kids, p, reveal) {
 function build() {
   const c = $('card'), S = ses.S, p = mine(), kids = [];
   document.querySelectorAll('.coin.ghost').forEach(e => e.remove()); betBuilt = '';
-  c.classList.toggle('watch', !!S && S.mode === 'coins' && !!S.turn && S.turn !== me.id && ['quiz', 'reveal', 'ready', 'tres', 'gdo', 'gres', 'gpick', 'cask', 'cres'].includes(S.ph));
+  c.classList.toggle('watch', !!S && S.mode === 'coins' && !!S.turn && S.turn !== me.id && ['quiz', 'reveal', 'ready', 'tres', 'gdo', 'gres', 'gpick', 'cask', 'cres', 'dask'].includes(S.ph));
   c.classList.toggle('tall', !!S && ['bet', 'quiz', 'reveal'].includes(S.ph));
   if (!S) {
     kids.push(h('h2', null, 'Suche Spiel ' + ses.code.toUpperCase() + ' …'));
@@ -269,6 +291,7 @@ function build() {
   else if (S.ph === 'gtie') buildTie(kids, p);
   else if (S.ph === 'gdo' || S.ph === 'gres' || S.ph === 'gpick') buildGroup(kids, p);
   else if (S.ph === 'cask' || S.ph === 'cres') buildCatch(kids, p);
+  else if (S.ph === 'dask' || S.ph === 'dres') buildDuel(kids, p);
   else if (S.ph === 'quiz') buildQuiz(kids, p, false);
   else if (S.ph === 'reveal') buildQuiz(kids, p, true);
   else if (S.ph === 'ready') {
@@ -276,7 +299,8 @@ function build() {
     kids.push(h('p', 'small', 'Runde ' + S.r + ' von ' + S.n + ' · ' + g.name), h('div', 'big', String(Math.max(1, Math.ceil((ses.deadline - Date.now()) / 1000)))));
     if (isCoins()) {
       const bet = tp ? tp.bet || 0 : 0, iThrow = (S.tw || []).includes(me.id);
-      if (S.cu) { kids.unshift(turnBar()); kids.push(h('p', null, (myTurn() ? 'Du hast' : (tp ? tp.n : '?') + ' hat') + ' 3 Würfe. Jeder Treffer bringt ' + C(S.cu.price) + '.')); }
+      if (S.du) { const [da, db] = duP(); kids.unshift(h('div', 'turnbar' + (iThrow ? ' mine' : ''), iThrow ? '▶ Duell: du wirfst' : 'Zuschauen · Duell')); kids.push(h('p', null, (da ? da.n : '?') + ' gegen ' + (db ? db.n : '?') + ': je 3 Würfe. Wer mehr trifft, bekommt ' + C(S.du.stake) + ' vom anderen.')); }
+      else if (S.cu) { kids.unshift(turnBar()); kids.push(h('p', null, (myTurn() ? 'Du hast' : (tp ? tp.n : '?') + ' hat') + ' 3 Würfe. Jeder Treffer bringt ' + C(S.cu.price) + '.')); }
       else if (S.turn) { kids.unshift(turnBar()); kids.push(h('p', null, myTurn() ? 'Ein Wurf um ' + C(bet) + '. ' + g.coinGoal : (tp ? tp.n : '?') + ' wirft um ' + C(bet) + '.'), h('p', 'small', g.odds)); if (tp && tp.hc) kids.push(h('p', 'small', (myTurn() ? 'Du führst' : tp.n + ' führt') + ', deshalb eine Stufe schwerer.')); }
       else { kids.unshift(h('div', 'turnbar' + (iThrow ? ' mine' : ''), iThrow ? '▶ Du wirfst' : 'Zuschauen · die anderen werfen')); kids.push(h('p', null, iThrow ? 'Ein Wurf um ' + C(p ? p.bet || 0 : 0) + '. ' + g.coinGoal : 'Du schaust zu.'), h('p', 'small', g.odds)); }
     } else {
@@ -310,6 +334,8 @@ function onPhase(S, p) {
   else if (S.ph === 'gdo') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'gres') { if (S.g && S.g.ok) sfx.right(); else sfx.wrong(); }
   else if (S.ph === 'cask') sfx.beep();
+  else if (S.ph === 'dask') { sfx.go(); if (S.du && (S.du.a === me.id || S.du.b === me.id)) buzz(60); }
+  else if (S.ph === 'dres') { if (S.du && S.du.w === me.id) { sfx.jackpot(); confettiRain(60); } else if (S.du && S.du.w && (S.du.a === me.id || S.du.b === me.id)) sfx.wrong(); else sfx.coin(); }
   else if (S.ph === 'cres') { if (tp && tp.gain > 0) { sfx.jackpot(); confettiRain(40); } else if (tp && tp.gain < 0) sfx.wrong(); else sfx.coin(); }
 }
 
@@ -346,12 +372,12 @@ export function ui() {
   $('hcode').textContent = ses.code.toUpperCase();
   $('hround').textContent = S && S.r ? (isCoins() ? 'R ' : 'Runde ') + Math.min(S.r, S.n) + '/' + S.n : (p ? p.n : '');
   hc.hidden = !(S && isCoins() && p && S.ph !== 'lobby'); if (!hc.hidden) hc.textContent = C(p.sc);
-  const timed = S && ['throw', 'ready', 'bet', 'quiz', 'gbid', 'gtie', 'gdo', 'gpick', 'cask'].includes(S.ph), sec = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
-  $('htime').textContent = S && ['throw', 'bet', 'quiz', 'gbid', 'gtie', 'gdo', 'gpick', 'cask'].includes(S.ph) ? String(sec) : '';
+  const timed = S && ['throw', 'ready', 'bet', 'quiz', 'gbid', 'gtie', 'gdo', 'gpick', 'cask', 'dask'].includes(S.ph), sec = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
+  $('htime').textContent = S && ['throw', 'bet', 'quiz', 'gbid', 'gtie', 'gdo', 'gpick', 'cask', 'dask'].includes(S.ph) ? String(sec) : '';
   if (timed && sec !== lastSec) { lastSec = sec; if (S.ph === 'ready' && sec > 0) sfx.beep(); else if (sec <= 3 && sec > 0) sfx.beep(); }
   const thr = !!S && S.ph === 'throw';
   // Coin-Partie: Reihenfolge der Spieler, der Aktive ist gelb hinterlegt
-  const strip = !!S && isCoins() && !!S.turn && ['quiz', 'reveal', 'ready', 'tres', 'gdo', 'gres', 'gpick', 'cask', 'cres'].includes(S.ph);
+  const strip = !!S && isCoins() && !!S.turn && ['quiz', 'reveal', 'ready', 'tres', 'gdo', 'gres', 'gpick', 'cask', 'cres', 'dask'].includes(S.ph);
   // Beim Wurf in der Coin-Partie bleibt die Leiste schmal, damit sie das Ziel nicht verdeckt
   const duelThr = thr && !isCoins();
   // Beim Setzen steht oben die Tabelle der Coins (Stand vor dem Einsatz)
@@ -370,7 +396,8 @@ export function ui() {
     sub.hidden = false;
     if (isCoins()) {
       const tp = turnP(), iThrow = (S.tw || []).includes(me.id);
-      if (iThrow) sub.textContent = T && T.done ? 'Fertig.' : S.cu ? 'Jeder Treffer bringt ' + C(S.cu.price) : GAMES[S.game].odds;
+      if (S.du) { const [da, db] = duP(); sub.textContent = 'Duell · ' + (da ? da.n + ' ' + da.made : '?') + ' : ' + (db ? db.made + ' ' + db.n : '?'); }
+      else if (iThrow) sub.textContent = T && T.done ? 'Fertig.' : S.cu ? 'Jeder Treffer bringt ' + C(S.cu.price) : GAMES[S.game].odds;
       else sub.textContent = (tp ? tp.n + ' wirft' : 'Die anderen werfen') + ' · ' + (S.cu ? 'Aufholwürfe' : GAMES[S.game].odds);
       sub.classList.toggle('watch', !iThrow);
     }
@@ -379,7 +406,7 @@ export function ui() {
     else sub.textContent = 'Du schaust zu.';
   } else if (S && !ses.isHost && Date.now() - ses.lastState > 6000 && S.ph !== 'end') { sub.hidden = false; sub.textContent = 'Keine Verbindung zum Handy mit dem Spiel …'; }
   else sub.hidden = true;
-  const key = JSON.stringify([ses.code, ses.net, !!ses.room, ses.isHost, ses.my, S && [S.ph, S.m, S.r, S.n, S.mode, S.disc, S.start, S.qa, S.turn, S.pick, S.turn === me.id ? 0 : S.arr, S.ph === 'ready' ? sec : 0, S.p.map(x => [x.id, x.n, x.sc, x.gain, x.bet, x.ad, x.ok, x.mu, x.out, x.call, x.gv, x.gt, x.hc]), S.g, S.cu, S.tw], !S && Date.now() - ses.joinedAt > 5000]);
+  const key = JSON.stringify([ses.code, ses.net, !!ses.room, ses.isHost, ses.my, S && [S.ph, S.m, S.r, S.n, S.mode, S.disc, S.start, S.qa, S.turn, S.pick, S.turn === me.id ? 0 : S.arr, S.ph === 'ready' ? sec : 0, S.p.map(x => [x.id, x.n, x.sc, x.gain, x.bet, x.ad, x.ok, x.mu, x.out, x.call, x.gv, x.gt, x.hc]), S.g, S.cu, S.tw, S.du], !S && Date.now() - ses.joinedAt > 5000]);
   // Wer gerade Coins einwirft, wird nicht unterbrochen, nur weil ein anderer fertig ist
   const betting = !!S && (S.ph === 'bet' || S.ph === 'gbid') && !!p && !p.out && p.bet == null && ses.my.bet == null;
   if (betting && betVal > 0 && ses.deadline - Date.now() < 700) { // Zeit um: Eingeworfenes zählt
@@ -387,5 +414,6 @@ export function ui() {
   }
   const tying = !!S && S.ph === 'gtie' && !!S.g && !!S.g.tie && S.g.tie.includes(me.id) && !!p && !p.gt && !(ses.my.tie && ses.my.tie.k === S.g.tr);
   if (tying && gCall && ses.deadline - Date.now() < 700) placeTie(gCall); // Zeit um: eingestellte Zahl zählt
-  if (key !== lastKey) { if ((betting || tying) && betBuilt === ses.my.k) return; lastKey = key; if (!thr) build(); }
+  const asking = !!S && S.ph === 'dask' && !!S.du && S.du.a === me.id && ses.my.du == null;
+  if (key !== lastKey) { if ((betting || tying || asking) && betBuilt === ses.my.k) return; lastKey = key; if (!thr) build(); }
 }

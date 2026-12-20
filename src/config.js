@@ -16,6 +16,8 @@ export const RULES = {
   group: true, groupBidSecs: 45, groupSecs: 60,
   // Aufholwürfe für den Letzten in der zweiten Hälfte der Partie
   catchup: true,
+  // Duell: Wer weniger als die Hälfte der Coins des Ersten hat, kann ihn einmal pro Partie herausfordern (zweite Hälfte)
+  duel: true,
   // Der alleinige Führende wirft so viele Stufen schwerer (0 = aus)
   leaderHandicap: 1,
   betSecs: 20,

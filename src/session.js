@@ -1,12 +1,12 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1650';
-import { connect, netKind } from './transport.js?v=261220-1650';
-import { RULES, GAME_IDS } from './config.js?v=261220-1650';
-import { FRAGEN } from '../data/fragen.js?v=261220-1650';
-import { EMOJI } from '../data/emoji.js?v=261220-1650';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1650';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1650';
+import { store, tab, clamp } from './util.js?v=261220-1708';
+import { connect, netKind } from './transport.js?v=261220-1708';
+import { RULES, GAME_IDS } from './config.js?v=261220-1708';
+import { FRAGEN } from '../data/fragen.js?v=261220-1708';
+import { EMOJI } from '../data/emoji.js?v=261220-1708';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1708';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1708';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // k = Topf für die Gewichtung (RULES.mix)
@@ -73,7 +73,7 @@ function hostAct(d) {
   else if (!p) return;
   else if (d.t === 'res') {
     if (S.ph === 'throw' && d.r === S.r && d.m === S.m && (!coins() || (S.tw || []).includes(p.id))) {
-      const balls = coins() ? (S.cu ? 3 : 1) : S.balls;
+      const balls = coins() ? (S.cu || S.du ? 3 : 1) : S.balls;
       p.thr = clamp(d.thr | 0, 0, balls); p.made = clamp(d.made | 0, 0, p.thr); p.pts = clamp(d.pts | 0, 0, p.thr * 10); p.done = !!d.done;
       p.mu = [2, 3, 4].includes(d.mu | 0) ? d.mu | 0 : 0; // Auszahlung mal zwei: 4 = doppelt, 3 = 1,5-fach, 2 = Einsatz zurück
     }
@@ -88,6 +88,14 @@ function hostAct(d) {
   else if (d.t === 'gtie') { if (S.ph === 'gtie' && d.r === S.r && S.g && S.g.tie && S.g.tie.includes(p.id) && !p.gt && d.k === S.g.tr) { H.tie[p.id] = { n: clamp(d.call | 0, S.g.tn, 999), at: H.cseq++ }; p.gt = true; } }
   else if (d.t === 'gvote') { if (S.ph === 'gdo' && d.r === S.r && S.g && p.id !== S.g.who) { H.votes[p.id] = !!d.y; p.gv = true; } }
   else if (d.t === 'gpick') { if (S.ph === 'gpick' && d.r === S.r && S.g && p.id === S.g.who && GAME_IDS.includes(d.g)) groupGo(d.g); }
+  // Duell: Der Herausforderer nennt den Einsatz (0 = kein Duell)
+  else if (d.t === 'dyes') {
+    if (S.ph === 'dask' && d.r === S.r && S.du && p.id === S.du.a) {
+      const v = d.v | 0, b = byId(S.du.b);
+      if (v > 0 && b) { S.du.stake = clamp(v, 1, Math.min(p.sc, b.sc)); S.du.st = 'go'; S.tw = [p.id, b.id]; p.ok = b.ok = true; S.turn = null; setPhase('ready', 4000); }
+      else { S.du = null; S.turn = null; if (!startCatch()) beginBet(); }
+    }
+  }
   // Aufholwürfe annehmen oder ablehnen
   else if (d.t === 'cyes') {
     if (S.ph === 'cask' && d.r === S.r && S.cu && p.id === S.cu.who) {
@@ -99,13 +107,13 @@ function hostAct(d) {
   dirty = true;
 }
 export function startMatch() {
-  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; }); S.r = 0; ses.H.used = []; nextRound(); hooks.ui();
+  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; }); S.r = 0; ses.H.used = []; ses.H.dueled = []; nextRound(); hooks.ui();
 }
 export function rematch() { const S = ses.S; S.p.forEach(x => { x.sc = 0; x.gain = 0; x.out = false; }); S.r = 0; setPhase('lobby', 0); hooks.ui(); }
 function resetRound() { ses.S.p.forEach(p => { p.pts = 0; p.made = 0; p.thr = 0; p.done = false; p.gain = 0; p.bet = null; p.ad = false; p.ok = null; p.mu = 0; p.call = null; p.gv = false; p.gt = false; }); }
 function nextRound() {
   const S = ses.S;
-  S.g = null; S.cu = null; S.tw = [];
+  S.g = null; S.cu = null; S.du = null; S.tw = [];
   S.r++; if (S.r > S.n) { setPhase('end', 0); return; }
   // Coin-Partie: vorbei, sobald höchstens einer noch Coins hat
   if (coins() && S.r > 1) { const alive = S.p.filter(p => p.sc > 0).length; if (!alive || (S.p.length > 1 && alive < 2)) { S.r--; setPhase('end', 0); return; } }
@@ -118,13 +126,26 @@ function nextRound() {
   // Ausgleich: Wer allein vorn liegt, wirft diese Runde eine Stufe schwerer
   const top = S.p.filter(p => !p.out).sort((a, b) => b.sc - a.sc);
   if (RULES.leaderHandicap && S.r > 1 && top.length > 1 && top[0].sc > top[1].sc) top[0].hc = RULES.leaderHandicap;
-  if (!startCatch()) beginBet();
+  if (!startDuel() && !startCatch()) beginBet();
 }
 function beginBet() {
   const S = ses.S, H = ses.H;
-  resetRound(); S.cu = null; S.tw = []; S.turn = null;
+  resetRound(); S.cu = null; S.du = null; S.tw = []; S.turn = null;
   S.p.forEach(p => { if (p.out) p.bet = 0; });
   S.q = null; S.qa = -1; S.pick = -1; H.ans = {}; setPhase('bet', RULES.betSecs * 1000);
+}
+// Duell: In der zweiten Hälfte darf ein weit Abgeschlagener den Ersten herausfordern. Wer weniger als die Hälfte
+// der Coins des Ersten hat, kommt in die Verlosung, jeder höchstens einmal pro Partie. Der Herausforderer bestimmt
+// den Einsatz (höchstens so viel, wie beide haben). Je 3 Würfe, wer mehr trifft, bekommt den Einsatz des anderen.
+function startDuel() {
+  const S = ses.S, H = ses.H; if (!RULES.duel || S.r <= Math.ceil(S.n / 2)) return false;
+  const alive = S.p.filter(p => !p.out).sort((a, b) => b.sc - a.sc); if (alive.length < 2 || alive[0].sc === alive[1].sc) return false;
+  if (!H.dueled) H.dueled = [];
+  const lead = alive[0], cand = alive.slice(1).filter(p => p.sc * 2 < lead.sc && !H.dueled.includes(p.id));
+  if (!cand.length) return false;
+  const ch = cand[Math.floor(Math.random() * cand.length)]; H.dueled.push(ch.id);
+  S.du = { a: ch.id, b: lead.id, stake: 0, max: Math.min(ch.sc, lead.sc), st: 'ask', w: null };
+  S.turn = ch.id; setPhase('dask', 20000); return true;
 }
 // Aufholwürfe: In der zweiten Hälfte bekommt der Letzte vor der Runde 3 Würfe angeboten.
 // Preis = ein Viertel des Rückstands auf den Vorletzten (mindestens 1). Jeder Treffer zahlt den Preis einmal aus.
@@ -234,6 +255,8 @@ function hostTick() {
   } else if (S.ph === 'reveal') {
     if (over) { if (tp && tp.ok) { S.tw = [tp.id]; setPhase('ready', 3000); } else nextTurn(); }
   } else if (S.ph === 'cask') { if (over) beginBet(); }
+  else if (S.ph === 'dask') { if (over) { S.du = null; S.turn = null; if (!startCatch()) beginBet(); } }
+  else if (S.ph === 'dres') { if (over) beginBet(); }
   else if (S.ph === 'gbid') {
     const alive = S.p.filter(p => !p.out);
     if (over || alive.every(p => p.bet != null)) {
@@ -260,13 +283,20 @@ function hostTick() {
   else if (S.ph === 'gpick') { if (over) groupGo(GAME_IDS[Math.floor(Math.random() * GAME_IDS.length)]); }
   else if (S.ph === 'ready') {
     if (over) {
-      if (coins()) { S.p.forEach(p => { p.done = !S.tw.includes(p.id); }); setPhase('throw', S.cu ? 26000 : RULES.throwSecs * 1000); }
+      if (coins()) { S.p.forEach(p => { p.done = !S.tw.includes(p.id); }); setPhase('throw', S.cu || S.du ? 26000 : RULES.throwSecs * 1000); }
       else setPhase('throw', S.balls * 5000 + 8000);
     }
   } else if (S.ph === 'throw') {
     if (coins()) {
       if (now >= H.end + 3000 || S.tw.every(id => { const x = byId(id); return !x || x.done; })) {
-        if (S.cu) { const p = byId(S.cu.who); if (p) { S.cu.hits = p.made; const pay = p.made * S.cu.price; p.sc += pay; p.gain = pay - S.cu.price; } S.cu.st = 'res'; setPhase('cres', 4000); }
+        if (S.du) {
+          // Mehr Treffer gewinnt, bei gleich vielen die Punkte. Sonst unentschieden und nichts passiert.
+          const a = byId(S.du.a), b = byId(S.du.b), st = S.du.stake;
+          const w = !a || !b ? null : a.made !== b.made ? (a.made > b.made ? a : b) : a.pts !== b.pts ? (a.pts > b.pts ? a : b) : null;
+          if (w) { const l = w === a ? b : a, v = Math.min(st, l.sc); w.sc += v; l.sc -= v; w.gain = v; l.gain = -v; S.du.w = w.id; }
+          S.du.st = 'res'; setPhase('dres', 5500);
+        }
+        else if (S.cu) { const p = byId(S.cu.who); if (p) { S.cu.hits = p.made; const pay = p.made * S.cu.price; p.sc += pay; p.gain = pay - S.cu.price; } S.cu.st = 'res'; setPhase('cres', 4000); }
         else if (S.g) groupEnd();
         else { settleTurn(tp); setPhase('tres', 3000); }
       }
@@ -295,6 +325,7 @@ function clientTick() {
   if (!S || !p) { send('act', { t: 'join', id: me.id, n: me.name }); return; }
   if (S.ph === 'bet' && ses.my.bet != null && p.bet == null) send('act', { t: 'bet', id: me.id, r: S.r, v: ses.my.bet });
   if (S.ph === 'gbid' && ses.my.bet != null && p.bet == null) send('act', { t: 'gbid', id: me.id, r: S.r, call: ses.my.call, v: ses.my.bet });
+  if (S.ph === 'dask' && S.du && S.du.a === me.id && ses.my.du != null) send('act', { t: 'dyes', id: me.id, r: S.r, v: ses.my.du });
   if (S.ph === 'gtie' && S.g && ses.my.tie && ses.my.tie.k === S.g.tr && !p.gt) send('act', { t: 'gtie', id: me.id, r: S.r, k: S.g.tr, call: ses.my.tie.n });
   if (S.ph === 'gdo' && ses.my.vote != null && !p.gv) send('act', { t: 'gvote', id: me.id, r: S.r, y: ses.my.vote });
   if (S.ph === 'quiz' && S.turn === me.id && ses.my.ans != null && !p.ad) send('act', { t: 'ans', id: me.id, r: S.r, i: ses.my.ans });
@@ -311,15 +342,15 @@ export function quit() {
 export function sync() {
   const S = ses.S, p = mine(); if (!S) return;
   const tk = tkey(); let k = S.m + ':' + S.r + (S.g ? ':g' : '');
-  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null };
+  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null };
   if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== tk)) {
     const sits = coins() && !(S.tw || []).includes(me.id); k = tk;
-    ses.T = { k, r: S.r, balls: coins() ? (S.cu ? 3 : 1) : S.balls, thr: 0, made: 0, pts: 0, streak: 0, mu: 0, done: sits };
+    ses.T = { k, r: S.r, balls: coins() ? (S.cu || S.du ? 3 : 1) : S.balls, thr: 0, made: 0, pts: 0, streak: 0, mu: 0, done: sits };
     hooks.newThrow(sits);
   }
 }
 // Schlüssel für den Wurfstand: in der Coin-Partie pro Spieler, der dran ist
-function tkey() { const S = ses.S; return S.m + ':' + S.r + (coins() ? ':' + (S.g ? 'g' : S.cu ? 'c' : '') + (S.tw || []).join(',') : ''); }
+function tkey() { const S = ses.S; return S.m + ':' + S.r + (coins() ? ':' + (S.g ? 'g' : S.cu ? 'c' : S.du ? 'd' : '') + (S.tw || []).join(',') : ''); }
 export function throwing() { const S = ses.S, T = ses.T; return ses.mode === 'game' && !!S && S.ph === 'throw' && !!T && T.k === tkey() && !T.done; }
 export function sendRes() { const T = ses.T, S = ses.S; if (T && S) act({ t: 'res', m: S.m, r: T.r, made: T.made, pts: T.pts, thr: T.thr, mu: T.mu, done: T.done }); }
 export function sendShot(game, d) { send('act', { t: 'shot', id: me.id, n: me.name, g: game, d }); }
@@ -342,3 +373,4 @@ export function vote(y) { const S = ses.S; if (!S || S.ph !== 'gdo' || ses.my.vo
 export function pickGame(g) { const S = ses.S; if (!S || S.ph !== 'gpick') return; act({ t: 'gpick', r: S.r, g }); hooks.ui(); }
 export function catchAnswer(y) { const S = ses.S; if (!S || S.ph !== 'cask') return; act({ t: 'cyes', r: S.r, y: !!y }); hooks.ui(); }
 export function placeTie(call) { const S = ses.S; if (!S || S.ph !== 'gtie' || !S.g || (ses.my.tie && ses.my.tie.k === S.g.tr)) return; ses.my.tie = { k: S.g.tr, n: clamp(call | 0, S.g.tn, 999) }; act({ t: 'gtie', r: S.r, k: S.g.tr, call: ses.my.tie.n }); hooks.ui(); }
+export function duelAnswer(v) { const S = ses.S; if (!S || S.ph !== 'dask' || !S.du || S.du.a !== me.id || ses.my.du != null) return; ses.my.du = Math.max(0, v | 0); act({ t: 'dyes', r: S.r, v: ses.my.du }); hooks.ui(); }

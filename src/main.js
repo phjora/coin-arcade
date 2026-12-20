@@ -1,12 +1,12 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261220-1650';
-import { NAME, GAME_IDS } from './config.js?v=261220-1650';
-import { VERSION } from './version.js?v=261220-1650';
-import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-1650';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1650';
-import { GAMES } from './games/index.js?v=261220-1650';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1650';
-import { ui, bindUI } from './ui.js?v=261220-1650';
+import { $, store } from './util.js?v=261220-1708';
+import { NAME, GAME_IDS } from './config.js?v=261220-1708';
+import { VERSION } from './version.js?v=261220-1708';
+import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-1708';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1708';
+import { GAMES } from './games/index.js?v=261220-1708';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1708';
+import { ui, bindUI } from './ui.js?v=261220-1708';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
