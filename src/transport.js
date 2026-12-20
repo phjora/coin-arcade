@@ -1,6 +1,6 @@
 // Einzige Stelle, die den Transport kennt. connect(code) liefert { emit(topic, data), on(topic, fn), leave() }.
 // Eigene Nachrichten kommen nie zurück.
-import { SUPABASE } from './config.js?v=261220-2043';
+import { SUPABASE } from './config.js?v=261220-2049';
 
 export const netKind = SUPABASE.url && SUPABASE.key ? 'supabase' : (typeof BroadcastChannel === 'function' ? 'local' : 'off');
 

@@ -1,13 +1,13 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261220-2043';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-2043';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, questionStats } from './session.js?v=261220-2043';
-import { RULES, GAME_IDS } from './config.js?v=261220-2043';
-import { GAMES, SOON } from './games/index.js?v=261220-2043';
-import { OBJ, drawObj } from './sketch.js?v=261220-2043';
-import { PUZZLE } from '../data/puzzle.js?v=261220-2043';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-2043';
-import { confettiRain, fx } from './stage.js?v=261220-2043';
+import { $, h, clamp, store } from './util.js?v=261220-2049';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-2049';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, questionStats } from './session.js?v=261220-2049';
+import { RULES, GAME_IDS } from './config.js?v=261220-2049';
+import { GAMES, SOON } from './games/index.js?v=261220-2049';
+import { OBJ, drawObj } from './sketch.js?v=261220-2049';
+import { PUZZLE } from '../data/puzzle.js?v=261220-2049';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-2049';
+import { confettiRain, fx } from './stage.js?v=261220-2049';
 
 let prac = null;
 let ctx = {};
@@ -695,17 +695,13 @@ function whereAmI(S) {
   const step = ['bet', 'gbid', 'pbid', 'dask', 'cask'].includes(ph) ? 0 : ['quiz', 'reveal', 'gtie', 'gdo', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'pq', 'pres'].includes(ph) ? 1 : ['ready', 'throw', 'tres', 'gres', 'gpick'].includes(ph) ? 2 : 3;
   return { part, step };
 }
-let stepKey = '', doneMap = {}, doneKey = '';
-function toast(text) {
-  const t = h('div', 'toast', text), box = $('toasts'); box.append(t); while (box.children.length > 3) box.firstChild.remove();
-  setTimeout(() => t.classList.add('gone'), 2200); setTimeout(() => t.remove(), 2700);
-}
-// Hinweis, wenn ein Mitspieler in einer Phase fertig ist, in der alle gleichzeitig dran sind
+let stepKey = '', doneMap = {}, doneKey = '', rosterKey = '', rosterDone = {};
+// Ton, wenn ein Mitspieler in einer Phase fertig ist, in der alle gleichzeitig dran sind (der Haken steht in der Spielerleiste)
 function watchDone(S) {
   const par = ['bet', 'gbid', 'gtie', 'gest', 'gord', 'gstop', 'gsz', 'pbid', 'pq'].includes(S.ph), k = S.m + ':' + S.r + ':' + S.ph + ':' + (S.g ? S.g.tr || 0 : 0);
   if (k !== doneKey) { doneKey = k; doneMap = {}; S.p.forEach(x => { doneMap[x.id] = true; }); if (par) S.p.forEach(x => { doneMap[x.id] = isDone(S, x); }); return; }
   if (!par) return;
-  S.p.forEach(x => { const d = isDone(S, x); if (d && !doneMap[x.id] && x.id !== me.id && !x.out) { toast(x.n + ' ist fertig'); sfx.beep(); } doneMap[x.id] = d; });
+  S.p.forEach(x => { const d = isDone(S, x); if (d && !doneMap[x.id] && x.id !== me.id && !x.out) sfx.beep(); doneMap[x.id] = d; });
 }
 const isDone = (S, x) => S.ph === 'bet' || S.ph === 'gbid' || S.ph === 'pbid' ? x.bet != null : S.ph === 'gtie' ? !!x.gt : S.ph === 'pq' ? !!x.ad : !!x.gv;
 export function ui() {
@@ -780,8 +776,27 @@ export function ui() {
   const duelThr = thr && !isCoins();
   // Beim Setzen steht oben die Tabelle der Coins (Stand vor dem Einsatz)
   const table = !!S && isCoins() && (S.ph === 'bet' || S.ph === 'gbid' || S.ph === 'pbid');
-  card.hidden = thr; tick.hidden = !(duelThr || strip || table); sub.classList.remove('watch');
-  if (duelThr || strip || table) {
+  // Spielerleiste: Außerhalb des Wurfs stehen alle Spieler groß über dem Spielfeld, mit Coins und dem, was sie gerade tun
+  const roster = !!S && isCoins() && !thr && !['lobby', 'scores', 'end'].includes(S.ph);
+  card.hidden = thr; tick.hidden = !(duelThr || strip || table || roster); tick.classList.toggle('roster', roster); sub.classList.remove('watch');
+  if (roster) {
+    const tk = 'R' + JSON.stringify([S.ph, S.turn, S.ti, S.p.map(x => [x.id, x.n, x.sc, x.bet, x.gain, x.ad, x.gv, x.gt, x.out])]);
+    if (tk !== lastTick) {
+      lastTick = tk;
+      const hide = S.ph === 'bet' || S.ph === 'gbid' || S.ph === 'pbid', wait = ['bet', 'gbid', 'gest', 'gord', 'gstop', 'gsz'].includes(S.ph), part1 = !S.g && !S.pr && !S.cu && !S.du && ['quiz', 'reveal', 'ready', 'tres'].includes(S.ph);
+      const coinsOf = x => x.sc + (hide ? x.bet || 0 : 0), list = S.p.slice().sort((a, b) => coinsOf(b) - coinsOf(a)), rk = 'D' + S.m + ':' + S.r + ':' + S.ph;
+      if (rk !== rosterKey) { rosterKey = rk; rosterDone = {}; list.forEach(x => { if (isDone(S, x)) rosterDone[x.id] = true; }); }
+      tick.replaceChildren(...list.map(x => {
+        const out = x.sc <= 0 && !(x.bet > 0), turn = x.id === S.turn, done = isDone(S, x), idx = (S.order || []).indexOf(x.id), had = part1 && idx > -1 && idx < S.ti;
+        let st = '', cls = '';
+        if (out) { st = 'raus'; cls = ' out'; }
+        else if (turn) { st = 'dran'; cls = ' turn'; }
+        else if (had) { const g = x.gain || 0; st = g > 0 ? '+' + g : g < 0 ? '−' + (-g) : '±0'; cls = g > 0 ? ' pos' : g < 0 ? ' neg' : ''; }
+        else if (wait || S.ph === 'gtie' || S.ph === 'pbid' || S.ph === 'pq') { if (done) { st = '✓'; cls = ' done' + (rosterDone[x.id] ? '' : ' pop'); rosterDone[x.id] = true; } else if (wait) { st = '…'; cls = ' wait'; } }
+        return h('span', 'ptile' + (x.id === me.id ? ' me' : '') + cls, null, [h('span', 'st', st), h('span', 'nm', x.n), h('span', 'co', String(coinsOf(x)))]);
+      }));
+    }
+  } else if (duelThr || strip || table) {
     const tk = JSON.stringify([S.turn, S.ph === 'throw', table, S.p.map(x => [x.id, x.pts, x.done, x.made, x.sc])]);
     if (tk !== lastTick) {
       lastTick = tk;

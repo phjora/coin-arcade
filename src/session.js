@@ -1,21 +1,21 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-2043';
-import { connect, netKind } from './transport.js?v=261220-2043';
-import { RULES, GAME_IDS } from './config.js?v=261220-2043';
-import { FRAGEN } from '../data/fragen.js?v=261220-2043';
-import { EMOJI } from '../data/emoji.js?v=261220-2043';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-2043';
-import { WORTKETTE } from '../data/wortkette.js?v=261220-2043';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261220-2043';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-2043';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-2043';
-import { PUZZLE } from '../data/puzzle.js?v=261220-2043';
-import { MARKEN } from '../data/marken.js?v=261220-2043';
-import { OBJ, sizePair } from './sketch.js?v=261220-2043';
-import { AUSSAGEN } from '../data/aussagen.js?v=261220-2043';
-import { WOERTER } from '../data/woerter.js?v=261220-2043';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-2043';
+import { store, tab, clamp } from './util.js?v=261220-2049';
+import { connect, netKind } from './transport.js?v=261220-2049';
+import { RULES, GAME_IDS } from './config.js?v=261220-2049';
+import { FRAGEN } from '../data/fragen.js?v=261220-2049';
+import { EMOJI } from '../data/emoji.js?v=261220-2049';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-2049';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-2049';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-2049';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-2049';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-2049';
+import { PUZZLE } from '../data/puzzle.js?v=261220-2049';
+import { MARKEN } from '../data/marken.js?v=261220-2049';
+import { OBJ, sizePair } from './sketch.js?v=261220-2049';
+import { AUSSAGEN } from '../data/aussagen.js?v=261220-2049';
+import { WOERTER } from '../data/woerter.js?v=261220-2049';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-2049';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
