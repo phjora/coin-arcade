@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
 // ein Bogen im Wisch gibt dem Ball Drall. Drei Aufstellungen: ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp } from '../util.js?v=261220-1913';
-import { sfx, buzz } from '../audio.js?v=261220-1913';
-import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1913';
+import { clamp } from '../util.js?v=261220-1934';
+import { sfx, buzz } from '../audio.js?v=261220-1934';
+import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1934';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;
@@ -110,8 +110,10 @@ export const bowling = {
   },
   reset() { ghost = false; nextLay = null; ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
-  resetPhase() { ghost = false; nextLay = null; layout(); },
-  arm(g) { armed = true; gold = !!g; ghost = false; layout(); emit('layout', layData()); },
+  resetPhase() { nextLay = null; },
+  lay() { return layData(); },
+  // Was beim Countdown zu sehen ist, wird auch gespielt. Eine neue Aufstellung gibt es erst nach dem eigenen Wurf.
+  arm(g) { armed = true; gold = !!g; ghost = false; emit('layout', layData()); },
   disarm() { armed = false; drag = null; },
   armed: () => armed,
   busy: () => !!ball,
@@ -167,7 +169,7 @@ export const bowling = {
       if (b.s >= reach) { if (reach < 1) b.why = 'Zu lasch'; finish(b, o); }
     } else {
       b.at += DT;
-      if (b.at > 0.9) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) emit('end', { ok: !!b.ok }); }
+      if (b.at > 0.9) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) { layout(); emit('end', { ok: !!b.ok }); } }
     }
   },
   draw(o) {

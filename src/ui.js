@@ -1,13 +1,13 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261220-1913';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1913';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize } from './session.js?v=261220-1913';
-import { RULES, GAME_IDS } from './config.js?v=261220-1913';
-import { GAMES, SOON } from './games/index.js?v=261220-1913';
-import { OBJ, drawObj } from './sketch.js?v=261220-1913';
-import { PUZZLE } from '../data/puzzle.js?v=261220-1913';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-1913';
-import { confettiRain, fx } from './stage.js?v=261220-1913';
+import { $, h, clamp, store } from './util.js?v=261220-1934';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1934';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize } from './session.js?v=261220-1934';
+import { RULES, GAME_IDS } from './config.js?v=261220-1934';
+import { GAMES, SOON } from './games/index.js?v=261220-1934';
+import { OBJ, drawObj } from './sketch.js?v=261220-1934';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1934';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-1934';
+import { confettiRain, fx } from './stage.js?v=261220-1934';
 
 let prac = null;
 let ctx = {};

@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261220-1913';
-import { NAME, GAME_IDS } from './config.js?v=261220-1913';
-import { VERSION } from './version.js?v=261220-1913';
-import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-1913';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1913';
-import { GAMES } from './games/index.js?v=261220-1913';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1913';
-import { recordThrow } from './stats.js?v=261220-1913';
-import { ui, bindUI } from './ui.js?v=261220-1913';
+import { $, store } from './util.js?v=261220-1934';
+import { NAME, GAME_IDS } from './config.js?v=261220-1934';
+import { VERSION } from './version.js?v=261220-1934';
+import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-1934';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1934';
+import { GAMES } from './games/index.js?v=261220-1934';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1934';
+import { recordThrow } from './stats.js?v=261220-1934';
+import { ui, bindUI } from './ui.js?v=261220-1934';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -77,7 +77,7 @@ cv.addEventListener('pointerup', e => { if (e.pointerId !== ptr) return; ptr = n
 cv.addEventListener('pointercancel', e => { if (e.pointerId !== ptr) return; ptr = null; game.cancel(); });
 
 /* ---------- Bildschleife ---------- */
-let lastT = 0, acc = 0;
+let lastT = 0, acc = 0, laySent = '';
 function frame(t) {
   const dt = Math.min(0.1, (t - lastT) / 1000 || 0); lastT = t;
   acc += dt * (fx.slow > 0 ? 0.3 : 1); fx.slow = Math.max(0, fx.slow - dt);
@@ -87,6 +87,9 @@ function frame(t) {
   const live = pr || (inGame && S.ph === 'throw'), ready = inGame && (S.ph === 'ready' || S.ph === 'tres');
   game.setLevel(pr ? 1 + Math.max(0, prac.streak - 2) * 0.5 : (live || ready) ? lvlNow(S) : idle ? 1 : 0);
   if (!live && !ready) game.clearReplays();
+  // Schon beim Countdown schickt, wer gleich dran ist, seine Aufstellung an die Zuschauer (Fußball, Bowling)
+  const rk = inGame && S.ph === 'ready' && (S.tw || []).includes(me.id) ? S.m + ':' + S.r + ':' + S.tw.join() + ':' + S.game : '';
+  if (rk && rk !== laySent && game.lay) { laySent = rk; sendShot(gameId, game.lay()); }
   const want = canThrow();
   if (want && !game.armed() && !game.busy()) game.arm(nextIsGold());
   else if (!want && game.armed()) game.disarm();

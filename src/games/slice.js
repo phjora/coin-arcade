@@ -1,12 +1,16 @@
 // Schnippeln: Eine Welle aus sechs Früchten und ein paar Bomben fliegt hoch. Durch die Früchte wischen, Bomben meiden.
 // Je mehr Früchte, desto besser. Eine Bombe beendet den Versuch sofort.
-import { clamp } from '../util.js?v=261220-1913';
-import { sfx, buzz } from '../audio.js?v=261220-1913';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261220-1913';
+import { clamp } from '../util.js?v=261220-1934';
+import { sfx, buzz } from '../audio.js?v=261220-1934';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261220-1934';
 
 const G = 150, Y0 = 172, N = 6;
-// Schale und Fruchtfleisch
-const KIND = [['#149954', '#ff5fa8'], ['#ff8a1f', '#ffd9a8'], ['#f9f871', '#fffde0'], ['#d81e2c', '#fff1d6'], ['#7a3fc4', '#d9c2ff'], ['#7a4a22', '#9fdc5a']];
+// Früchte als Pixelbilder in den Farben des Automaten: [Schale, Fruchtfleisch, Blatt]
+const KIND = [['#ff2e88', '#f4f1ff', '#2de2e6'], ['#ff7a1a', '#f9f871', '#2de2e6'], ['#f9f871', '#f4f1ff', '#2de2e6'], ['#2de2e6', '#f4f1ff', '#f9f871'], ['#f4f1ff', '#ff2e88', '#2de2e6'], ['#ff2e88', '#f9f871', '#f9f871']];
+// 9 x 9 Pixel: # = Schale, o = Glanzlicht, . = leer
+const SPR = ['..#####..', '.#######.', '##o######', '#oo######', '#########', '#########', '#########', '.#######.', '..#####..'];
+const OUT = ['..#######..', '.#########.', '###########', '###########', '###########', '###########', '###########', '###########', '###########', '.#########.', '..#######..'];
+function px(rows, u, x0, y0, col, hi) { for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const ch = rows[j][i]; if (ch === '.') continue; cx.fillStyle = ch === 'o' ? hi : col; cx.fillRect(x0 + i * u, y0 + j * u, u + 0.04, u + 0.04); } }
 
 let emit = () => {};
 let lvl = 1, wave = null, armed = false, gold = false, armT = 0, hinted = false, last = null, trail = [], halves = [], replayQ = [], label = '', labelT = 0, demoT = 0;
@@ -37,7 +41,8 @@ function cut(i, dx, dy) {
   if (!w.quiet) { sfx.throw(); if (w.own) buzz(12); if (w.k >= 2) sfx.combo(w.k); }
 }
 function finish(w, o) {
-  const k = w.k, mult = k >= N ? 2 : k >= 4 ? 1.5 : k >= 3 ? 1 : 0, pts = k * (w.g ? 2 : 1), ok = k >= 4;
+  // Alle sechs verdoppeln, fünf bringen den Einsatz zurück, darunter ist er weg
+  const k = w.k, mult = k >= N ? 2 : k === N - 1 ? 1 : 0, pts = k * (w.g ? 2 : 1), ok = k >= N - 1;
   w.st = 'done'; w.at = 0;
   if (!w.quiet) {
     if (k >= N) { if (w.g) sfx.gold(); else sfx.swish(); fx.hype = 1; if (w.own) { fx.slow = 0.2; fx.flash = 1; fx.flashC = '#f9f871'; } } else if (ok) sfx.score();
@@ -45,30 +50,27 @@ function finish(w, o) {
   }
   if (w.own && k > 0) emit('score', { pts, ok, mult });
 }
-function drawFruit(x, y, r, c, rot) {
-  cx.save(); cx.translate(x, y); cx.rotate(rot);
-  cx.fillStyle = c[0]; cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fill();
-  cx.fillStyle = 'rgba(255,255,255,.35)'; cx.fillRect(-r * 0.55, -r * 0.6, r * 0.34, r * 0.34);
-  cx.fillStyle = '#149954'; cx.fillRect(-r * 0.12, -r * 1.25, r * 0.24, r * 0.4); cx.fillRect(r * 0.12, -r * 1.25, r * 0.5, r * 0.22);
-  cx.strokeStyle = '#0d0b1e'; cx.lineWidth = Math.max(0.35, r * 0.1); cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.stroke();
-  cx.restore();
+function drawFruit(x, y, r, c) {
+  const u = 2 * r / 9, x0 = x - r, y0 = y - r;
+  px(OUT, u, x0 - u, y0 - u, '#0d0b1e');                      // dunkler Rand
+  px(SPR, u, x0, y0, c[0], c[1]);
+  cx.fillStyle = c[2]; cx.fillRect(x - u / 2, y0 - 2 * u, u, 2 * u); cx.fillRect(x + u / 2, y0 - 2 * u, 2 * u, u); // Stiel und Blatt
 }
 function drawBomb(x, y, r, rot) {
-  cx.save(); cx.translate(x, y);
-  cx.fillStyle = '#16161d'; cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fill();
-  cx.strokeStyle = '#ff2e88'; cx.lineWidth = Math.max(0.5, r * 0.16); cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.stroke();
-  cx.lineWidth = r * 0.2; cx.beginPath(); cx.moveTo(-r * 0.38, -r * 0.38); cx.lineTo(r * 0.38, r * 0.38); cx.moveTo(r * 0.38, -r * 0.38); cx.lineTo(-r * 0.38, r * 0.38); cx.stroke();
-  cx.strokeStyle = '#8f8ab8'; cx.lineWidth = r * 0.16; cx.beginPath(); cx.moveTo(r * 0.5, -r * 0.8); cx.lineTo(r * 0.85, -r * 1.25); cx.stroke();
-  cx.fillStyle = Math.sin(rot * 3) > 0 ? '#f9f871' : '#ff7a1a'; cx.fillRect(r * 0.7, -r * 1.5, r * 0.36, r * 0.36);
-  cx.restore();
+  const u = 2 * r / 9, x0 = x - r, y0 = y - r;
+  px(OUT, u, x0 - u, y0 - u, '#ff2e88');                      // pinker Rand als Warnung
+  px(SPR, u, x0, y0, '#16161d', '#8f8ab8');
+  cx.fillStyle = '#ff2e88'; for (let i = 2; i <= 6; i++) { cx.fillRect(x0 + i * u, y0 + i * u, u + 0.04, u + 0.04); cx.fillRect(x0 + (8 - i) * u, y0 + i * u, u + 0.04, u + 0.04); } // Kreuz
+  cx.fillStyle = '#8f8ab8'; cx.fillRect(x + u, y0 - 2 * u, u, 2 * u); cx.fillRect(x + 2 * u, y0 - 3 * u, u, u);                                                  // Lunte
+  cx.fillStyle = Math.sin(rot * 3) > 0 ? '#f9f871' : '#ff7a1a'; cx.fillRect(x + 3 * u, y0 - 4 * u, u * 1.4, u * 1.4);                                           // Funke
 }
 
 export const slice = {
   id: 'slice', name: 'Schnippeln',
   rules: 'Jede Frucht 1 Punkt. Eine Bombe beendet den Versuch.',
   goal: 'Wisch durch die Früchte, meide die Bomben.',
-  coinGoal: 'Alle 6 Früchte verdoppeln, 4 oder 5 bringen das 1,5-Fache, 3 den Einsatz zurück. Eine Bombe: Einsatz weg.',
-  odds: '6 ×2 · 4–5 ×1,5 · 3 ×1',
+  coinGoal: 'Alle 6 Früchte verdoppeln den Einsatz, 5 bringen ihn zurück. Weniger oder eine Bombe: Einsatz weg.',
+  odds: '6 von 6 ×2 · 5 von 6 ×1',
   init(e) { emit = e; },
   backdrop() {},
   reset() { wave = null; armed = false; trail = []; halves = []; replayQ = []; labelT = 0; last = null; },
@@ -118,18 +120,18 @@ export const slice = {
       if (w.objs.filter(q => !q.bomb).every(q => q.cut) || (!open && w.t > w.end)) finish(w, o);
     } else {
       w.at += DT;
-      if (w.at > (w.st === 'boom' ? 1 : 0.8)) { wave = null; if (w.own) emit('end', { ok: w.st === 'done' && w.k >= 4 }); }
+      if (w.at > (w.st === 'boom' ? 1 : 0.8)) { wave = null; if (w.own) emit('end', { ok: w.st === 'done' && w.k >= N - 1 }); }
     }
   },
   draw(o) {
     const w = wave;
     if (w) {
-      for (const q of w.objs) { if (q.cut) continue; const p = at(q, w.t); if (!p) continue; if (q.bomb) drawBomb(p.x, p.y, q.r, w.t + q.rot); else drawFruit(p.x, p.y, q.r, w.g ? ['#f9f871', '#fffde0'] : KIND[q.type], q.rot + q.sp * p.q); }
+      for (const q of w.objs) { if (q.cut) continue; const p = at(q, w.t); if (!p) continue; if (q.bomb) drawBomb(p.x, p.y, q.r, w.t + q.rot); else drawFruit(p.x, p.y, q.r, w.g ? ['#f9f871', '#f4f1ff', '#ff2e88'] : KIND[q.type]); }
     }
-    for (const hf of halves) { // halbe Frucht: Fruchtfleisch mit Schale am Rand
-      cx.save(); cx.globalAlpha = clamp(hf.l * 2, 0, 1); cx.translate(hf.x, hf.y); cx.rotate(hf.a);
-      cx.fillStyle = hf.c[1]; cx.beginPath(); cx.arc(0, 0, hf.r, 0, Math.PI); cx.closePath(); cx.fill();
-      cx.strokeStyle = hf.c[0]; cx.lineWidth = hf.r * 0.28; cx.beginPath(); cx.arc(0, 0, hf.r, 0, Math.PI); cx.stroke();
+    for (const hf of halves) { // halbe Frucht als Pixelbild: Fruchtfleisch innen, Schale außen
+      const u = 2 * hf.r / 9, left = hf.w < 0;
+      cx.save(); cx.globalAlpha = clamp(hf.l * 2, 0, 1); cx.translate(hf.x, hf.y); cx.rotate(Math.round(hf.a / (Math.PI / 8)) * Math.PI / 8);
+      for (let j = 0; j < 9; j++) for (let i = 0; i < 5; i++) { const col = left ? i : 8 - i; if (SPR[j][col] === '.') continue; const edge = i === 0 || j === 0 || j === 8 || SPR[j][left ? col - 1 : col + 1] === '.' || SPR[j - 1][col] === '.' || SPR[j + 1][col] === '.'; cx.fillStyle = edge ? hf.c[0] : hf.c[1]; cx.fillRect((left ? i - 5 : 4 - i) * u, (j - 4.5) * u, u + 0.04, u + 0.04); }
       cx.restore();
     }
     if (trail.length > 1) { // Wischspur
@@ -143,7 +145,7 @@ export const slice = {
       cx.fillText('WISCH DURCH DIE FRÜCHTE', 50, 96); cx.fillStyle = '#ff2e88'; cx.fillText('BOMBEN MEIDEN', 50, 104); cx.globalAlpha = 1;
     }
     const left = o.reserve | 0;
-    for (let i = 0; i < left; i++) drawFruit(8 + i * 8, 155, 3, o.reserveGold && i === left - 1 ? ['#f9f871', '#fff'] : KIND[i % KIND.length], 0);
+    for (let i = 0; i < left; i++) drawFruit(8 + i * 8, 155, 3, o.reserveGold && i === left - 1 ? ['#f9f871', '#f4f1ff', '#ff2e88'] : KIND[i % KIND.length]);
     if (labelT > 0 && label) { cx.font = '700 5.2px Rubik,system-ui,sans-serif'; const tw = cx.measureText(label + ' schnippelt').width + 6; cx.fillStyle = '#05040d'; cx.fillRect(50 - tw / 2, 60, tw, 8); cx.fillStyle = '#f4f1ff'; cx.fillText(label + ' schnippelt', 50, 65.8); }
   }
 };

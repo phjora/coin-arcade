@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp } from '../util.js?v=261220-1913';
-import { sfx, buzz } from '../audio.js?v=261220-1913';
-import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1913';
+import { clamp } from '../util.js?v=261220-1934';
+import { sfx, buzz } from '../audio.js?v=261220-1934';
+import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1934';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
@@ -132,9 +132,12 @@ export const soccer = {
   },
   reset() { ghost = false; nextLay = null; ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
-  resetPhase() { ghost = false; nextLay = null; layout(); },
+  resetPhase() { nextLay = null; },
+  // Aktuelle Aufstellung für die Zuschauer
+  lay() { return { lay: 1, x0, wx: wallX, wn: wallN, gx: gkX, d: dist, kw, g: gold }; },
   // Die neue Aufstellung geht sofort an die Zuschauer, damit sie dasselbe Bild sehen wie der Schütze
-  arm(g) { armed = true; gold = !!g; ghost = false; layout(); emit('layout', { lay: 1, x0, wx: wallX, wn: wallN, gx: gkX, d: dist, kw, g: gold }); },
+  // Was beim Countdown zu sehen ist, wird auch geschossen. Eine neue Aufstellung gibt es erst nach dem eigenen Schuss.
+  arm(g) { armed = true; gold = !!g; ghost = false; emit('layout', this.lay()); },
   disarm() { armed = false; drag = null; },
   armed: () => armed,
   busy: () => !!ball,
@@ -182,7 +185,7 @@ export const soccer = {
       if (b.st === 'fly' && b.t >= 1) { b.t = 1; atGoal(b, o); }
     } else {
       b.at += DT;
-      if (b.at > 0.85) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) emit('end', { ok: !!b.ok }); }
+      if (b.at > 0.85) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) { layout(); emit('end', { ok: !!b.ok }); } }
     }
   },
   draw(o) {

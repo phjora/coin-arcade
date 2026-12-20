@@ -1,19 +1,19 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1913';
-import { connect, netKind } from './transport.js?v=261220-1913';
-import { RULES, GAME_IDS } from './config.js?v=261220-1913';
-import { FRAGEN } from '../data/fragen.js?v=261220-1913';
-import { EMOJI } from '../data/emoji.js?v=261220-1913';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1913';
-import { WORTKETTE } from '../data/wortkette.js?v=261220-1913';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1913';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1913';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1913';
-import { PUZZLE } from '../data/puzzle.js?v=261220-1913';
-import { MARKEN } from '../data/marken.js?v=261220-1913';
-import { OBJ, sizePair } from './sketch.js?v=261220-1913';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1913';
+import { store, tab, clamp } from './util.js?v=261220-1934';
+import { connect, netKind } from './transport.js?v=261220-1934';
+import { RULES, GAME_IDS } from './config.js?v=261220-1934';
+import { FRAGEN } from '../data/fragen.js?v=261220-1934';
+import { EMOJI } from '../data/emoji.js?v=261220-1934';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1934';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-1934';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1934';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1934';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1934';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1934';
+import { MARKEN } from '../data/marken.js?v=261220-1934';
+import { OBJ, sizePair } from './sketch.js?v=261220-1934';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1934';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -229,7 +229,12 @@ function startGroup() {
   S.p.forEach(p => { p.out = p.sc <= 0; });
   const alive = S.p.filter(p => !p.out); if (!RULES.group || alive.length < 2) return false;
   resetRound(); S.p.forEach(p => { if (p.out) p.bet = 0; });
-  const kinds = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size'].filter(k => k !== H.gkind), kind = kinds[Math.floor(Math.random() * kinds.length)]; H.gkind = kind;
+  // Jede Art kommt einmal dran, bevor eine wiederkommt (gemischter Stapel, der über Partien hinweg weiterläuft)
+  if (!H.gbag || !H.gbag.length) {
+    try { H.gbag = JSON.parse(store('co-gbag') || '[]'); } catch (e) { H.gbag = []; }
+    if (!Array.isArray(H.gbag) || !H.gbag.length) { do { H.gbag = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size'].sort(() => Math.random() - 0.5); } while (H.gbag[0] === H.gkind); }
+  }
+  const kind = H.gbag.shift(); H.gkind = kind; store('co-gbag', JSON.stringify(H.gbag));
   H.calls = {}; H.cseq = 0; H.votes = {}; H.wv = {}; H.est = {};
   S.g = { kind, topic: '', who: null, n: 0, ok: null, y: 0, no: 0 }; S.turn = null; S.tw = []; S.cu = null; S.du = null; S.pr = null;
   if (kind === 'call') S.g.topic = draw(ANSAGEN, 'call');
@@ -366,7 +371,7 @@ function hostTick() {
       const fl = S.q && S.q.t === 'flag', sz = S.q && S.q.t === 'size';
       // Flagge: Läuft die Zeit ab, zählt die Anordnung, die gerade liegt
       S.qa = H.qr; S.pick = tp && H.ans[tp.id] != null ? H.ans[tp.id] : fl && isPerm(S.arr) ? S.arr : sz && typeof S.arr === 'number' ? S.arr : -1;
-      // Größenvergleich: richtig ist, wer höchstens ein Drittel danebenliegt
+      // Größenvergleich als Einzelfrage (derzeit nicht im Mix): richtig ist, wer höchstens ein Drittel danebenliegt
       if (tp) { tp.ok = fl ? isPerm(S.pick) && S.pick.every((k, j) => S.q.parts[k] === H.qr[j]) : sz ? S.pick > 0 && Math.abs(Math.log(S.pick / H.qr)) <= Math.log(RULES.sizeTol) : S.pick === H.qr; if (!tp.ok) settleTurn(tp); }
       setPhase('reveal', 3500);
     }
