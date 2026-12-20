@@ -1,10 +1,10 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp } from './util.js?v=261220-1635';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1635';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie } from './session.js?v=261220-1635';
-import { RULES, GAME_IDS } from './config.js?v=261220-1635';
-import { GAMES, SOON } from './games/index.js?v=261220-1635';
-import { confettiRain, fx } from './stage.js?v=261220-1635';
+import { $, h, clamp } from './util.js?v=261220-1642';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1642';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie } from './session.js?v=261220-1642';
+import { RULES, GAME_IDS } from './config.js?v=261220-1642';
+import { GAMES, SOON } from './games/index.js?v=261220-1642';
+import { confettiRain, fx } from './stage.js?v=261220-1642';
 
 let prac = null;
 let ctx = {};

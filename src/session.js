@@ -1,12 +1,12 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1635';
-import { connect, netKind } from './transport.js?v=261220-1635';
-import { RULES, GAME_IDS } from './config.js?v=261220-1635';
-import { FRAGEN } from '../data/fragen.js?v=261220-1635';
-import { EMOJI } from '../data/emoji.js?v=261220-1635';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1635';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1635';
+import { store, tab, clamp } from './util.js?v=261220-1642';
+import { connect, netKind } from './transport.js?v=261220-1642';
+import { RULES, GAME_IDS } from './config.js?v=261220-1642';
+import { FRAGEN } from '../data/fragen.js?v=261220-1642';
+import { EMOJI } from '../data/emoji.js?v=261220-1642';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1642';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1642';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // k = Topf für die Gewichtung (RULES.mix)
