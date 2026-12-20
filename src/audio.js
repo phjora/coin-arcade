@@ -1,5 +1,5 @@
 // Ton wird im Browser erzeugt, es gibt keine Dateien.
-import { store } from './util.js?v=261220-2049';
+import { store } from './util.js?v=261220-2059';
 
 let AC = null, muted = store('co-mute') === '1', nbuf = null;
 export const isMuted = () => muted;
@@ -39,6 +39,9 @@ export const sfx = {
   beep() { tone(440, 0.09, 'square', 0.05); },
   go() { tone(880, 0.3, 'square', 0.06); },
   thunk() { tone(180, 0.1, 'triangle', 0.3, 80); noise(0.05, 0.25, 1800, 600); },
+  tick() { tone(1500, 0.03, 'square', 0.03); },
+  slot() { noise(0.06, 0.22, 2600, 700); tone(300, 0.08, 'triangle', 0.2, 140); }, // Coin klackt in den Schlitz
+  payout() { for (let i = 0; i < 5; i++) { tone(1319 - i * 110, 0.06, 'square', 0.05, 0, i * 0.07); } },
   coin() { tone(988, 0.07, 'square', 0.06); tone(1319, 0.3, 'square', 0.06, 0, 0.07); },
   right() { [523, 659, 784].forEach((f, i) => tone(f, 0.14, 'square', 0.05, 0, i * 0.09)); },
   wrong() { tone(220, 0.25, 'sawtooth', 0.07, 110); tone(160, 0.35, 'sawtooth', 0.07, 80, 0.18); },

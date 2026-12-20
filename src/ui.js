@@ -1,13 +1,13 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261220-2049';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-2049';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, questionStats } from './session.js?v=261220-2049';
-import { RULES, GAME_IDS } from './config.js?v=261220-2049';
-import { GAMES, SOON } from './games/index.js?v=261220-2049';
-import { OBJ, drawObj } from './sketch.js?v=261220-2049';
-import { PUZZLE } from '../data/puzzle.js?v=261220-2049';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-2049';
-import { confettiRain, fx } from './stage.js?v=261220-2049';
+import { $, h, clamp, store } from './util.js?v=261220-2059';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-2059';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, questionStats } from './session.js?v=261220-2059';
+import { RULES, GAME_IDS } from './config.js?v=261220-2059';
+import { GAMES, SOON } from './games/index.js?v=261220-2059';
+import { OBJ, drawObj } from './sketch.js?v=261220-2059';
+import { PUZZLE } from '../data/puzzle.js?v=261220-2059';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-2059';
+import { confettiRain, fx } from './stage.js?v=261220-2059';
 
 let prac = null;
 let ctx = {};
@@ -92,26 +92,43 @@ function machine(kids, p, onStart, note) {
   if (betKey !== ses.my.k) { betKey = ses.my.k; betVal = 0; }
   betBuilt = ses.my.k;
   const have = p.sc; betVal = clamp(betVal, 0, have);
-  const led = h('div', 'led'), slot = h('div', 'slot', null, [h('span', 'slit')]), hint = h('div', 'mhint', 'Coin einwerfen');
-  const mach = h('div', 'machine', null, [h('div', 'mtop', null, [h('span', 'mlabel', 'Einsatz'), led]), slot, hint]);
+  // Automatenfront: Lampenreihe, Leuchtschrift, Anzeige, Metallplatte mit Schlitz und unten die Rückgabeklappe
+  const led = h('div', 'led'), slit = h('span', 'slit'), slot = h('div', 'slot', null, [h('i'), h('i'), h('i'), h('i'), slit, h('span', 'slbl', 'Coins')]), hint = h('span', null, 'Insert Coin');
+  const lamps = h('div', 'lamps', null, Array.from({ length: 12 }, () => h('b'))), hatch = h('div', 'hatch', null, [h('span', 'slbl', 'Rückgabe')]);
+  const mach = h('div', 'machine', null, [lamps, h('div', 'marq', null, [hint]), h('div', 'mmid', null, [h('div', 'mleft', null, [h('span', 'mlabel', 'Einsatz'), led]), slot]), hatch]);
   const purse = h('p', 'purse'), tray = h('div', 'tray');
   const start = btn('Start', '', () => { if (betVal >= 1) { sfx.go(); onStart(betVal); } });
-  const back = btn('Rückgabe', 'ghost', () => { if (betVal) { betVal = 0; sfx.beep(); upd(); } });
+  const back = btn('Rückgabe', 'ghost', () => {
+    if (!betVal) return;
+    // Die Coins purzeln unten aus der Klappe
+    const n = Math.min(8, Math.max(1, Math.round(betVal / Math.max(1, have) * 8)));
+    for (let i = 0; i < n; i++) setTimeout(() => { if (!hatch.isConnected) return; const m = h('span', 'mini'); m.style.left = (10 + Math.random() * 78) + '%'; hatch.append(m); setTimeout(() => m.remove(), 380); }, i * 70);
+    betVal = 0; sfx.payout(); buzz([12, 40, 12, 40, 12]); upd();
+  });
   const coinsEl = [];
   function upd() {
     led.textContent = String(betVal).padStart(3, '0'); purse.textContent = 'Im Beutel: ' + C(have - betVal);
     coinsEl.forEach(c => { c.el.disabled = c.v > have - betVal; });
     start.disabled = betVal < 1; start.classList.toggle('pulse', betVal >= 1);
-    hint.textContent = betVal >= 1 ? 'Mehr einwerfen oder Start' : 'Coin einwerfen';
+    const allin = betVal >= have && have > 0, lit = betVal ? Math.max(1, Math.round(betVal / have * 12)) : 0;
+    hint.textContent = allin ? 'All in!' : betVal >= 1 ? 'Mehr oder Start' : 'Insert Coin';
+    [...lamps.children].forEach((b, i) => b.classList.toggle('on', i < lit)); mach.classList.toggle('allin', allin);
   }
   const overSlot = e => { const r = mach.getBoundingClientRect(); return e.clientX > r.left - 16 && e.clientX < r.right + 16 && e.clientY > r.top - 16 && e.clientY < r.bottom + 16; };
   function insert(g, v) {
-    const r = slot.getBoundingClientRect(), w = g.offsetWidth; buzz(20);
-    g.classList.add('in'); g.style.left = (r.left + r.width / 2 - w / 2) + 'px'; g.style.top = (r.top + r.height / 2 - w / 2) + 'px';
-    setTimeout(() => {
+    // Der Coin fliegt über den Schlitz, dreht sich hochkant und fällt hinein
+    const r = slit.getBoundingClientRect(), q = g.getBoundingClientRect(), dx = r.left + r.width / 2 - (q.left + q.width / 2), cy = q.top + q.height / 2; buzz(20);
+    const at = (y, flat, op) => ({ transform: 'translate(' + dx + 'px,' + (y - cy) + 'px)' + (flat ? ' scaleX(.15)' : ''), opacity: op == null ? 1 : op });
+    const land = () => {
       g.remove(); if (v > have - betVal || !led.isConnected) return;
-      betVal += v; sfx.coin(); slot.classList.add('hit'); setTimeout(() => slot.classList.remove('hit'), 140); upd();
-    }, 200);
+      betVal += v; if (betVal >= have) sfx.jackpot(); else sfx.coin(); buzz(betVal >= have ? [30, 40, 60] : [15, 30, 25]);
+      slot.classList.add('hit'); mach.classList.add('thud'); led.classList.add('bump'); setTimeout(() => { slot.classList.remove('hit'); mach.classList.remove('thud'); led.classList.remove('bump'); }, 180); upd();
+    };
+    const top = r.top - q.height / 2 - 6;
+    try {
+      g.animate([{ transform: 'translate(0,0)' }, at(top), at(top, true), at(r.top + r.height / 2, true), at(r.bottom, true, 0)], { duration: 440, easing: 'steps(14)', fill: 'forwards' });
+      setTimeout(() => sfx.slot(), 290); setTimeout(land, 450); // Zeitgeber statt Animationsende, damit der Coin auch zählt, wenn die Animation stockt
+    } catch (e) { setTimeout(land, 200); }
   }
   [1, 5, 10, 25, 50].filter(v => v <= Math.max(1, S.start)).forEach(v => {
     const b = h('button', 'coin', String(v)); b.type = 'button'; b.setAttribute('aria-label', v + ' Coins einwerfen');
@@ -123,9 +140,9 @@ function machine(kids, p, onStart, note) {
       const r = b.getBoundingClientRect(), el = b.cloneNode(true);
       el.className = 'coin ghost'; el.style.width = r.width + 'px'; el.style.height = r.height + 'px';
       g = { el, ox: e.clientX - r.left, oy: e.clientY - r.top, x0: e.clientX, y0: e.clientY, moved: false };
-      place(e); document.body.append(el); b.classList.add('lift'); mach.classList.add('aim');
+      place(e); document.body.append(el); b.classList.add('lift'); mach.classList.add('aim'); buzz(8);
     };
-    b.onpointermove = e => { if (!g) return; if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > 8) g.moved = true; place(e); mach.classList.toggle('over', overSlot(e)); };
+    b.onpointermove = e => { if (!g) return; if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > 8) g.moved = true; place(e); const ov = overSlot(e); if (ov && !mach.classList.contains('over')) { buzz(10); sfx.tick(); } mach.classList.toggle('over', ov); };
     b.onpointerup = e => {
       if (!g) return; const el = g.el, hit = !g.moved || overSlot(e); g = null; b.classList.remove('lift'); mach.classList.remove('aim', 'over');
       if (hit) insert(el, v); else el.remove(); // Antippen wirft die Münze auch ein

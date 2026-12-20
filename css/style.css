@@ -69,15 +69,35 @@ select.field{font-size:15px;padding:11px 8px}
 .good{color:var(--go);font-weight:700}
 
 /* Münzeinwurf */
-.machine{border:3px solid var(--cyan);background:var(--wall2);padding:12px;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 5px var(--pink)}
+.machine{border:3px solid var(--cyan);background:var(--wall2);padding:11px;display:flex;flex-direction:column;align-items:stretch;gap:8px;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 5px var(--pink)}
 .machine.over{border-color:var(--go)}
 .mtop{display:flex;align-items:center;justify-content:space-between;gap:10px;align-self:stretch}
 .mlabel{font-family:var(--display);font-size:10px;color:var(--cyan);text-transform:uppercase}
 .led{font-family:var(--display);font-size:26px;line-height:1;color:var(--go);background:#000;border:2px solid var(--pink);padding:9px 10px 7px;letter-spacing:.1em}
-.slot{width:76px;height:76px;border:3px solid var(--go);background:#1c1740;display:grid;place-items:center;box-shadow:4px 4px 0 var(--pink)}
-.slit{width:12px;height:50px;background:#000;border:2px solid var(--pink)}
-.machine.aim .slot{animation:blink .4s steps(2) infinite}
-.machine.over .slot,.slot.hit{background:var(--go);animation:none}
+.slot{position:relative;width:92px;flex:0 0 auto;background:#3a3566;border:3px solid #6c67a8;box-shadow:inset -4px -4px 0 #2a2650,4px 4px 0 var(--pink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px 0 8px}
+.slot i{position:absolute;width:5px;height:5px;background:#9d99d0}
+.slot i:nth-child(1){left:5px;top:5px}.slot i:nth-child(2){right:5px;top:5px}.slot i:nth-child(3){left:5px;bottom:5px}.slot i:nth-child(4){right:5px;bottom:5px}
+.slbl{font-family:var(--display);font-size:8px;line-height:1.4;text-transform:uppercase;color:var(--go)}
+.lamps{display:flex;justify-content:space-between}
+.lamps b{width:9px;height:9px;background:#2a2650;border:2px solid #1a1733}
+.lamps b.on{background:var(--go);border-color:#a8a53f;box-shadow:0 0 8px 2px rgba(249,248,113,.55)}
+.machine.allin .lamps b{animation:blink .3s steps(2) infinite}
+.machine.allin .lamps b:nth-child(even){animation-delay:.15s}
+.marq{font-family:var(--display);font-size:10px;line-height:1.4;text-align:center;color:#0d0b1e;background:var(--go);padding:6px 4px;text-transform:uppercase}
+.marq span{animation:blink .9s steps(2) infinite}
+.machine.allin .marq{background:var(--pink)}
+.mmid{display:flex;gap:12px;align-items:stretch}
+.mleft{flex:1;display:flex;flex-direction:column;gap:6px;justify-content:center;min-width:0}
+.mleft .led{text-align:center}
+.led.bump{transform:translateY(-3px)}
+.machine.thud{transform:translateY(2px)}
+.hatch{position:relative;height:26px;background:#000;border:3px solid #6c67a8;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.hatch .slbl{color:#8f8ab8}
+.mini{position:absolute;top:-16px;width:14px;height:14px;border-radius:50%;background:var(--go);border:2px solid #a8a53f;animation:minidrop .35s steps(6) forwards}
+@keyframes minidrop{to{transform:translateY(56px)}}
+.slit{width:12px;height:46px;background:#000;border:2px solid #1a1733;box-shadow:0 0 0 2px var(--pink)}
+.machine.aim .slit{animation:blink .4s steps(2) infinite}
+.machine.over .slit,.slot.hit .slit{background:var(--go);box-shadow:0 0 0 2px var(--go),0 0 14px 4px var(--go);animation:none}
 .mhint{font-family:var(--display);font-size:9px;color:var(--pink);text-transform:uppercase;animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:.35}}
 .purse{text-align:center;font-weight:500}
