@@ -1,10 +1,10 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp } from './util.js?v=261220-1629';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1629';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer } from './session.js?v=261220-1629';
-import { RULES, GAME_IDS } from './config.js?v=261220-1629';
-import { GAMES, SOON } from './games/index.js?v=261220-1629';
-import { confettiRain, fx } from './stage.js?v=261220-1629';
+import { $, h, clamp } from './util.js?v=261220-1635';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1635';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie } from './session.js?v=261220-1635';
+import { RULES, GAME_IDS } from './config.js?v=261220-1635';
+import { GAMES, SOON } from './games/index.js?v=261220-1635';
+import { confettiRain, fx } from './stage.js?v=261220-1635';
 
 let prac = null;
 let ctx = {};
@@ -106,7 +106,30 @@ function machine(kids, p, onStart, note) {
   kids.push(h('p', 'small', note));
 }
 /* ---------- Gemeinsame Runde: ansagen, setzen, aufzählen, abstimmen ---------- */
-let gCall = null, gStep = 1, gKey = '';
+let gCall = null, gStep = 1, gKey = '', tieKey = '';
+// Ansage wählen: Schieberegler, große Zahl darüber, Tippfeld für alles über dem Regler
+function picker(kids, min, val, onChange) {
+  const big = h('div', 'big', String(val));
+  const rng = h('input', 'rng'); rng.type = 'range'; rng.min = min; rng.max = Math.max(100, min + 50); rng.step = 1; rng.value = Math.min(val, +rng.max); rng.setAttribute('aria-label', 'Ansage');
+  const num = h('input', 'field num sm'); num.type = 'number'; num.inputMode = 'numeric'; num.min = min; num.max = 999; num.placeholder = 'oder Zahl tippen'; num.setAttribute('aria-label', 'Ansage als Zahl');
+  const set = (v, from) => { v = clamp(v | 0, min, 999); big.textContent = String(v); if (from !== rng) rng.value = Math.min(v, +rng.max); if (from !== num) num.value = ''; onChange(v); };
+  rng.oninput = () => set(+rng.value, rng);
+  num.oninput = () => { if (num.value !== '') set(parseInt(num.value, 10) || min, num); };
+  kids.push(big, rng, num);
+}
+// Stechen: Wer dieselbe höchste Ansage hat, sagt neu an
+function buildTie(kids, p) {
+  const S = ses.S, g = S.g, tied = g.tie.map(id => S.p.find(x => x.id === id)).filter(Boolean), inIt = g.tie.includes(me.id);
+  kids.push(h('div', 'turnbar all', 'Stechen'), h('h3', 'q', g.topic));
+  kids.push(h('p', null, tied.map(x => x.n).join(' und ') + ' haben ' + (tied.length === 2 ? 'beide ' : 'alle ') + g.tn + ' angesagt. Wer jetzt höher ansagt, muss ran.'));
+  if (!inIt) { kids.push(h('p', 'small', 'Du schaust zu.')); return; }
+  const sent = ses.my.tie && ses.my.tie.k === g.tr;
+  if (sent || (p && p.gt)) { kids.push(h('p', null, 'Abgegeben' + (sent ? ': ' + ses.my.tie.n : '') + '. Warte …')); return; }
+  if (tieKey !== ses.my.k + ':' + g.tr) { tieKey = ses.my.k + ':' + g.tr; gCall = g.tn; }
+  picker(kids, g.tn, Math.max(gCall || 0, g.tn), v => { gCall = v; });
+  kids.push(btn('Abgeben', '', () => placeTie(Math.max(gCall || 0, g.tn))));
+  betBuilt = ses.my.k;
+}
 function buildGBid(kids, p) {
   const S = ses.S, g = S.g;
   kids.push(h('div', 'turnbar all', 'Gemeinsame Runde'), h('h3', 'q', g.topic));
@@ -119,9 +142,9 @@ function buildGBid(kids, p) {
   if (gKey !== ses.my.k) { gKey = ses.my.k; gCall = null; gStep = 1; }
   if (gStep === 1) {
     kids.push(h('p', null, 'Wie viele schaffst du in ' + RULES.groupSecs + ' Sekunden? Wer am meisten ansagt, muss ran.'));
-    const inp = h('input', 'field num'); inp.type = 'number'; inp.inputMode = 'numeric'; inp.min = 1; inp.max = 999; inp.placeholder = 'Deine Ansage'; inp.setAttribute('aria-label', 'Deine Ansage'); if (gCall != null) inp.value = gCall;
-    inp.oninput = () => { gCall = inp.value === '' ? null : clamp(parseInt(inp.value, 10) || 0, 0, 999); };
-    kids.push(inp, btn('Weiter: Coins setzen', '', () => { if (!gCall) { inp.focus(); return; } gStep = 2; lastKey = ''; betBuilt = ''; ui(); }));
+    if (gCall == null) gCall = 10;
+    picker(kids, 1, gCall, v => { gCall = v; });
+    kids.push(btn('Weiter: Coins setzen', '', () => { gStep = 2; lastKey = ''; betBuilt = ''; ui(); }));
     kids.push(h('p', 'small', 'Schaffst du es, darfst du werfen und die Einsätze der anderen sind weg. Schaffst du es nicht, ist dein Einsatz weg und die anderen werfen.'));
     betBuilt = ses.my.k;
   } else {
@@ -243,6 +266,7 @@ function build() {
     }
   } else if (S.ph === 'bet') buildBet(kids, p);
   else if (S.ph === 'gbid') buildGBid(kids, p);
+  else if (S.ph === 'gtie') buildTie(kids, p);
   else if (S.ph === 'gdo' || S.ph === 'gres' || S.ph === 'gpick') buildGroup(kids, p);
   else if (S.ph === 'cask' || S.ph === 'cres') buildCatch(kids, p);
   else if (S.ph === 'quiz') buildQuiz(kids, p, false);
@@ -282,7 +306,7 @@ function onPhase(S, p) {
   else if (S.ph === 'tres') { if (tp && tp.gain > 0) { sfx.jackpot(); fx.hype = 1; confettiRain(50); } else if (tp && tp.mu) sfx.coin(); else sfx.wrong(); }
   else if (S.ph === 'quiz') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'end') { confettiRain(140); fx.hype = 1; sfx.win(); }
-  else if (S.ph === 'bet' || S.ph === 'gbid') sfx.go();
+  else if (S.ph === 'bet' || S.ph === 'gbid' || S.ph === 'gtie') sfx.go();
   else if (S.ph === 'gdo') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'gres') { if (S.g && S.g.ok) sfx.right(); else sfx.wrong(); }
   else if (S.ph === 'cask') sfx.beep();
@@ -322,8 +346,8 @@ export function ui() {
   $('hcode').textContent = ses.code.toUpperCase();
   $('hround').textContent = S && S.r ? (isCoins() ? 'R ' : 'Runde ') + Math.min(S.r, S.n) + '/' + S.n : (p ? p.n : '');
   hc.hidden = !(S && isCoins() && p && S.ph !== 'lobby'); if (!hc.hidden) hc.textContent = C(p.sc);
-  const timed = S && ['throw', 'ready', 'bet', 'quiz', 'gbid', 'gdo', 'gpick', 'cask'].includes(S.ph), sec = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
-  $('htime').textContent = S && ['throw', 'bet', 'quiz', 'gbid', 'gdo', 'gpick', 'cask'].includes(S.ph) ? String(sec) : '';
+  const timed = S && ['throw', 'ready', 'bet', 'quiz', 'gbid', 'gtie', 'gdo', 'gpick', 'cask'].includes(S.ph), sec = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
+  $('htime').textContent = S && ['throw', 'bet', 'quiz', 'gbid', 'gtie', 'gdo', 'gpick', 'cask'].includes(S.ph) ? String(sec) : '';
   if (timed && sec !== lastSec) { lastSec = sec; if (S.ph === 'ready' && sec > 0) sfx.beep(); else if (sec <= 3 && sec > 0) sfx.beep(); }
   const thr = !!S && S.ph === 'throw';
   // Coin-Partie: Reihenfolge der Spieler, der Aktive ist gelb hinterlegt
@@ -355,11 +379,13 @@ export function ui() {
     else sub.textContent = 'Du schaust zu.';
   } else if (S && !ses.isHost && Date.now() - ses.lastState > 6000 && S.ph !== 'end') { sub.hidden = false; sub.textContent = 'Keine Verbindung zum Handy mit dem Spiel …'; }
   else sub.hidden = true;
-  const key = JSON.stringify([ses.code, ses.net, !!ses.room, ses.isHost, ses.my, S && [S.ph, S.m, S.r, S.n, S.mode, S.disc, S.start, S.qa, S.turn, S.pick, S.turn === me.id ? 0 : S.arr, S.ph === 'ready' ? sec : 0, S.p.map(x => [x.id, x.n, x.sc, x.gain, x.bet, x.ad, x.ok, x.mu, x.out, x.call, x.gv]), S.g, S.cu, S.tw], !S && Date.now() - ses.joinedAt > 5000]);
+  const key = JSON.stringify([ses.code, ses.net, !!ses.room, ses.isHost, ses.my, S && [S.ph, S.m, S.r, S.n, S.mode, S.disc, S.start, S.qa, S.turn, S.pick, S.turn === me.id ? 0 : S.arr, S.ph === 'ready' ? sec : 0, S.p.map(x => [x.id, x.n, x.sc, x.gain, x.bet, x.ad, x.ok, x.mu, x.out, x.call, x.gv, x.gt]), S.g, S.cu, S.tw], !S && Date.now() - ses.joinedAt > 5000]);
   // Wer gerade Coins einwirft, wird nicht unterbrochen, nur weil ein anderer fertig ist
   const betting = !!S && (S.ph === 'bet' || S.ph === 'gbid') && !!p && !p.out && p.bet == null && ses.my.bet == null;
   if (betting && betVal > 0 && ses.deadline - Date.now() < 700) { // Zeit um: Eingeworfenes zählt
     if (S.ph === 'bet') placeBet(betVal); else if (gStep === 2 && gCall) placeGroupBid(gCall, betVal);
   }
-  if (key !== lastKey) { if (betting && betBuilt === ses.my.k) return; lastKey = key; if (!thr) build(); }
+  const tying = !!S && S.ph === 'gtie' && !!S.g && !!S.g.tie && S.g.tie.includes(me.id) && !!p && !p.gt && !(ses.my.tie && ses.my.tie.k === S.g.tr);
+  if (tying && gCall && ses.deadline - Date.now() < 700) placeTie(gCall); // Zeit um: eingestellte Zahl zählt
+  if (key !== lastKey) { if ((betting || tying) && betBuilt === ses.my.k) return; lastKey = key; if (!thr) build(); }
 }
