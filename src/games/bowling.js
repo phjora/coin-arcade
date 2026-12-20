@@ -1,0 +1,201 @@
+// Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
+// ein Bogen im Wisch gibt dem Ball Drall. Drei Aufstellungen: ein einzelner Pin, ein Pin hinter einer Bande
+// (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
+import { clamp } from '../util.js?v=261220-1758';
+import { sfx, buzz } from '../audio.js?v=261220-1758';
+import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1758';
+
+// Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
+const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP, YN = 146, YF = 56, KX = 3.4;
+const sc = t => 1 / (1 + 1.7 * t), S1 = sc(1);
+const gy = t => YF + (YN - YF) * ((sc(t) - S1) / (1 - S1));
+const ku = t => KX * sc(t);                      // Bildschirm-Einheiten pro Bahn-Einheit in der Tiefe t
+const sx = (x, y) => 50 + x * ku(y / 100), sy = y => gy(y / 100);
+
+let emit = () => {};
+let lvl = 1, x0 = 0, pins = [], block = null, kind = 'one';
+let ball = null, armed = false, gold = false, drag = null, hinted = false, replayQ = [], label = '', labelT = 0, demoT = 0, ghost = false, nextLay = null, deckFx = 0;
+
+// Neue Aufstellung je nach Stufe
+function layout() {
+  const r = Math.random(), pick = lvl >= 5 ? (r < 0.34 ? 'one' : r < 0.67 ? 'bank' : 'split') : lvl >= 3 ? (r < 0.5 ? 'one' : 'bank') : 'one';
+  kind = pick; block = null;
+  if (pick === 'bank') {
+    // Pin hinter einer Bande, der Ball liegt seitlich versetzt: Die gerade Linie ist zu, es geht nur mit Drall
+    const bx = (Math.random() * 2 - 1) * 3, side = Math.random() < 0.5 ? -1 : 1;
+    block = { x: bx, y: 53 }; pins = [{ x: bx, y: 95 }]; x0 = clamp(bx + side * 5.5, -8, 8);
+  } else if (pick === 'split') {
+    // Zwei Pins nebeneinander: einen außen anschneiden, damit er in den anderen fliegt
+    const c = (Math.random() * 2 - 1) * 3; pins = [{ x: c - 3, y: 95 }, { x: c + 3, y: 95 }]; x0 = Math.round((Math.random() * 2 - 1) * 5);
+  } else {
+    pins = [{ x: (Math.random() * 2 - 1) * 6.5, y: 95 }]; x0 = Math.round((Math.random() * 2 - 1) * 6);
+  }
+  pins.forEach(p => { p.down = false; p.fall = 0; p.dir = 0; });
+}
+const layData = () => ({ lay: 1, x0, k: kind, pins: pins.map(p => [p.x, p.y]), bl: block ? block.x : null, g: gold });
+function setLay(L) { x0 = L.x0; kind = L.k; pins = L.pins.map(q => ({ x: q[0], y: q[1], down: false, fall: 0, dir: 0 })); block = L.bl == null ? null : { x: L.bl, y: 53 }; gold = L.g; ghost = true; }
+function cleanLay(d) {
+  if (!Array.isArray(d.pins) || !d.pins.length || d.pins.length > 3) return null;
+  return { x0: clamp(+d.x0 || 0, -8, 8), k: String(d.k || 'one'), pins: d.pins.map(q => [clamp(+q[0] || 0, -9, 9), clamp(+q[1] || 95, 80, 99)]), bl: d.bl == null ? null : clamp(+d.bl, -9, 9), g: !!d.g };
+}
+function knock(p, dir, b) {
+  if (p.down) return; p.down = true; p.dir = dir; deckFx = 1;
+  if (!b.quiet) { sfx.thunk(); fx.shake = Math.max(fx.shake, 1.6); if (b.own) buzz(25); }
+  burst(sx(p.x, p.y), sy(p.y) - 6 * ku(p.y / 100), 8, ['#f4f1ff', '#ff2e88', '#2de2e6'], { up: 20, v1: 40 });
+}
+function kick(shot, g, own, quiet) { ball = { x0: shot.x0, a: shot.a, c: shot.c, p: shot.p, g: !!g, own, quiet, s: 0, st: 'roll', at: 0, rot: 0, x: shot.x0, gut: 0 }; if (!quiet) sfx.throw(); }
+function finish(b, o) {
+  const all = pins.every(p => p.down), any = pins.some(p => p.down);
+  b.st = 'after'; b.at = 0; b.ok = all;
+  if (all) {
+    const pts = (kind === 'one' ? 2 : 3) * (b.g ? 2 : 1);
+    if (!b.quiet) {
+      if (b.g) sfx.gold(); else if (kind !== 'one') sfx.swish(); else sfx.score();
+      fx.hype = 1; if (b.own && (kind !== 'one' || b.g)) { fx.slow = 0.2; fx.flash = 1; fx.flashC = b.g ? '#f9f871' : '#2de2e6'; }
+      pop((b.g ? 'GOLD ' : kind === 'one' ? 'TREFFER ' : 'TRICKSCHUSS ') + (b.own ? (o.coins ? '×2' : '+' + pts) : ''), 50, 44, b.g ? '#f9f871' : kind === 'one' ? '#f4f1ff' : '#2de2e6', kind === 'one' ? 6 : 5.6);
+    }
+    if (b.own) emit('score', { pts, ok: true, mult: 2 });
+  } else if (!b.quiet) pop(b.why || (any ? 'Einer steht noch' : 'Daneben'), 50, 44, '#f4f1ff', 4.8, 1.1);
+}
+function drawBall(x, y, r, rot, g, alpha) {
+  cx.save(); cx.globalAlpha = alpha == null ? 1 : alpha; cx.translate(x, y);
+  cx.fillStyle = g ? '#f9f871' : '#ff2e88'; cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fill();
+  cx.save(); cx.clip(); cx.rotate(rot); cx.fillStyle = '#0d0b1e';
+  const q = r * 0.28; cx.fillRect(-q * 1.6, -r * 0.5, q, q); cx.fillRect(q * 0.6, -r * 0.5, q, q); cx.fillRect(-q / 2, -r * 0.1, q, q);
+  cx.restore();
+  cx.strokeStyle = '#0d0b1e'; cx.lineWidth = Math.max(0.35, r * 0.1); cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.stroke();
+  cx.restore();
+}
+function drawPin(p) {
+  const k = ku(p.y / 100), x = sx(p.x, p.y), y = sy(p.y), w = 2.6 * k, hh = 8.5 * k;
+  cx.save(); cx.translate(x, y);
+  if (p.down) { cx.rotate(p.dir * Math.min(1, p.fall * 4) * 1.45); cx.globalAlpha = clamp(1.6 - p.fall * 1.4, 0, 1); }
+  else { cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(0, 0, w * 0.8, w * 0.25, 0, 0, 7); cx.fill(); }
+  cx.fillStyle = '#f4f1ff'; cx.fillRect(-w / 2, -hh * 0.62, w, hh * 0.62);            // Bauch
+  cx.fillRect(-w * 0.3, -hh * 0.8, w * 0.6, hh * 0.2);                                  // Hals
+  cx.fillRect(-w * 0.4, -hh, w * 0.8, hh * 0.24);                                       // Kopf
+  cx.fillStyle = '#ff2e88'; cx.fillRect(-w * 0.3, -hh * 0.76, w * 0.6, hh * 0.06); cx.fillRect(-w * 0.3, -hh * 0.66, w * 0.6, hh * 0.05);
+  cx.restore();
+}
+
+export const bowling = {
+  id: 'bowling', name: 'Bowling',
+  rules: 'Alle Pins müssen fallen. Ein Pin 2 Punkte, Trickschuss 3.',
+  goal: 'Räum alle Pins ab.',
+  coinGoal: 'Räum alle Pins ab, dann wird dein Einsatz verdoppelt.',
+  odds: 'Abgeräumt ×2',
+  init(e) { emit = e; },
+  backdrop(g, B) {
+    // Bahn läuft vom Spieler in die Tiefe und deckt Wand, Leuchtband und Publikum dahinter ab
+    fx.hole = [50 - 13 * ku(0.34), 50 + 13 * ku(0.34)]; // hier zeichnet die Bühne kein Publikum über die Bahn
+    const L = (x, y) => [50 + x * ku(y / 100), gy(y / 100)], poly = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); };
+    poly([L(-13, -6), L(13, -6), L(13, 104), L(-13, 104)], '#07061a');                  // Rinnen
+    poly([L(-HW, -6), L(HW, -6), L(HW, 104), L(-HW, 104)], '#1b1546');                   // Lauffläche
+    g.strokeStyle = 'rgba(45,226,230,.16)'; g.lineWidth = 0.3; g.beginPath();
+    for (let x = -8; x <= 8; x += 2) { const a = L(x, -6), b = L(x, 104); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); } g.stroke();
+    g.strokeStyle = '#2de2e6'; g.lineWidth = 0.9; g.beginPath();
+    for (const x of [-HW, HW]) { const a = L(x, -6), b = L(x, 104); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); } g.stroke();
+    g.strokeStyle = '#ff2e88'; g.lineWidth = 0.8; g.beginPath(); { const a = L(-HW, 0), b = L(HW, 0); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); } g.stroke(); // Foullinie
+    g.fillStyle = '#ff2e88'; for (const x of [-6, -3, 0, 3, 6]) { const q = L(x, 26 - Math.abs(x) * 1.2), k = ku(0.26); g.beginPath(); g.moveTo(q[0], q[1] - 1.6 * k); g.lineTo(q[0] + 0.5 * k, q[1]); g.lineTo(q[0] - 0.5 * k, q[1]); g.closePath(); g.fill(); } // Pfeile
+    // Kasten am Bahnende
+    const a = L(-13, 104), b = L(13, 104); g.fillStyle = '#05040d'; g.fillRect(a[0], a[1] - 15, b[0] - a[0], 15);
+    g.strokeStyle = '#ff2e88'; g.lineWidth = 0.9; g.strokeRect(a[0], a[1] - 15, b[0] - a[0], 15);
+    g.fillStyle = '#f9f871'; g.font = '400 2.6px ' + DISP; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TRICK SHOT', 50, a[1] - 10.5);
+  },
+  reset() { ghost = false; nextLay = null; ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
+  setLevel(l) { lvl = Math.max(1, l || 1); },
+  resetPhase() { ghost = false; nextLay = null; layout(); },
+  arm(g) { armed = true; gold = !!g; ghost = false; layout(); emit('layout', layData()); },
+  disarm() { armed = false; drag = null; },
+  armed: () => armed,
+  busy: () => !!ball,
+  down(p) { if (!armed || ball) return; drag = [p]; },
+  move(p) { if (drag) drag.push(p); },
+  up(p) {
+    if (!drag) return; const all = drag; drag = null; all.push(p);
+    const s = all.filter(z => p.t - z.t <= 260); if (s.length < 2) return;
+    const a = s[0], b = s[s.length - 1]; let first = b;
+    for (let i = s.length - 1; i >= 0; i--) { if (b.t - s[i].t > 120) break; first = s[i]; }
+    const dt = (b.t - first.t) / 1000, up = a.y - b.y; if (dt < 0.008 || up < 6 || !armed || ball) return;
+    const sp = -(b.y - first.y) / dt; if (sp < 140) return;
+    // Richtung der ersten Hälfte = Linie, Unterschied zur zweiten Hälfte = Drall. Langsame Bälle drehen stärker.
+    const m = s.find(q => a.y - q.y >= up / 2) || b;
+    let t0 = (m.x - a.x) / Math.max(3, a.y - m.y), t1 = (b.x - m.x) / Math.max(3, m.y - b.y);
+    if (s.length < 5 || m === b) t0 = t1 = (b.x - a.x) / Math.max(3, up);
+    t0 = clamp(t0, -1, 1); t1 = clamp(t1, -1.4, 1.4);
+    const pw = clamp((sp - 200) / 800, 0, 1), shot = { x0, a: t0 * 38, c: clamp(t1 - t0, -1.2, 1.2) * 44 * (1.3 - 0.6 * pw), p: pw };
+    hinted = true; armed = false; kick(shot, gold, true, false); buzz(12);
+    emit('launch', Object.assign(layData(), { lay: 0, a: shot.a, c: shot.c, p: shot.p }));
+  },
+  cancel() { drag = null; },
+  queueReplay(d) {
+    if (!d) return; const L = cleanLay(d); if (!L) return;
+    if (d.lay) { if (armed) return; if (ball) nextLay = L; else setLay(L); return; }
+    if (replayQ.length >= 6 || !isFinite(d.a) || !isFinite(d.c)) return;
+    replayQ.push({ n: String(d.n || '').slice(0, 14), L, a: clamp(+d.a, -40, 40), c: clamp(+d.c, -70, 70), p: clamp(+d.p || 0, 0, 1) });
+  },
+  clearReplays() { replayQ.length = 0; },
+  step(o) {
+    deckFx = Math.max(0, deckFx - DT * 3); labelT = Math.max(0, labelT - DT);
+    for (const p of pins) if (p.down) p.fall += DT;
+    if (!ball && replayQ.length && o.replays) { const q = replayQ.shift(); setLay(q.L); ghost = false; kick({ x0: q.L.x0, a: q.a, c: q.c, p: q.p }, q.L.g, false, false); label = q.n; labelT = 2.2; }
+    if (o.demo && !ball) { demoT -= DT; if (demoT <= 0) { demoT = 1.6; layout(); const tx = pins[0].x + (Math.random() * 2 - 1) * 5; kick({ x0, a: tx - x0, c: 0, p: 0.5 }, Math.random() < 0.2, false, true); } }
+    const b = ball; if (!b) return;
+    if (b.st === 'roll') {
+      const T = 1.7 - 0.9 * b.p, reach = b.p < 0.1 ? 0.5 + b.p * 4 : 1.06; // zu lasch: Der Ball bleibt liegen
+      b.s += DT / T; b.rot += DT * (5 + b.p * 9);
+      const y = b.s * 100;
+      if (!b.gut) { b.x = b.x0 + b.a * b.s + 0.5 * b.c * b.s * b.s; if (Math.abs(b.x) > HW - 0.4) { b.gut = Math.sign(b.x); b.why = 'Rinne'; if (!b.quiet) sfx.floor(); } }
+      if (b.gut) b.x = b.gut * (HW + 1.5);
+      else {
+        if (block && Math.abs(y - (block.y + 3)) < 3 + RB * 0.8 && Math.abs(b.x - block.x) < 2.2 + RB * 0.8) { b.why = 'Bande'; if (!b.quiet) { sfx.board(); fx.shake = 2; if (b.own) buzz(25); } finish(b, o); return; }
+        for (const p of pins) {
+          if (p.down || Math.hypot(b.x - p.x, y - p.y) > HIT) continue;
+          const d = b.x - p.x, dir = d > 0 ? -1 : 1; knock(p, dir, b);
+          // Der getroffene Pin fliegt zur Seite. Je dünner angeschnitten, desto weiter. Was in Reichweite steht, fällt mit.
+          const reachX = Math.abs(d) / HIT * 9 + RP;
+          for (const q of pins) if (!q.down && Math.sign(q.x - p.x) === dir && Math.abs(q.x - p.x) <= reachX && Math.abs(q.y - p.y) < 6) knock(q, dir, b);
+        }
+      }
+      if (b.s >= reach) { if (reach < 1) b.why = 'Zu lasch'; finish(b, o); }
+    } else {
+      b.at += DT;
+      if (b.at > 0.9) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) emit('end', { ok: !!b.ok }); }
+    }
+  },
+  draw(o) {
+    const bx0 = sx(x0, 2), by0 = sy(2);
+    if (deckFx > 0) { const a = sx(-13, 104), b = sx(13, 104), y = sy(104); cx.fillStyle = 'rgba(249,248,113,' + deckFx * 0.25 + ')'; cx.fillRect(a, y - 15, b - a, 15); }
+    for (const p of pins) drawPin(p);
+    const ballT = ball ? clamp(ball.s, 0, 1.04) : 0, drawB = () => {
+      const y = ballT * 100, k = ku(ballT), X = sx(ball.x, y), Y = sy(y), r = RB * k, fade = ball.st === 'after' ? clamp(1 - (ball.at - 0.3) / 0.5, 0, 1) : 1;
+      cx.fillStyle = 'rgba(0,0,0,' + 0.45 * fade + ')'; cx.beginPath(); cx.ellipse(X, Y, r, r * 0.3, 0, 0, 7); cx.fill();
+      drawBall(X, Y - r, r, ball.rot, ball.g, fade);
+    };
+    if (ball && block && ballT * 100 > block.y + 3) drawB();
+    if (block) { // Bande: Klotz quer auf der Bahn
+      const k = ku(block.y / 100), a = sx(block.x - 2.2, block.y), b = sx(block.x + 2.2, block.y), y = sy(block.y), hh = 5 * k;
+      cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse((a + b) / 2, y, (b - a) * 0.6, 1.2 * k, 0, 0, 7); cx.fill();
+      cx.fillStyle = '#0d0b1e'; cx.fillRect(a, y - hh, b - a, hh); cx.strokeStyle = '#2de2e6'; cx.lineWidth = 0.9; cx.strokeRect(a, y - hh, b - a, hh);
+      cx.fillStyle = '#f9f871'; for (let i = 0; i < 3; i++) cx.fillRect(a + (b - a) * (0.14 + i * 0.3), y - hh * 0.62, (b - a) * 0.14, hh * 0.24);
+    }
+    if (ball && !(block && ballT * 100 > block.y + 3)) drawB();
+    const still = (armed || ghost) && !ball;
+    if (still) {
+      const r = RB * ku(0.02), bob = armed && !drag ? Math.sin(performance.now() / 320) * 0.5 : 0;
+      cx.fillStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.ellipse(bx0, by0, r, r * 0.3, 0, 0, 7); cx.fill();
+      if (gold) { cx.strokeStyle = '#f9f871'; cx.lineWidth = 0.6; cx.setLineDash([1.5, 1.5]); cx.beginPath(); cx.arc(bx0, by0 - r + bob, r + 2.4, 0, 7); cx.stroke(); cx.setLineDash([]); }
+      drawBall(bx0, by0 - r + bob, r, 0, gold);
+    }
+    if (armed && !ball) {
+      if (drag && drag.length > 1) {
+        cx.strokeStyle = '#f9f871'; cx.lineWidth = 1.1; cx.lineCap = 'square'; cx.lineJoin = 'round'; cx.setLineDash([2, 1.6]); cx.beginPath();
+        drag.forEach((q, i) => { if (i) cx.lineTo(q.x, q.y); else cx.moveTo(q.x, q.y); }); cx.stroke(); cx.setLineDash([]);
+      }
+      if (!hinted) { cx.save(); cx.translate(bx0 - 50, 0); drawHint(by0 - 4, true); cx.restore(); cx.fillStyle = '#2de2e6'; cx.font = '400 3px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText('WISCHEN · BOGEN GIBT DRALL', 50, 157.5); }
+    }
+    const leftN = o.reserve | 0;
+    for (let i = 0; i < leftN; i++) drawBall(6 + i * 7.5, 155, 3, 0, o.reserveGold && i === leftN - 1);
+    if (labelT > 0 && label) { cx.font = '700 5.2px Rubik,system-ui,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; const tw = cx.measureText(label + ' wirft').width + 6; cx.fillStyle = '#05040d'; cx.fillRect(50 - tw / 2, 30, tw, 8); cx.fillStyle = '#f4f1ff'; cx.fillText(label + ' wirft', 50, 35.8); }
+  }
+};

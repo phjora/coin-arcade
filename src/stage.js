@@ -1,16 +1,16 @@
 // Bühne: Leinwand, fester virtueller Platz 100 x 160, gemeinsame Kulisse und Effekte für alle Minispiele.
-import { $, clamp } from './util.js?v=261220-1739';
-import { NAME } from './config.js?v=261220-1739';
+import { $, clamp } from './util.js?v=261220-1758';
+import { NAME } from './config.js?v=261220-1758';
 
 export const VW = 100, VH = 160, DT = 1 / 120;
 export const DISP = '"Press Start 2P","Courier New",monospace';
 export const cv = $('court'), cx = cv.getContext('2d');
 export const view = { sc: 1, ox: 0, oy: 0, cw: 0, ch: 0, dpr: 1, X0: 0, X1: VW, Y0: 0, Y1: VH };
 // shake: Wackeln, flash: Aufblitzen, hype: Publikum, slow: Zeitlupe in Sekunden
-export const fx = { shake: 0, flash: 0, flashC: '#f4f1ff', hype: 0, slow: 0, pops: [], parts: [] };
+export const fx = { shake: 0, flash: 0, flashC: '#f4f1ff', hype: 0, slow: 0, pops: [], parts: [], hole: null };
 
 let bg = null, extra = null, crowd = [];
-export function setBackdrop(fn) { extra = fn; paintBg(); }
+export function setBackdrop(fn) { extra = fn; fx.hole = null; paintBg(); }
 export function paintBg() {
   if (!cv.width || !cv.height) return;
   const { sc, ox, oy, dpr } = view;
@@ -77,6 +77,7 @@ export function begin() {
   if (bg) cx.drawImage(bg, 0, 0, cw, ch); else { cx.fillStyle = '#0d0b1e'; cx.fillRect(0, 0, cw, ch); }
   cx.save(); cx.translate(ox + (Math.random() - 0.5) * fx.shake * sc, oy + (Math.random() - 0.5) * fx.shake * sc); cx.scale(sc, sc);
   for (const b of crowd) {
+    if (fx.hole && b.x + 2.2 > fx.hole[0] && b.x < fx.hole[1]) continue;
     const hh = b.h * (1 + fx.hype * 0.7) + 0.7 * Math.sin(t * b.f + b.o) + fx.hype * 5 * (0.5 + 0.5 * Math.sin(t * b.f * 5 + b.o));
     cx.fillStyle = b.c ? 'rgba(255,46,136,' + (0.3 + fx.hype * 0.25) + ')' : 'rgba(45,226,230,' + (0.26 + fx.hype * 0.25) + ')';
     cx.fillRect(b.x, 111.5 - hh, 2.2, hh);

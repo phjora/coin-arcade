@@ -1,10 +1,10 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp } from './util.js?v=261220-1739';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1739';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop } from './session.js?v=261220-1739';
-import { RULES, GAME_IDS } from './config.js?v=261220-1739';
-import { GAMES, SOON } from './games/index.js?v=261220-1739';
-import { confettiRain, fx } from './stage.js?v=261220-1739';
+import { $, h, clamp } from './util.js?v=261220-1758';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1758';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup } from './session.js?v=261220-1758';
+import { RULES, GAME_IDS } from './config.js?v=261220-1758';
+import { GAMES, SOON } from './games/index.js?v=261220-1758';
+import { confettiRain, fx } from './stage.js?v=261220-1758';
 
 let prac = null;
 let ctx = {};
@@ -183,6 +183,8 @@ function buildGroup(kids, p) {
     kids.push(h('p', null, (st ? (st.id === me.id ? 'Du beginnst' : st.n + ' beginnt') : 'Einer beginnt') + ', dann im Uhrzeigersinn. Wer kein Wort weiß, zu lange braucht oder eins wiederholt, ist raus.'));
     kids.push(h('p', 'small', ses.my.vote ? 'Deine Stimme zählt. Du kannst sie noch ändern.' : 'Wenn nur noch einer übrig ist: Wer hat gewonnen?'));
     S.p.filter(x => !x.out).forEach(x => kids.push(btn(x.n + (cnt[x.id] ? ' · ' + cnt[x.id] : ''), ses.my.vote === x.id ? '' : 'ghost', () => voteWinner(x.id))));
+    kids.push(h('p', 'small', 'Kein Zeitlimit: Die Runde endet erst, wenn die Mehrheit einen Sieger gewählt hat.'));
+    if (ses.isHost) kids.push(btn('Runde abbrechen (Einsätze zurück)', 'ghost', cancelGroup));
     return;
   }
   if (S.ph === 'gest') {
@@ -257,6 +259,7 @@ function buildGroup(kids, p) {
     else if (ses.my.vote == null) kids.push(h('p', null, 'Hat ' + nm + ' es geschafft?'), h('div', 'row', null, [btn('Geschafft', '', () => vote(true)), btn('Nicht geschafft', 'alt', () => vote(false))]));
     else kids.push(h('p', null, 'Deine Stimme: ' + (ses.my.vote ? 'geschafft' : 'nicht geschafft') + '.'));
     kids.push(h('p', 'small', 'Stimmen: ' + (g.y || 0) + ' geschafft, ' + (g.no || 0) + ' nicht geschafft'));
+    if (ses.isHost) kids.push(btn('Runde abbrechen (Einsätze zurück)', 'ghost', cancelGroup));
   } else if (S.ph === 'gres') {
     kids.push(h('h2', null, g.ok ? 'Geschafft!' : 'Nicht geschafft'));
     kids.push(h('p', g.ok ? 'good' : 'bad', g.ok ? (mineNow ? 'Du darfst' : nm + ' darf') + ' werfen und das Spiel aussuchen. Die Einsätze der anderen sind weg.' : (mineNow ? 'Dein Einsatz ist weg.' : nm + ' verliert den Einsatz.') + ' Die anderen werfen.'));

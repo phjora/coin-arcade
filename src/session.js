@@ -1,16 +1,16 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1739';
-import { connect, netKind } from './transport.js?v=261220-1739';
-import { RULES, GAME_IDS } from './config.js?v=261220-1739';
-import { FRAGEN } from '../data/fragen.js?v=261220-1739';
-import { EMOJI } from '../data/emoji.js?v=261220-1739';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1739';
-import { WORTKETTE } from '../data/wortkette.js?v=261220-1739';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1739';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1739';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1739';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1739';
+import { store, tab, clamp } from './util.js?v=261220-1758';
+import { connect, netKind } from './transport.js?v=261220-1758';
+import { RULES, GAME_IDS } from './config.js?v=261220-1758';
+import { FRAGEN } from '../data/fragen.js?v=261220-1758';
+import { EMOJI } from '../data/emoji.js?v=261220-1758';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1758';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-1758';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1758';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1758';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1758';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1758';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // k = Topf für die Gewichtung (RULES.mix)
@@ -109,6 +109,8 @@ function hostAct(d) {
       p.ad = true;
     }
   }
+  // Nur der Spielleiter: hängende Wortkette oder Ansage abbrechen, Einsätze zurück
+  else if (d.t === 'gx') { if ((S.ph === 'gwin' || S.ph === 'gdo') && d.id === me.id && S.g) { refund(); S.g.who = null; S.turn = null; setPhase('scores', 4000); } }
   else if (d.t === 'gvote') { if (S.ph === 'gdo' && d.r === S.r && S.g && p.id !== S.g.who) { H.votes[p.id] = !!d.y; p.gv = true; } }
   else if (d.t === 'gpick') { if (S.ph === 'gpick' && d.r === S.r && S.g && p.id === S.g.who && GAME_IDS.includes(d.g)) groupGo(d.g); }
   // Duell: Der Herausforderer nennt den Einsatz (0 = kein Duell)
@@ -308,7 +310,7 @@ function hostTick() {
     const alive = S.p.filter(p => !p.out);
     if (over || alive.every(p => p.bet != null)) {
       S.p.forEach(p => { if (p.bet == null) p.bet = 0; p.call = H.calls[p.id] ? H.calls[p.id].n : 0; });
-      if (S.g.kind === 'chain') { S.p.forEach(p => { p.gv = false; }); setPhase('gwin', 300000); }
+      if (S.g.kind === 'chain') { S.p.forEach(p => { p.gv = false; }); setPhase('gwin', 86400000); }
       else if (S.g.kind === 'est') { S.g.q = H.estQ.f; S.g.u = H.estQ.u || ''; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gest', 35000); }
       else if (S.g.kind === 'order') {
         // Vier Einträge mischen, bis sie nicht schon richtig liegen
@@ -343,9 +345,9 @@ function hostTick() {
     const ranked = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]), votes = ranked.reduce((t, k) => t + cnt[k], 0);
     if (JSON.stringify(S.g.cnt || {}) !== JSON.stringify(cnt)) { S.g.cnt = cnt; dirty = true; }
     let w = null;
-    if (ranked.length && cnt[ranked[0]] * 2 > S.p.length) w = ranked[0]; else if (ranked.length && (votes >= S.p.length || over)) w = ranked[0];
+    // Kein Zeitlimit: Die Runde endet nur durch die Abstimmung (oder wenn der Spielleiter sie abbricht)
+    if (ranked.length && cnt[ranked[0]] * 2 > S.p.length) w = ranked[0]; else if (ranked.length && votes >= S.p.length) w = ranked[0];
     if (w) { S.g.who = w; S.g.ok = true; S.turn = w; setPhase('gres', 4000); }
-    else if (over) { refund(); nextRound(); }
   } else if (S.ph === 'gest') {
     const alive = S.p.filter(p => !p.out);
     if (over || alive.every(p => p.gv)) {
@@ -391,7 +393,7 @@ function hostTick() {
     if (S.g.y !== y || S.g.no !== n) { S.g.y = y; S.g.no = n; dirty = true; }
     let res = null;
     if (y * 2 > judges.length) res = true; else if (n * 2 > judges.length) res = false;
-    else if (y + n >= judges.length || now >= H.end + 20000) res = y >= n;
+    else if (y + n >= judges.length) res = y >= n; // kein Zeitlimit: entschieden wird nur durch die Stimmen
     if (res !== null) { S.g.ok = res; setPhase('gres', 3500); }
   } else if (S.ph === 'gres') {
     // Ohne Sieger (keiner richtig, keiner gestoppt) gehen die Einsätze zurück
@@ -514,3 +516,4 @@ export function pairBet(v) { const S = ses.S, p = mine(); if (!S || !p || S.ph !
 export function pairPick(i) { const S = ses.S; if (!S || S.ph !== 'pq' || ses.my.ans != null) return; ses.my.ans = i; act({ t: 'ppk', r: S.r, i }); hooks.ui(); }
 export function sendOrder(o) { const S = ses.S; if (!S || S.ph !== 'gord' || ses.my.ord != null) return; ses.my.ord = o.slice(); act({ t: 'gord', r: S.r, o: ses.my.ord }); hooks.ui(); }
 export function sendStop(e) { const S = ses.S; if (!S || S.ph !== 'gstop' || ses.my.stop != null) return; ses.my.stop = Math.round(e); act({ t: 'gstp', r: S.r, e: ses.my.stop }); hooks.ui(); }
+export function cancelGroup() { const S = ses.S; if (!S || !ses.isHost) return; act({ t: 'gx', r: S.r }); hooks.ui(); }
