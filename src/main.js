@@ -1,12 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261220-1821';
-import { NAME, GAME_IDS } from './config.js?v=261220-1821';
-import { VERSION } from './version.js?v=261220-1821';
-import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-1821';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1821';
-import { GAMES } from './games/index.js?v=261220-1821';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1821';
-import { ui, bindUI } from './ui.js?v=261220-1821';
+import { $, store } from './util.js?v=261220-1824';
+import { NAME, GAME_IDS } from './config.js?v=261220-1824';
+import { VERSION } from './version.js?v=261220-1824';
+import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-1824';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1824';
+import { GAMES } from './games/index.js?v=261220-1824';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1824';
+import { recordThrow } from './stats.js?v=261220-1824';
+import { ui, bindUI } from './ui.js?v=261220-1824';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -34,6 +35,7 @@ function onGame(type, d) {
     if (d.ok && s >= 2) sfx.combo(s);
     if (d.ok && word) pop(word, 50, 88, '#f9f871', 7.5, 1.6);
   } else if (type === 'end') {
+    if (!pr && T) recordThrow(!!d.ok);
     if (pr) { if (!d.ok) prac.streak = 0; }
     else if (T) { if (!d.ok) T.streak = 0; if (T.thr >= T.balls) T.done = true; sendRes(); }
   }
@@ -81,7 +83,7 @@ function frame(t) {
   acc += dt * (fx.slow > 0 ? 0.3 : 1); fx.slow = Math.max(0, fx.slow - dt);
   fit(); useGame(wantGame());
   const S = ses.S, inGame = ses.mode === 'game' && S, pr = ses.mode === 'practice';
-  const idle = ses.mode === 'home' || ses.mode === 'pick';
+  const idle = ses.mode === 'home' || ses.mode === 'pick' || ses.mode === 'stats';
   const live = pr || (inGame && S.ph === 'throw'), ready = inGame && (S.ph === 'ready' || S.ph === 'tres');
   game.setLevel(pr ? 1 + Math.max(0, prac.streak - 2) * 0.5 : (live || ready) ? lvlNow(S) : idle ? 1 : 0);
   if (!live && !ready) game.clearReplays();
@@ -113,6 +115,7 @@ $('bjoin').onclick = () => {
 };
 // Training: erst die Disziplin wählen
 $('bprac').onclick = () => { audio(); ses.mode = 'pick'; ui(); };
+$('bstats').onclick = () => { audio(); ses.mode = 'stats'; ui(); };
 function startPractice(id) {
   ses.pracGame = id; store('co-game', id);
   ses.mode = 'practice'; prac.pts = 0; prac.thr = 0; prac.streak = 0; prac.best = +(store('co-best-' + ses.pracGame) || 0);

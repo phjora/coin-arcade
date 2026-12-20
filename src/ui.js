@@ -1,11 +1,12 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp } from './util.js?v=261220-1821';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1821';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle } from './session.js?v=261220-1821';
-import { RULES, GAME_IDS } from './config.js?v=261220-1821';
-import { GAMES, SOON } from './games/index.js?v=261220-1821';
-import { PUZZLE } from '../data/puzzle.js?v=261220-1821';
-import { confettiRain, fx } from './stage.js?v=261220-1821';
+import { $, h, clamp, store } from './util.js?v=261220-1824';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1824';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle } from './session.js?v=261220-1824';
+import { RULES, GAME_IDS } from './config.js?v=261220-1824';
+import { GAMES, SOON } from './games/index.js?v=261220-1824';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1824';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-1824';
+import { confettiRain, fx } from './stage.js?v=261220-1824';
 
 let prac = null;
 let ctx = {};
@@ -506,6 +507,11 @@ function build() {
   } else if (S.ph === 'end') {
     const top = S.p.slice().sort((a, b) => b.sc - a.sc)[0];
     kids.push(h('p', 'small', 'Endstand'), h('h2', null, top ? top.n + ' gewinnt!' : 'Vorbei'), ranking(false));
+    // Eigene Serie über mehrere Partien (ab zwei Spielern)
+    if (p && S.p.length > 1) {
+      const won = !!top && p.sc === top.sc, st = recordMatch(S.c + ':' + S.m, won, isCoins() ? p.sc : null, S.p.length);
+      kids.push(h('p', won ? 'good' : 'small', won ? (st.streak > 1 ? st.streak + ' Siege in Folge! ' : 'Sieg! ') + 'Insgesamt ' + st.wins + ' von ' + st.games + ' Partien gewonnen.' : 'Deine Bilanz: ' + st.wins + ' von ' + st.games + ' Partien gewonnen.' + (st.best > 1 ? ' Beste Serie: ' + st.best + '.' : '')));
+    }
     const row = h('div', 'row'); if (ses.isHost) row.append(btn('Noch eine Partie', '', rematch));
     row.append(btn('Verlassen', 'ghost', quit)); kids.push(row);
   }
@@ -514,7 +520,7 @@ function build() {
 // Ton und Effekte beim Wechsel der Phase
 function onPhase(S, p) {
   const tp = isCoins() ? turnP() : null;
-  if (S.ph === 'reveal') { if (tp && tp.ok) sfx.right(); else sfx.wrong(); }
+  if (S.ph === 'reveal') { if (tp && tp.ok) sfx.right(); else sfx.wrong(); if (tp && tp.id === me.id) recordQuiz(S.c + ':' + S.m + ':' + S.r, !!tp.ok); }
   else if (S.ph === 'tres') { if (tp && tp.gain > 0) { sfx.jackpot(); fx.hype = 1; confettiRain(50); } else if (tp && tp.mu) sfx.coin(); else sfx.wrong(); }
   else if (S.ph === 'quiz') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'end') { confettiRain(140); fx.hype = 1; sfx.win(); }
@@ -524,19 +530,33 @@ function onPhase(S, p) {
   else if (S.ph === 'gres') { if (S.g && S.g.ok) sfx.right(); else sfx.wrong(); }
   else if (S.ph === 'cask') sfx.beep();
   else if (S.ph === 'dask') { sfx.go(); if (S.du && (S.du.a === me.id || S.du.b === me.id)) buzz(60); }
-  else if (S.ph === 'dres') { if (S.du && S.du.w === me.id) { sfx.jackpot(); confettiRain(60); } else if (S.du && S.du.w && (S.du.a === me.id || S.du.b === me.id)) sfx.wrong(); else sfx.coin(); }
+  else if (S.ph === 'dres') { if (S.du && (S.du.a === me.id || S.du.b === me.id) && S.du.w) recordDuel(S.c + ':' + S.m + ':' + S.r, S.du.w === me.id); if (S.du && S.du.w === me.id) { sfx.jackpot(); confettiRain(60); } else if (S.du && S.du.w && (S.du.a === me.id || S.du.b === me.id)) sfx.wrong(); else sfx.coin(); }
   else if (S.ph === 'cres') { if (tp && tp.gain > 0) { sfx.jackpot(); confettiRain(40); } else if (tp && tp.gain < 0) sfx.wrong(); else sfx.coin(); }
 }
 
 let lastKey = '', lastTick = '', lastSec = -1, lastPh = '';
 export function ui() {
   const { mode } = ses;
-  $('home').hidden = mode !== 'home'; $('hud').hidden = mode === 'home' || mode === 'pick';
+  $('home').hidden = mode !== 'home'; $('hud').hidden = mode === 'home' || mode === 'pick' || mode === 'stats';
   $('netmsg').textContent = ses.net === 'off' ? 'Mehrspieler ist hier nicht verfügbar. Training geht.' : ses.netKind === 'local' ? 'Lokaler Testmodus: Mitspieler nur in Fenstern dieses Browsers.' : 'Mehrspieler bereit.';
   $('ver').textContent = 'Version ' + (ctx.version || '?');
   $('hmute').textContent = isMuted() ? 'Ton aus' : 'Ton an';
   const card = $('card'), sub = $('sub'), tick = $('ticker'), hc = $('hcoins');
   if (mode === 'home') { card.hidden = true; lastPh = ''; lastKey = ''; return; }
+  if (mode === 'stats') {
+    card.hidden = false;
+    if (lastKey !== 'stats') {
+      lastKey = 'stats'; card.className = 'card';
+      const s = stats(), pct = (a, b) => b ? ' (' + Math.round(a / b * 100) + ' %)' : '', row = (k, v) => h('li', null, null, [h('span', 'nm', k), h('span', 'pt', String(v))]), ul = h('ul', 'plist tight');
+      ul.append(row('Partien', s.games), row('Siege', s.wins + pct(s.wins, s.games)), row('Siege in Folge', s.streak), row('Beste Siegesserie', s.best),
+        row('Richtige Antworten', s.quizOk + ' von ' + s.quiz + pct(s.quizOk, s.quiz)), row('Beste Antwortserie', s.quizBest),
+        row('Treffer', s.hit + ' von ' + s.thr + pct(s.hit, s.thr)), row('Duelle gewonnen', s.duelWins + ' von ' + s.duels), row('Meiste Coins am Ende', s.maxCoins));
+      GAME_IDS.forEach(id => ul.append(row('Trainingsrekord ' + GAMES[id].name, +(store('co-best-' + id) || 0))));
+      card.replaceChildren(h('h2', null, 'Statistik'), h('p', 'small', 'Gilt für dieses Handy. Es zählen Partien ab zwei Spielern.'), ul,
+        h('div', 'row', null, [btn('Zurücksetzen', 'ghost', () => { if (confirm('Statistik wirklich löschen?')) { resetStats(); lastKey = ''; ui(); } }), btn('Zurück', '', () => { lastKey = ''; ses.mode = 'home'; ui(); })]));
+    }
+    return;
+  }
   if (mode === 'pick') {
     // Training: Disziplin wählen. Nur hier steht die Übersicht der Minispiele.
     card.hidden = false;
