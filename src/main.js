@@ -1,12 +1,12 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261220-1642';
-import { NAME, GAME_IDS } from './config.js?v=261220-1642';
-import { VERSION } from './version.js?v=261220-1642';
-import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-1642';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1642';
-import { GAMES } from './games/index.js?v=261220-1642';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1642';
-import { ui, bindUI } from './ui.js?v=261220-1642';
+import { $, store } from './util.js?v=261220-1650';
+import { NAME, GAME_IDS } from './config.js?v=261220-1650';
+import { VERSION } from './version.js?v=261220-1650';
+import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-1650';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-1650';
+import { GAMES } from './games/index.js?v=261220-1650';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-1650';
+import { ui, bindUI } from './ui.js?v=261220-1650';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -40,6 +40,12 @@ function onGame(type, d) {
 }
 for (const id of GAME_IDS) GAMES[id].init(onGame);
 
+// Stufe für den aktuellen Wurf. Wirft in der Coin-Partie genau einer, gilt sein Zuschlag (der Führende wirft schwerer), auch bei den Zuschauern.
+function lvlNow(S) {
+  let l = +S.lvl || 1; const tw = S.tw || [];
+  if (S.mode === 'coins' && tw.length === 1) { const p = S.p.find(x => x.id === tw[0]); if (p && p.hc) l += p.hc; }
+  return l;
+}
 function canThrow() {
   if (ses.mode === 'practice') return true;
   const T = ses.T; return throwing() && T.thr < T.balls && Date.now() < ses.deadline;
@@ -57,10 +63,15 @@ hooks.newThrow = sits => { useGame(wantGame()); game.resetPhase(); if (!sits) sf
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button')) buzz(10); }, true);
 
 /* ---------- Zeiger ---------- */
-cv.addEventListener('pointerdown', e => { audio(); game.down(toV(e)); try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
-cv.addEventListener('pointermove', e => game.move(toV(e)));
-cv.addEventListener('pointerup', e => game.up(toV(e)));
-cv.addEventListener('pointercancel', () => game.cancel());
+// Nur der erste Finger zählt. Ein zweiter (aufliegender Daumen) mischt sich nicht in den Wisch.
+let ptr = null, ptrAt = 0;
+cv.addEventListener('pointerdown', e => {
+  audio(); if (ptr !== null && e.timeStamp - ptrAt < 1500) return;
+  ptr = e.pointerId; ptrAt = e.timeStamp; game.down(toV(e)); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cv.addEventListener('pointermove', e => { if (e.pointerId !== ptr) return; ptrAt = e.timeStamp; game.move(toV(e)); });
+cv.addEventListener('pointerup', e => { if (e.pointerId !== ptr) return; ptr = null; game.up(toV(e)); });
+cv.addEventListener('pointercancel', e => { if (e.pointerId !== ptr) return; ptr = null; game.cancel(); });
 
 /* ---------- Bildschleife ---------- */
 let lastT = 0, acc = 0;
@@ -71,7 +82,7 @@ function frame(t) {
   const S = ses.S, inGame = ses.mode === 'game' && S, pr = ses.mode === 'practice';
   const idle = ses.mode === 'home' || ses.mode === 'pick';
   const live = pr || (inGame && S.ph === 'throw'), ready = inGame && (S.ph === 'ready' || S.ph === 'tres');
-  game.setLevel(pr ? 1 + Math.max(0, prac.streak - 2) * 0.5 : (live || ready) ? (+S.lvl || 1) : idle ? 1 : 0);
+  game.setLevel(pr ? 1 + Math.max(0, prac.streak - 2) * 0.5 : (live || ready) ? lvlNow(S) : idle ? 1 : 0);
   if (!live && !ready) game.clearReplays();
   const want = canThrow();
   if (want && !game.armed() && !game.busy()) game.arm(nextIsGold());

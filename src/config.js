@@ -16,6 +16,8 @@ export const RULES = {
   group: true, groupBidSecs: 45, groupSecs: 60,
   // Aufholwürfe für den Letzten in der zweiten Hälfte der Partie
   catchup: true,
+  // Der alleinige Führende wirft so viele Stufen schwerer (0 = aus)
+  leaderHandicap: 1,
   betSecs: 20,
   quizSecs: 20,
   throwSecs: 14              // Annahme: ein Wurf pro richtiger Antwort

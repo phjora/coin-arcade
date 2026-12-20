@@ -1,10 +1,10 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp } from './util.js?v=261220-1642';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1642';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie } from './session.js?v=261220-1642';
-import { RULES, GAME_IDS } from './config.js?v=261220-1642';
-import { GAMES, SOON } from './games/index.js?v=261220-1642';
-import { confettiRain, fx } from './stage.js?v=261220-1642';
+import { $, h, clamp } from './util.js?v=261220-1650';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1650';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie } from './session.js?v=261220-1650';
+import { RULES, GAME_IDS } from './config.js?v=261220-1650';
+import { GAMES, SOON } from './games/index.js?v=261220-1650';
+import { confettiRain, fx } from './stage.js?v=261220-1650';
 
 let prac = null;
 let ctx = {};
@@ -277,7 +277,7 @@ function build() {
     if (isCoins()) {
       const bet = tp ? tp.bet || 0 : 0, iThrow = (S.tw || []).includes(me.id);
       if (S.cu) { kids.unshift(turnBar()); kids.push(h('p', null, (myTurn() ? 'Du hast' : (tp ? tp.n : '?') + ' hat') + ' 3 Würfe. Jeder Treffer bringt ' + C(S.cu.price) + '.')); }
-      else if (S.turn) { kids.unshift(turnBar()); kids.push(h('p', null, myTurn() ? 'Ein Wurf um ' + C(bet) + '. ' + g.coinGoal : (tp ? tp.n : '?') + ' wirft um ' + C(bet) + '.'), h('p', 'small', g.odds)); }
+      else if (S.turn) { kids.unshift(turnBar()); kids.push(h('p', null, myTurn() ? 'Ein Wurf um ' + C(bet) + '. ' + g.coinGoal : (tp ? tp.n : '?') + ' wirft um ' + C(bet) + '.'), h('p', 'small', g.odds)); if (tp && tp.hc) kids.push(h('p', 'small', (myTurn() ? 'Du führst' : tp.n + ' führt') + ', deshalb eine Stufe schwerer.')); }
       else { kids.unshift(h('div', 'turnbar' + (iThrow ? ' mine' : ''), iThrow ? '▶ Du wirfst' : 'Zuschauen · die anderen werfen')); kids.push(h('p', null, iThrow ? 'Ein Wurf um ' + C(p ? p.bet || 0 : 0) + '. ' + g.coinGoal : 'Du schaust zu.'), h('p', 'small', g.odds)); }
     } else {
       kids.push(h('p', null, (S.r >= 4 ? 'Das Ziel wandert schnell. ' : S.r >= 2 ? 'Das Ziel wandert schneller. ' : 'Das Ziel wandert. ') + S.balls + ' Würfe, der letzte ist Gold und zählt doppelt.'));
@@ -379,7 +379,7 @@ export function ui() {
     else sub.textContent = 'Du schaust zu.';
   } else if (S && !ses.isHost && Date.now() - ses.lastState > 6000 && S.ph !== 'end') { sub.hidden = false; sub.textContent = 'Keine Verbindung zum Handy mit dem Spiel …'; }
   else sub.hidden = true;
-  const key = JSON.stringify([ses.code, ses.net, !!ses.room, ses.isHost, ses.my, S && [S.ph, S.m, S.r, S.n, S.mode, S.disc, S.start, S.qa, S.turn, S.pick, S.turn === me.id ? 0 : S.arr, S.ph === 'ready' ? sec : 0, S.p.map(x => [x.id, x.n, x.sc, x.gain, x.bet, x.ad, x.ok, x.mu, x.out, x.call, x.gv, x.gt]), S.g, S.cu, S.tw], !S && Date.now() - ses.joinedAt > 5000]);
+  const key = JSON.stringify([ses.code, ses.net, !!ses.room, ses.isHost, ses.my, S && [S.ph, S.m, S.r, S.n, S.mode, S.disc, S.start, S.qa, S.turn, S.pick, S.turn === me.id ? 0 : S.arr, S.ph === 'ready' ? sec : 0, S.p.map(x => [x.id, x.n, x.sc, x.gain, x.bet, x.ad, x.ok, x.mu, x.out, x.call, x.gv, x.gt, x.hc]), S.g, S.cu, S.tw], !S && Date.now() - ses.joinedAt > 5000]);
   // Wer gerade Coins einwirft, wird nicht unterbrochen, nur weil ein anderer fertig ist
   const betting = !!S && (S.ph === 'bet' || S.ph === 'gbid') && !!p && !p.out && p.bet == null && ses.my.bet == null;
   if (betting && betVal > 0 && ses.deadline - Date.now() < 700) { // Zeit um: Eingeworfenes zählt

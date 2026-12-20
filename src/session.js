@@ -1,12 +1,12 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1642';
-import { connect, netKind } from './transport.js?v=261220-1642';
-import { RULES, GAME_IDS } from './config.js?v=261220-1642';
-import { FRAGEN } from '../data/fragen.js?v=261220-1642';
-import { EMOJI } from '../data/emoji.js?v=261220-1642';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1642';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1642';
+import { store, tab, clamp } from './util.js?v=261220-1650';
+import { connect, netKind } from './transport.js?v=261220-1650';
+import { RULES, GAME_IDS } from './config.js?v=261220-1650';
+import { FRAGEN } from '../data/fragen.js?v=261220-1650';
+import { EMOJI } from '../data/emoji.js?v=261220-1650';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1650';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1650';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // k = Topf für die Gewichtung (RULES.mix)
@@ -114,7 +114,10 @@ function nextRound() {
   if (!coins()) { S.lvl = S.r; setPhase('ready', 3500); return; }
   S.lvl = Math.min(5, 1 + Math.floor((S.r - 1) / 2)); S.turn = null;
   // Wer pleite ist, ist raus: kein Einsatz, keine Frage, nur noch zuschauen
-  S.p.forEach(p => { p.out = p.sc <= 0; });
+  S.p.forEach(p => { p.out = p.sc <= 0; p.hc = 0; });
+  // Ausgleich: Wer allein vorn liegt, wirft diese Runde eine Stufe schwerer
+  const top = S.p.filter(p => !p.out).sort((a, b) => b.sc - a.sc);
+  if (RULES.leaderHandicap && S.r > 1 && top.length > 1 && top[0].sc > top[1].sc) top[0].hc = RULES.leaderHandicap;
   if (!startCatch()) beginBet();
 }
 function beginBet() {

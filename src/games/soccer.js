@@ -1,18 +1,20 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp } from '../util.js?v=261220-1642';
-import { sfx, buzz } from '../audio.js?v=261220-1642';
-import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1642';
+import { clamp } from '../util.js?v=261220-1650';
+import { sfx, buzz } from '../audio.js?v=261220-1650';
+import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-1650';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
 const GY = 112, BY0 = 150;       // Boden am Tor (Horizont der Kulisse) und am Ball
 const WT = 0.55, WH = 26, PW = 9.5; // Mauer: Tiefe, Höhe, Breite pro Spieler
-const KW = 11, KH = 31;          // Torwart: halbe Reichweite, Höhe
+const KH = 31;                   // Torwart: Höhe
 const DUR = 0.95, G = 80, BR = 3;
-const sc = t => 1 / (1 + 1.2 * t), S1 = sc(1);
-const kf = t => sc(t) / S1;                                       // Maßstab in der Tiefe t
-const gy = t => GY + (BY0 - GY) * ((sc(t) - S1) / (1 - S1));      // Bodenlinie in der Tiefe t
+// dist = Abstand zum Tor von 0 (nah) bis 1 (weit), dq = Tiefenfaktor dazu, kw = halbe Reichweite des Torwarts
+let dist = 0, dq = 1.2, kw = 11;
+const sc = t => 1 / (1 + dq * t);
+const kf = t => 2.2 * sc(t);                                      // Maßstab in der Tiefe t (am Tor: 1 bei nahem, kleiner bei weitem Freistoß)
+const gy = t => { const s1 = sc(1); return GY + (BY0 - GY) * ((sc(t) - s1) / (1 - s1)); }; // Bodenlinie in der Tiefe t
 const sx = (X, t) => 50 + X * kf(t), sy = (H, t) => gy(t) - H * kf(t);
 
 let emit = () => {};
@@ -22,14 +24,19 @@ let ball = null, armed = false, gold = false, drag = null, hinted = false, repla
 const Xof = (b, t) => b.x0 + b.a * t + 0.5 * b.c * t * t;
 const Hof = (b, t) => Math.max(0, b.v * t - 0.5 * G * t * t);
 
-// Neue Aufstellung: Freistoßpunkt links, mittig oder rechts. Die Mauer deckt die kurze Ecke, der Torwart steht eher in der langen.
+// Neue Aufstellung: Freistoßpunkt links, mittig oder rechts, dazu Mauer und Torwart.
 function layout() {
-  wallN = lvl >= 5 ? 5 : lvl >= 3 ? 4 : 3;
+  // Stufe 1 bis 6: weiter weg, größere Mauer, Torwart mit mehr Reichweite. Der Abstand schwankt zusätzlich von Schuss zu Schuss.
+  const diff = clamp((lvl - 1) / 5, 0, 1);
+  dist = clamp(Math.random() * 0.45 + diff * 0.55, 0, 1); dq = 2.2 / (1 - 0.3 * dist) - 1;
+  wallN = 3 + Math.round(diff * 2); kw = 10 + diff * 4;
   x0 = Math.round((Math.random() * 2 - 1) * 11);
-  const side = Math.abs(x0) > 2 ? Math.sign(x0) : (Math.random() < 0.5 ? -1 : 1), P = side * (7 + Math.random() * 13);
-  const bsx = sx(x0, 0), f = (BY0 - gy(WT)) / (BY0 - GY), wsx = bsx + (50 + P - bsx) * f;
+  // Die Mauer steht in der geraden Schusslinie (leicht versetzt). Wer treffen will, muss drüber oder mit Effet vorbei.
+  const P = clamp(x0 * (1 + dq) + (Math.random() * 2 - 1) * 5, -30, 30);
+  const bsx = sx(x0, 0), f = (BY0 - gy(WT)) / (BY0 - GY), wsx = bsx + (sx(P, 1) - bsx) * f;
   wallX = (wsx - 50) / kf(WT);
-  gkX = clamp(-P * 0.6 + (Math.random() * 2 - 1) * 6, -24, 24);
+  // Der Torwart steht auf der Seite, die die Mauer nicht deckt
+  gkX = clamp((P > 0 ? -1 : 1) * (5 + Math.random() * 13), -24, 24);
 }
 function result(b, ok, text, color) {
   b.st = 'after'; b.at = 0; b.ok = ok;
@@ -46,7 +53,7 @@ function atWall(b) {
 function atGoal(b, o) {
   const X = Xof(b, 1), H = Hof(b, 1), inX = Math.abs(X) < GW - BR * 0.5, inH = H < GH - BR * 0.5;
   b.fx = X; b.fh = H; b.ft = 1;
-  if (Math.abs(X - gkX) < KW + BR * 0.6 && H < KH) {
+  if (Math.abs(X - gkX) < kw + BR * 0.6 && H < KH) {
     gkFx = 1; if (!b.quiet) { sfx.thunk(); fx.shake = 1.4; if (b.own) buzz(25); }
     result(b, false, 'Gehalten');
   } else if (inX && inH) {
@@ -121,9 +128,6 @@ export const soccer = {
     g.fillStyle = '#0f2a2e'; g.fillRect(B.X0, GY, B.W, B.Y1 - GY);
     for (let i = 0; i < 5; i++) { const a = gy(1 - i * 0.2), b = gy(1 - i * 0.2 - 0.1); g.fillStyle = 'rgba(45,226,230,.07)'; g.fillRect(B.X0, a, B.W, b - a); }
     g.strokeStyle = '#2de2e6'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(B.X0, GY); g.lineTo(B.X1, GY); g.stroke();
-    const box = (hw, t) => { g.beginPath(); g.moveTo(50 - hw, GY); g.lineTo(50 - hw * kf(t), gy(t)); g.lineTo(50 + hw * kf(t), gy(t)); g.lineTo(50 + hw, GY); g.stroke(); };
-    g.lineWidth = 0.7; box(GW + 9, 0.86); box(GW + 26, 0.6);
-    g.fillStyle = '#2de2e6'; g.fillRect(49.2, gy(0.72) - 0.4, 1.6, 0.8);
   },
   reset() { ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
@@ -135,7 +139,9 @@ export const soccer = {
   down(p) { if (!armed || ball) return; drag = [p]; },
   move(p) { if (drag) drag.push(p); },
   up(p) {
-    if (!drag) return; const s = drag; drag = null; s.push(p);
+    if (!drag) return; const all = drag; drag = null; all.push(p);
+    // Nur der eigentliche Wisch zählt (die letzten 260 ms), nicht das Zurechtrücken des Fingers davor
+    const s = all.filter(z => p.t - z.t <= 260); if (s.length < 2) return;
     const a = s[0], b = s[s.length - 1]; let first = b;
     for (let i = s.length - 1; i >= 0; i--) { if (b.t - s[i].t > 120) break; first = s[i]; }
     const dt = (b.t - first.t) / 1000, up = a.y - b.y; if (dt < 0.008 || up < 6 || !armed || ball) return;
@@ -146,20 +152,21 @@ export const soccer = {
     if (s.length < 5 || m === b) t0 = t1 = (b.x - a.x) / Math.max(3, up);
     t0 = clamp(t0, -1, 1); t1 = clamp(t1, -1.4, 1.4);
     // Gerade nach oben gewischt fliegt der Ball auch auf dem Bildschirm gerade nach oben
-    const shot = { x0, a: x0 * (kf(0) - 1) + t0 * 90, c: clamp(t1 - t0, -1.2, 1.2) * 110, v: 38 + 80 * clamp((sp - 200) / 800, 0, 1) };
+    // Aus größerem Abstand wirken Richtung, Effet und Tempo stärker: Das Tor ist ein kleineres Ziel
+    const far = 1 + 0.6 * dist, shot = { x0, a: x0 * dq + t0 * 90 * far, c: clamp(t1 - t0, -1.2, 1.2) * 110 * far, v: 38 + 80 * clamp((sp - 200) / 800, 0, 1) * (1 + 0.2 * dist) };
     hinted = true; armed = false; kick(shot, gold, true, false); buzz(12);
-    emit('launch', { x0, a: shot.a, c: shot.c, v: shot.v, wx: wallX, wn: wallN, gx: gkX, g: gold });
+    emit('launch', { x0, a: shot.a, c: shot.c, v: shot.v, wx: wallX, wn: wallN, gx: gkX, d: dist, kw, g: gold });
   },
   cancel() { drag = null; },
   queueReplay(d) {
     if (replayQ.length >= 6 || !d || !isFinite(d.a) || !isFinite(d.c) || !isFinite(d.v)) return;
-    replayQ.push({ n: String(d.n || '').slice(0, 14), x0: clamp(+d.x0 || 0, -11, 11), a: clamp(+d.a, -110, 110), c: clamp(+d.c, -140, 140), v: clamp(+d.v, 38, 118), wx: clamp(+d.wx || 0, -30, 30), wn: clamp(d.wn | 0, 3, 5), gx: clamp(+d.gx || 0, -24, 24), g: !!d.g });
+    replayQ.push({ n: String(d.n || '').slice(0, 14), x0: clamp(+d.x0 || 0, -11, 11), a: clamp(+d.a, -220, 220), c: clamp(+d.c, -220, 220), v: clamp(+d.v, 38, 140), d: clamp(+d.d || 0, 0, 1), kw: clamp(+d.kw || 11, 8, 16), wx: clamp(+d.wx || 0, -30, 30), wn: clamp(d.wn | 0, 3, 5), gx: clamp(+d.gx || 0, -24, 24), g: !!d.g });
   },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     netFx = Math.max(0, netFx - DT * 2); wallFx = Math.max(0, wallFx - DT * 4); gkFx = Math.max(0, gkFx - DT * 4); labelT = Math.max(0, labelT - DT);
-    if (!ball && replayQ.length && o.replays) { const q = replayQ.shift(); x0 = q.x0; wallX = q.wx; wallN = q.wn; gkX = q.gx; kick(q, q.g, false, false); label = q.n; labelT = 2; }
-    if (o.demo && !ball) { demoT -= DT; if (demoT <= 0) { demoT = 1.4; layout(); kick({ x0, a: x0 * (kf(0) - 1) + (Math.random() * 2 - 1) * 35, c: (Math.random() * 2 - 1) * 50, v: 60 + Math.random() * 30 }, Math.random() < 0.2, false, true); } }
+    if (!ball && replayQ.length && o.replays) { const q = replayQ.shift(); dist = q.d; dq = 2.2 / (1 - 0.3 * dist) - 1; kw = q.kw; x0 = q.x0; wallX = q.wx; wallN = q.wn; gkX = q.gx; kick(q, q.g, false, false); label = q.n; labelT = 2; }
+    if (o.demo && !ball) { demoT -= DT; if (demoT <= 0) { demoT = 1.4; layout(); kick({ x0, a: x0 * dq + (Math.random() * 2 - 1) * 35, c: (Math.random() * 2 - 1) * 50, v: 60 + Math.random() * 30 }, Math.random() < 0.2, false, true); } }
     const b = ball; if (!b) return;
     b.rot += DT * (6 + b.c * 0.08);
     if (b.st === 'fly') {
@@ -172,19 +179,22 @@ export const soccer = {
     }
   },
   draw(o) {
-    const xl = 50 - GW, xr = 50 + GW, top = GY - GH, bp = ball ? ballPos(ball) : null, fade = ball && ball.st === 'after' ? clamp(1 - (ball.at - 0.45) / 0.4, 0, 1) : 1;
+    const Z = kf(1), xl = 50 - GW * Z, xr = 50 + GW * Z, top = GY - GH * Z, bp = ball ? ballPos(ball) : null, fade = ball && ball.st === 'after' ? clamp(1 - (ball.at - 0.45) / 0.4, 0, 1) : 1;
     const drawB = () => { cx.fillStyle = 'rgba(0,0,0,' + 0.4 * fade + ')'; cx.beginPath(); cx.ellipse(bp.x, bp.g, bp.r, bp.r * 0.28, 0, 0, 7); cx.fill(); drawBall(bp.x, bp.y, bp.r, ball.rot, ball.g, fade); };
+    // Torraum und Strafraum wandern mit dem Abstand
+    cx.strokeStyle = 'rgba(45,226,230,.85)'; cx.lineWidth = 0.7;
+    for (const [hw, t] of [[GW + 9, 0.86], [GW + 26, 0.6]]) { cx.beginPath(); cx.moveTo(50 - hw * Z, GY); cx.lineTo(50 - hw * kf(t), gy(t)); cx.lineTo(50 + hw * kf(t), gy(t)); cx.lineTo(50 + hw * Z, GY); cx.stroke(); }
     // Tor: dunkler Grund, Netz, dann Pfosten und Latte. Es steht auf der Torlinie.
-    cx.fillStyle = 'rgba(13,11,30,.86)'; cx.fillRect(xl, top, GW * 2, GH);
-    if (netFx > 0) { cx.fillStyle = 'rgba(249,248,113,' + netFx * 0.22 + ')'; cx.fillRect(xl, top, GW * 2, GH); }
+    cx.fillStyle = 'rgba(13,11,30,.86)'; cx.fillRect(xl, top, xr - xl, GY - top);
+    if (netFx > 0) { cx.fillStyle = 'rgba(249,248,113,' + netFx * 0.22 + ')'; cx.fillRect(xl, top, xr - xl, GY - top); }
     cx.strokeStyle = 'rgba(45,226,230,.4)'; cx.lineWidth = 0.4; cx.beginPath();
-    for (let x = xl + 4.75; x < xr; x += 4.75) { cx.moveTo(x, top); cx.lineTo(x, GY); }
-    for (let y = top + 4.4; y < GY; y += 4.4) { cx.moveTo(xl, y); cx.lineTo(xr, y); }
+    for (let x = xl + 4.75 * Z; x < xr - 0.5; x += 4.75 * Z) { cx.moveTo(x, top); cx.lineTo(x, GY); }
+    for (let y = top + 4.4 * Z; y < GY - 0.5; y += 4.4 * Z) { cx.moveTo(xl, y); cx.lineTo(xr, y); }
     cx.stroke();
-    cx.fillStyle = '#f4f1ff'; cx.fillRect(xl - 1.2, top - 1.2, 2.4, GH + 1.2); cx.fillRect(xr - 1.2, top - 1.2, 2.4, GH + 1.2); cx.fillRect(xl - 1.2, top - 1.2, GW * 2 + 2.4, 2.4);
+    cx.fillStyle = '#f4f1ff'; cx.fillRect(xl - 1.2, top - 1.2, 2.4, GY - top + 1.2); cx.fillRect(xr - 1.2, top - 1.2, 2.4, GY - top + 1.2); cx.fillRect(xl - 1.2, top - 1.2, xr - xl + 2.4, 2.4);
     cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(xl - 2.4, GY - 0.6, 4.8, 1.6); cx.fillRect(xr - 2.4, GY - 0.6, 4.8, 1.6);
     // Torwart (steht nur)
-    drawPlayer(50 + gkX, GY, KH, gkFx > 0 ? '#f4f1ff' : '#ff2e88', '#f9f871', KW);
+    drawPlayer(50 + gkX * Z, GY, KH * Z, gkFx > 0 ? '#f4f1ff' : '#ff2e88', '#f9f871', kw * Z);
     if (bp && bp.t > WT) drawB();
     // Mauer: Spieler Schulter an Schulter
     const k = kf(WT), w = PW * k, base = gy(WT), left = 50 + (wallX - wallN * PW / 2) * k;
@@ -197,6 +207,7 @@ export const soccer = {
       cx.fillStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.ellipse(bx, BY0 + 0.3, 6.6, 1.8, 0, 0, 7); cx.fill();
       if (gold) { cx.strokeStyle = '#f9f871'; cx.lineWidth = 0.6; cx.setLineDash([1.5, 1.5]); cx.beginPath(); cx.arc(bx, BY0 - 6.5 + bob, 9, 0, 7); cx.stroke(); cx.setLineDash([]); }
       drawBall(bx, BY0 - 6.5 + bob, 6.5, 0, gold);
+      cx.fillStyle = '#f4f1ff'; cx.font = '400 2.6px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText(Math.round(18 + 14 * dist) + ' M', bx, BY0 + 8); // Entfernung zum Tor
       if (drag && drag.length > 1) {
         cx.strokeStyle = '#f9f871'; cx.lineWidth = 1.1; cx.lineCap = 'square'; cx.lineJoin = 'round'; cx.setLineDash([2, 1.6]); cx.beginPath();
         drag.forEach((q, i) => { if (i) cx.lineTo(q.x, q.y); else cx.moveTo(q.x, q.y); }); cx.stroke(); cx.setLineDash([]);
