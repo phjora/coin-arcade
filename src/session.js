@@ -1,12 +1,12 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1621';
-import { connect, netKind } from './transport.js?v=261220-1621';
-import { RULES, GAME_IDS } from './config.js?v=261220-1621';
-import { FRAGEN } from '../data/fragen.js?v=261220-1621';
-import { EMOJI } from '../data/emoji.js?v=261220-1621';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1621';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1621';
+import { store, tab, clamp } from './util.js?v=261220-1629';
+import { connect, netKind } from './transport.js?v=261220-1629';
+import { RULES, GAME_IDS } from './config.js?v=261220-1629';
+import { FRAGEN } from '../data/fragen.js?v=261220-1629';
+import { EMOJI } from '../data/emoji.js?v=261220-1629';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1629';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1629';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // k = Topf für die Gewichtung (RULES.mix)
@@ -158,7 +158,7 @@ function groupEnd() {
     if (p.out) return;
     if (S.tw.includes(p.id)) settleTurn(p);                 // hat geworfen: Auszahlung wie immer
     else if (p.id === S.g.who) p.gain = -(p.bet || 0);      // nicht geschafft: Einsatz weg
-    else { p.sc += p.bet || 0; p.gain = 0; }                // nicht drangekommen: Einsatz zurück
+    else p.gain = -(p.bet || 0);                            // der Aufzähler hat es geschafft: Einsatz der anderen ist weg
   });
   S.turn = null; setPhase('scores', 6500);
 }

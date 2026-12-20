@@ -1,10 +1,10 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp } from './util.js?v=261220-1621';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1621';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer } from './session.js?v=261220-1621';
-import { RULES, GAME_IDS } from './config.js?v=261220-1621';
-import { GAMES, SOON } from './games/index.js?v=261220-1621';
-import { confettiRain, fx } from './stage.js?v=261220-1621';
+import { $, h, clamp } from './util.js?v=261220-1629';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1629';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer } from './session.js?v=261220-1629';
+import { RULES, GAME_IDS } from './config.js?v=261220-1629';
+import { GAMES, SOON } from './games/index.js?v=261220-1629';
+import { confettiRain, fx } from './stage.js?v=261220-1629';
 
 let prac = null;
 let ctx = {};
@@ -122,7 +122,7 @@ function buildGBid(kids, p) {
     const inp = h('input', 'field num'); inp.type = 'number'; inp.inputMode = 'numeric'; inp.min = 1; inp.max = 999; inp.placeholder = 'Deine Ansage'; inp.setAttribute('aria-label', 'Deine Ansage'); if (gCall != null) inp.value = gCall;
     inp.oninput = () => { gCall = inp.value === '' ? null : clamp(parseInt(inp.value, 10) || 0, 0, 999); };
     kids.push(inp, btn('Weiter: Coins setzen', '', () => { if (!gCall) { inp.focus(); return; } gStep = 2; lastKey = ''; betBuilt = ''; ui(); }));
-    kids.push(h('p', 'small', 'Schaffst du es, darfst du werfen und das Spiel aussuchen. Schaffst du es nicht, werfen die anderen.'));
+    kids.push(h('p', 'small', 'Schaffst du es, darfst du werfen und die Einsätze der anderen sind weg. Schaffst du es nicht, ist dein Einsatz weg und die anderen werfen.'));
     betBuilt = ses.my.k;
   } else {
     kids.push(h('p', null, 'Deine Ansage: ' + gCall));
@@ -141,7 +141,7 @@ function buildGroup(kids, p) {
     kids.push(h('p', 'small', 'Stimmen: ' + (g.y || 0) + ' geschafft, ' + (g.no || 0) + ' nicht geschafft'));
   } else if (S.ph === 'gres') {
     kids.push(h('h2', null, g.ok ? 'Geschafft!' : 'Nicht geschafft'));
-    kids.push(h('p', g.ok ? 'good' : 'bad', g.ok ? (mineNow ? 'Du darfst' : nm + ' darf') + ' werfen und das Spiel aussuchen.' : (mineNow ? 'Dein Einsatz ist weg.' : nm + ' verliert den Einsatz.') + ' Die anderen werfen.'));
+    kids.push(h('p', g.ok ? 'good' : 'bad', g.ok ? (mineNow ? 'Du darfst' : nm + ' darf') + ' werfen und das Spiel aussuchen. Die Einsätze der anderen sind weg.' : (mineNow ? 'Dein Einsatz ist weg.' : nm + ' verliert den Einsatz.') + ' Die anderen werfen.'));
   } else {
     if (mineNow) kids.push(h('p', null, g.ok ? 'Such dir dein Spiel aus.' : 'Such aus, was die anderen werfen müssen.'), ...GAME_IDS.map(id => btn(GAMES[id].name, 'alt', () => pickGame(id))));
     else kids.push(h('p', null, nm + ' sucht das Spiel aus …'));
@@ -330,14 +330,16 @@ export function ui() {
   const strip = !!S && isCoins() && !!S.turn && ['quiz', 'reveal', 'ready', 'tres', 'gdo', 'gres', 'gpick', 'cask', 'cres'].includes(S.ph);
   // Beim Wurf in der Coin-Partie bleibt die Leiste schmal, damit sie das Ziel nicht verdeckt
   const duelThr = thr && !isCoins();
-  card.hidden = thr; tick.hidden = !(duelThr || strip); sub.classList.remove('watch');
-  if (duelThr || strip) {
-    const tk = JSON.stringify([S.turn, S.ph === 'throw', S.p.map(x => [x.id, x.pts, x.done, x.made, x.sc])]);
+  // Beim Setzen steht oben die Tabelle der Coins (Stand vor dem Einsatz)
+  const table = !!S && isCoins() && (S.ph === 'bet' || S.ph === 'gbid');
+  card.hidden = thr; tick.hidden = !(duelThr || strip || table); sub.classList.remove('watch');
+  if (duelThr || strip || table) {
+    const tk = JSON.stringify([S.turn, S.ph === 'throw', table, S.p.map(x => [x.id, x.pts, x.done, x.made, x.sc])]);
     if (tk !== lastTick) {
       lastTick = tk;
-      const list = strip ? (S.order || []).map(id => S.p.find(x => x.id === id)).filter(Boolean) : S.p.slice().sort((a, b) => (b.sc + b.pts) - (a.sc + a.pts));
-      tick.replaceChildren(...list.map(x => h('span', 'chip' + (x.id === me.id ? ' me' : '') + (strip ? (x.id === S.turn ? ' turn' : '') : (x.done ? ' done' : '')),
-        strip ? (x.id === S.turn ? '▶ ' : '') + x.n + ' ' + x.sc : x.n + ' ' + (x.sc + (x.id === me.id && T ? T.pts : x.pts)))));
+      const list = strip ? (S.order || []).map(id => S.p.find(x => x.id === id)).filter(Boolean) : table ? S.p.slice().sort((a, b) => (b.sc + (b.bet || 0)) - (a.sc + (a.bet || 0))) : S.p.slice().sort((a, b) => (b.sc + b.pts) - (a.sc + a.pts));
+      tick.replaceChildren(...list.map(x => h('span', 'chip' + (x.id === me.id ? ' me' : '') + (strip ? (x.id === S.turn ? ' turn' : '') : (x.done && !table ? ' done' : '')),
+        strip ? (x.id === S.turn ? '▶ ' : '') + x.n + ' ' + x.sc : table ? x.n + ' ' + (x.sc + (x.bet || 0)) : x.n + ' ' + (x.sc + (x.id === me.id && T ? T.pts : x.pts)))));
     }
   }
   if (thr) {

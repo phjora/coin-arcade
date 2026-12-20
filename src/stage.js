@@ -1,6 +1,6 @@
 // Bühne: Leinwand, fester virtueller Platz 100 x 160, gemeinsame Kulisse und Effekte für alle Minispiele.
-import { $, clamp } from './util.js?v=261220-1621';
-import { NAME } from './config.js?v=261220-1621';
+import { $, clamp } from './util.js?v=261220-1629';
+import { NAME } from './config.js?v=261220-1629';
 
 export const VW = 100, VH = 160, DT = 1 / 120;
 export const DISP = '"Press Start 2P","Courier New",monospace';
@@ -95,9 +95,10 @@ export function end() {
   if (fx.flash > 0) { cx.globalAlpha = fx.flash * 0.28; cx.fillStyle = fx.flashC; cx.fillRect(0, 0, view.cw, view.ch); cx.globalAlpha = 1; }
 }
 // Wischhinweis über dem Wurfobjekt
-export function drawHint(y) {
+export function drawHint(y, noText) {
   const a = 0.6 + 0.4 * Math.sin(performance.now() / 250), yy = y - 19 - (performance.now() / 40 % 8);
   cx.globalAlpha = a; cx.strokeStyle = '#2de2e6'; cx.lineWidth = 1.6; cx.lineCap = 'square';
   cx.beginPath(); cx.moveTo(50, yy + 9); cx.lineTo(50, yy); cx.moveTo(46, yy + 4); cx.lineTo(50, yy); cx.lineTo(54, yy + 4); cx.stroke(); cx.globalAlpha = 1;
+  if (noText) return;
   cx.fillStyle = '#2de2e6'; cx.font = '400 3.4px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText('NACH OBEN WISCHEN', 50, y - 33);
 }

@@ -1,8 +1,9 @@
 // Jedes Minispiel bietet dieselbe Schnittstelle (siehe basketball.js) und meldet dem Rahmenspiel nur:
 // 'launch' (Wurfdaten), 'score' ({pts, ok}) und 'end' ({ok}).
-import { basketball } from './basketball.js?v=261220-1621';
-import { darts } from './darts.js?v=261220-1621';
+import { basketball } from './basketball.js?v=261220-1629';
+import { darts } from './darts.js?v=261220-1629';
+import { soccer } from './soccer.js?v=261220-1629';
 
-export const GAMES = { basketball, darts };
+export const GAMES = { basketball, darts, soccer };
 // Geplant, noch nicht gebaut
-export const SOON = ['Bowling', 'Billard', 'Freistoß', 'Fruit Ninja'];
+export const SOON = ['Bowling', 'Billard', 'Fruit Ninja'];

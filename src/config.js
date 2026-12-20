@@ -2,7 +2,7 @@
 export const NAME = 'Coin-Op';
 
 // Reihenfolge = Reihenfolge bei "Gemischt".
-export const GAME_IDS = ['basketball', 'darts'];
+export const GAME_IDS = ['basketball', 'darts', 'soccer'];
 
 // Regeln der Coin-Partie. Die mit "Annahme" markierten Werte sind noch nicht bestätigt.
 export const RULES = {

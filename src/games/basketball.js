@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js?v=261220-1621';
-import { sfx, buzz } from '../audio.js?v=261220-1621';
-import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1621';
+import { clamp } from '../util.js?v=261220-1629';
+import { sfx, buzz } from '../audio.js?v=261220-1629';
+import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1629';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 
@@ -66,10 +66,13 @@ function scored(b, own, quiet, coins) {
 }
 
 // Netz als Seilgeflecht: oben am Ring fest, hängt, schwingt und wird vom Ball verdrängt. Rein optisch.
-const NS = 9, NL = 5; let mesh = null, meshL = null;
+const NS = 9, NL = 5; let mesh = null, meshL = null, lastHx = null;
 function netRest(hx, i, k) { const f = i / (NS - 1), u = k / (NL - 1), e = 1 - (1 - u) * (1 - u), tx = hx - RW + f * 2 * RW, ty = HY + Math.sin(f * Math.PI) * 3.2, bot = RW * 0.58, bx = hx - bot + f * 2 * bot; return [tx + (bx - tx) * e, ty + (HY + 15 - ty) * u]; }
 function netStep(hx, b1, b2) {
   if (!mesh) { mesh = []; meshL = []; for (let i = 0; i < NS; i++) for (let k = 0; k < NL; k++) { const p = netRest(hx, i, k); mesh.push({ x: p[0], y: p[1], px: p[0], py: p[1] }); const q = k ? netRest(hx, i, k - 1) : p; meshL.push(Math.hypot(p[0] - q[0], p[1] - q[1]) * 1.06); } }
+  // Springt der Korb (Rundenstart, Wiederholung eines Wurfs), wandert das Netz mit, statt hinterherzuschleudern
+  if (lastHx != null && Math.abs(hx - lastHx) > 1.2) { const d = hx - lastHx; for (const n of mesh) { n.x += d; n.px += d; } }
+  lastHx = hx;
   for (let i = 0; i < NS; i++) for (let k = 0; k < NL; k++) {
     const n = mesh[i * NL + k], p = netRest(hx, i, k);
     if (k === 0) { n.x = n.px = p[0]; n.y = n.py = p[1]; continue; }
