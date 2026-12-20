@@ -130,3 +130,6 @@ select.field{font-size:15px;padding:11px 8px}
 .rng::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:40px;margin-top:-16px;background:var(--go);border:3px solid #0d0b1e;border-radius:0;box-shadow:3px 3px 0 var(--pink)}
 .rng::-moz-range-thumb{width:26px;height:36px;background:var(--go);border:3px solid #0d0b1e;border-radius:0;box-shadow:3px 3px 0 var(--pink)}
 .field.num.sm{font-family:var(--body);font-size:15px;padding:9px 10px}
+
+/* Stoppuhr */
+.btn.huge{flex:0 0 auto;padding:30px 10px;font-size:22px}
