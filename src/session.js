@@ -1,19 +1,19 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-1901';
-import { connect, netKind } from './transport.js?v=261220-1901';
-import { RULES, GAME_IDS } from './config.js?v=261220-1901';
-import { FRAGEN } from '../data/fragen.js?v=261220-1901';
-import { EMOJI } from '../data/emoji.js?v=261220-1901';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-1901';
-import { WORTKETTE } from '../data/wortkette.js?v=261220-1901';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1901';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1901';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1901';
-import { PUZZLE } from '../data/puzzle.js?v=261220-1901';
-import { MARKEN } from '../data/marken.js?v=261220-1901';
-import { OBJ, sizePair } from './sketch.js?v=261220-1901';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-1901';
+import { store, tab, clamp } from './util.js?v=261220-1913';
+import { connect, netKind } from './transport.js?v=261220-1913';
+import { RULES, GAME_IDS } from './config.js?v=261220-1913';
+import { FRAGEN } from '../data/fragen.js?v=261220-1913';
+import { EMOJI } from '../data/emoji.js?v=261220-1913';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-1913';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-1913';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-1913';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-1913';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-1913';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1913';
+import { MARKEN } from '../data/marken.js?v=261220-1913';
+import { OBJ, sizePair } from './sketch.js?v=261220-1913';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-1913';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -366,7 +366,7 @@ function hostTick() {
       const fl = S.q && S.q.t === 'flag', sz = S.q && S.q.t === 'size';
       // Flagge: Läuft die Zeit ab, zählt die Anordnung, die gerade liegt
       S.qa = H.qr; S.pick = tp && H.ans[tp.id] != null ? H.ans[tp.id] : fl && isPerm(S.arr) ? S.arr : sz && typeof S.arr === 'number' ? S.arr : -1;
-      // Größenvergleich: richtig ist, wer höchstens ein Viertel danebenliegt
+      // Größenvergleich: richtig ist, wer höchstens ein Drittel danebenliegt
       if (tp) { tp.ok = fl ? isPerm(S.pick) && S.pick.every((k, j) => S.q.parts[k] === H.qr[j]) : sz ? S.pick > 0 && Math.abs(Math.log(S.pick / H.qr)) <= Math.log(RULES.sizeTol) : S.pick === H.qr; if (!tp.ok) settleTurn(tp); }
       setPhase('reveal', 3500);
     }

@@ -2,7 +2,7 @@
 export const NAME = 'Coin-Op';
 
 // Reihenfolge = Reihenfolge bei "Gemischt".
-export const GAME_IDS = ['basketball', 'darts', 'soccer', 'bowling'];
+export const GAME_IDS = ['basketball', 'darts', 'soccer', 'bowling', 'slice'];
 
 // Regeln der Coin-Partie. Die mit "Annahme" markierten Werte sind noch nicht bestätigt.
 export const RULES = {
@@ -24,8 +24,8 @@ export const RULES = {
   leaderHandicap: 1,
   // Farbe merken: Abstand der falschen Töne zur richtigen Farbe (kleiner = schwerer, 0.03 ist schon sehr knapp)
   memoGap: 0.03,
-  // Größenvergleich: Faktor, um den man danebenliegen darf (1.25 = ein Viertel)
-  sizeTol: 1.25,
+  // Größenvergleich: Faktor, um den man danebenliegen darf (1.33 = ein Drittel)
+  sizeTol: 1.33,
   betSecs: 20,
   quizSecs: 20,
   throwSecs: 14              // Annahme: ein Wurf pro richtiger Antwort

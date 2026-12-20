@@ -1,5 +1,5 @@
 // Statistik auf diesem Gerät: Partien, Siege, Serien, Quoten. Es gibt keine Konten, deshalb liegt alles lokal im Browser.
-import { store, tab } from './util.js?v=261220-1901';
+import { store, tab } from './util.js?v=261220-1913';
 
 const ZERO = { games: 0, wins: 0, streak: 0, best: 0, quiz: 0, quizOk: 0, quizRun: 0, quizBest: 0, thr: 0, hit: 0, maxCoins: 0, duels: 0, duelWins: 0 };
 export function stats() { try { return Object.assign({}, ZERO, JSON.parse(store('co-stats') || '{}')); } catch (e) { return Object.assign({}, ZERO); } }

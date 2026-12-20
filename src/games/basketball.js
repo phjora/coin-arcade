@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js?v=261220-1901';
-import { sfx, buzz } from '../audio.js?v=261220-1901';
-import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1901';
+import { clamp } from '../util.js?v=261220-1913';
+import { sfx, buzz } from '../audio.js?v=261220-1913';
+import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1913';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 
@@ -133,7 +133,8 @@ export const basketball = {
   reset() { ball = null; replay = null; replayQ = []; hoopPh = 0; armed = false; drag = null; dragOff.x = dragOff.y = 0; },
   // Stufe 0 = Korb steht, ab 1 wandert er, mit jeder Stufe weiter und schneller
   setLevel(l) { if (l <= 0) { tA = 0; return; } tA = Math.min(30, 10 + 5.5 * (l - 1)); tS = 0.9 + 0.28 * (l - 1); },
-  resetPhase() { hoopPh = 0; },
+  // Der Korb pendelt durch, er springt zum Rundenstart nicht zurück in die Mitte
+  resetPhase() {},
   arm(g) { armed = true; gold = !!g; },
   disarm() { armed = false; drag = null; dragOff.x = dragOff.y = 0; },
   armed: () => armed,

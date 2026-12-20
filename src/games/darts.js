@@ -1,7 +1,7 @@
 // Darts. Wischen nach oben: Das Tempo bestimmt die Höhe, die Richtung die Seite. Die Scheibe pendelt.
-import { clamp } from '../util.js?v=261220-1901';
-import { sfx, buzz } from '../audio.js?v=261220-1901';
-import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1901';
+import { clamp } from '../util.js?v=261220-1913';
+import { sfx, buzz } from '../audio.js?v=261220-1913';
+import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-1913';
 
 const CX = 50, CY = 42, RB = 27, R_OK = 17, R_Y = 9, R_BULL = 4, HX = 50, HY = 132, DUR = 0.42;
 
@@ -62,7 +62,7 @@ export const darts = {
   },
   reset() { replayQ = []; labelT = 0; dart = null; stuck = []; missed = []; ph = 0; armed = false; drag = null; off.x = off.y = 0; endT = 0; },
   setLevel(l) { if (l <= 0) { tA = 0; return; } tA = Math.min(24, 5 + 4.5 * (l - 1)); S = 0.8 + 0.22 * (l - 1); },
-  resetPhase() { ph = 0; stuck = []; },
+  resetPhase() { stuck = []; },
   arm(g) { armed = true; gold = !!g; },
   disarm() { armed = false; drag = null; off.x = off.y = 0; },
   armed: () => armed,
