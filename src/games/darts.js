@@ -8,7 +8,7 @@ const CX = 50, CY = 42, RB = 27, R_OK = 17, HX = 50, HY = 132, DUR = 0.42;
 let emit = () => {};
 let ph = 0, A = 0, tA = 0, S = 0.8;
 let dart = null, stuck = [], missed = [], armed = false, gold = false, drag = null, off = { x: 0, y: 0 }, hinted = false;
-let endT = 0, endOk = false, demoT = 0, wob = 0;
+let endT = 0, endOk = false, demoT = 0, wob = 0, replayQ = [], label = '', labelT = 0;
 const bx = () => CX + A * Math.sin(ph);
 
 function land(d) {
@@ -56,7 +56,7 @@ export const darts = {
     // Abwurflinie am Boden
     g.strokeStyle = '#2de2e6'; g.lineWidth = 0.7; g.setLineDash([2.5, 2.5]); g.beginPath(); g.moveTo(20, 147); g.lineTo(80, 147); g.stroke(); g.setLineDash([]);
   },
-  reset() { dart = null; stuck = []; missed = []; ph = 0; armed = false; drag = null; off.x = off.y = 0; endT = 0; },
+  reset() { replayQ = []; labelT = 0; dart = null; stuck = []; missed = []; ph = 0; armed = false; drag = null; off.x = off.y = 0; endT = 0; },
   setLevel(l) { if (l <= 0) { tA = 0; return; } tA = Math.min(24, 5 + 4.5 * (l - 1)); S = 0.8 + 0.22 * (l - 1); },
   resetPhase() { ph = 0; stuck = []; },
   arm(g) { armed = true; gold = !!g; },
@@ -74,14 +74,19 @@ export const darts = {
     // Tempo 550 trifft die Höhe der Mitte, wie beim Basketball
     const ty = HY - 2 - (Math.min(sp, 1200) - 160) * 0.225, tx = HX + clamp(fxv / sp, -1.2, 1.2) * (HY - ty) * 0.55;
     hinted = true; armed = false; dart = { tx, ty, t: 0, g: gold, own: true, quiet: false }; sfx.throw();
-    emit('launch', { tx, ty, g: gold });
+    emit('launch', { tx, ty, ph, g: gold });
   },
   cancel() { drag = null; off.x = off.y = 0; },
-  queueReplay() {},
-  clearReplays() {},
+  // Wurf eines Mitspielers als Wiederholung vormerken
+  queueReplay(d) {
+    if (replayQ.length >= 6 || !d || !isFinite(d.tx) || !isFinite(d.ty)) return;
+    replayQ.push({ n: String(d.n || '').slice(0, 14), tx: clamp(+d.tx, -60, 160), ty: clamp(+d.ty, -160, 140), ph: +d.ph || 0, g: !!d.g });
+  },
+  clearReplays() { replayQ.length = 0; },
   step(o) {
     A += (tA - A) * 0.03; if (o.moving) ph += S * DT;
-    wob = Math.max(0, wob - DT * 5);
+    wob = Math.max(0, wob - DT * 5); labelT = Math.max(0, labelT - DT);
+    if (!dart && endT <= 0 && replayQ.length && o.replays) { const q = replayQ.shift(); ph = q.ph; dart = { tx: q.tx, ty: q.ty, t: 0, g: q.g, own: false, quiet: false }; label = q.n; labelT = 1.8; sfx.throw(); }
     if (o.demo && !dart) { demoT -= DT; if (demoT <= 0) { demoT = 1.5; dart = { tx: CX + (Math.random() - 0.5) * 44, ty: CY + (Math.random() - 0.5) * 44, t: 0, g: Math.random() < 0.2, own: false, quiet: true }; } }
     if (dart) { dart.t += DT; if (dart.t >= DUR) { const d = dart; dart = null; land(d); } }
     if (endT > 0) { endT -= DT; if (endT <= 0) emit('end', { ok: endOk }); }
@@ -116,6 +121,7 @@ export const darts = {
       drawDart(HX + off.x, HY + bob + off.y, 1, gold, off.x * 0.04);
       if (!hinted) drawHint(HY);
     }
+    if (labelT > 0 && label) { cx.font = '700 5.2px Rubik,system-ui,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; const w = cx.measureText(label + ' wirft').width + 6; cx.fillStyle = '#05040d'; cx.fillRect(50 - w / 2, 82.5, w, 8); cx.fillStyle = '#f4f1ff'; cx.fillText(label + ' wirft', 50, 88.3); }
     const left = o.reserve | 0;
     for (let i = 0; i < left; i++) drawDart(50 - (left - 1) * 3.5 + i * 7, 154.5, 0.38, o.reserveGold && i === left - 1);
   }

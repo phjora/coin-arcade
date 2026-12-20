@@ -39,13 +39,14 @@ export function paintBg() {
   if (extra) extra(g, { X0, X1, Y0, Y1, W });
 }
 export function resize() {
-  const r = cv.getBoundingClientRect();
-  view.dpr = Math.min(2, window.devicePixelRatio || 1); view.cw = r.width; view.ch = r.height;
+  view.dpr = Math.min(2, window.devicePixelRatio || 1); view.cw = cv.clientWidth; view.ch = cv.clientHeight;
   cv.width = Math.round(view.cw * view.dpr); cv.height = Math.round(view.ch * view.dpr);
   view.sc = Math.min(view.cw / VW, view.ch / VH) || 1; view.ox = (view.cw - VW * view.sc) / 2; view.oy = (view.ch - VH * view.sc) / 2;
   paintBg();
 }
 addEventListener('resize', resize);
+// Manche Handys melden eine Größenänderung nicht (z. B. beim Öffnen aus einer anderen App). Deshalb bei jedem Bild prüfen.
+export function fit() { if (cv.clientWidth !== view.cw || cv.clientHeight !== view.ch || Math.min(2, window.devicePixelRatio || 1) !== view.dpr) resize(); }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(paintBg);
 
 // Zeiger -> virtuelle Koordinaten

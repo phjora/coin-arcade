@@ -16,7 +16,7 @@ button,input,select{font:inherit;color:inherit}
 #hud{position:absolute;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
 #hudrow{display:flex;align-items:center;gap:6px}
 .chip{background:var(--wall2);border:2px solid var(--cyan);padding:6px 8px;font-family:var(--display);font-size:9px;line-height:1.2;white-space:nowrap;text-transform:uppercase}
-.chip.coin{border-color:var(--go);color:var(--go)}
+.chip.gold{border-color:var(--go);color:var(--go)}
 #hcode{letter-spacing:.12em}
 #htime{margin-left:auto;font-family:var(--display);font-size:16px;min-width:2.6em;text-align:center;color:var(--go)}
 .hbtn{pointer-events:auto;background:var(--wall2);border:2px solid var(--pink);min-width:36px;height:36px;padding:0 8px;font-family:var(--display);font-size:8px;text-transform:uppercase;cursor:pointer}
@@ -67,3 +67,28 @@ select.field{font-size:15px;padding:11px 8px}
 .big{font-family:var(--display);font-size:48px;line-height:1.2;color:var(--go);text-align:center;text-shadow:4px 4px 0 var(--pink)}
 .bad{color:#ff8fb8;font-weight:700}
 .good{color:var(--go);font-weight:700}
+
+/* Münzeinwurf */
+.card.tall{max-height:88%}
+.machine{border:3px solid var(--cyan);background:var(--wall2);padding:12px;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:inset 0 0 0 3px var(--ink),inset 0 0 0 5px var(--pink)}
+.machine.over{border-color:var(--go)}
+.mtop{display:flex;align-items:center;justify-content:space-between;gap:10px;align-self:stretch}
+.mlabel{font-family:var(--display);font-size:10px;color:var(--cyan);text-transform:uppercase}
+.led{font-family:var(--display);font-size:26px;line-height:1;color:var(--go);background:#000;border:2px solid var(--pink);padding:9px 10px 7px;letter-spacing:.1em}
+.slot{width:76px;height:76px;border:3px solid var(--go);background:#1c1740;display:grid;place-items:center;box-shadow:4px 4px 0 var(--pink)}
+.slit{width:12px;height:50px;background:#000;border:2px solid var(--pink)}
+.machine.aim .slot{animation:blink .4s steps(2) infinite}
+.machine.over .slot,.slot.hit{background:var(--go);animation:none}
+.mhint{font-family:var(--display);font-size:9px;color:var(--pink);text-transform:uppercase;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+.purse{text-align:center;font-weight:500}
+.tray{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:2px 0 4px}
+.coin{width:48px;height:48px;flex:0 0 auto;padding:0;border-radius:50%;background:var(--go);color:#0d0b1e;border:3px solid #a8a53f;box-shadow:inset 0 0 0 3px var(--go),inset 0 0 0 5px #a8a53f,3px 3px 0 var(--pink);font-family:var(--display);font-size:12px;line-height:1;touch-action:none;cursor:grab;-webkit-touch-callout:none}
+.coin:disabled{opacity:.25;cursor:default}
+.coin.lift{opacity:.25}
+.coin.ghost{position:fixed;z-index:50;margin:0;pointer-events:none;box-shadow:inset 0 0 0 3px var(--go),inset 0 0 0 5px #a8a53f,6px 6px 0 var(--cyan)}
+.coin.ghost.in{transition:left .2s steps(5),top .2s steps(5),transform .2s steps(5),opacity .2s steps(5);transform:scale(.3);opacity:.3}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pulse{animation:pulse .7s steps(2) infinite}
+@keyframes pulse{50%{box-shadow:4px 4px 0 var(--cyan)}}
+.big.neg{color:#ff8fb8;text-shadow:4px 4px 0 #3a1030}

@@ -51,7 +51,7 @@ export function createGame() {
   const abc = 'abcdefghjkmnpqrstuvwxyz'; let code = ''; for (let i = 0; i < 4; i++) code += abc[Math.floor(Math.random() * abc.length)];
   ses.code = code; ses.isHost = true; ses.mode = 'game';
   // m = Partie-Zähler, mode = coins | duel, disc = Disziplin oder 'mix', game = Minispiel dieser Runde, lvl = Schwierigkeit
-  ses.S = { c: code, m: 0, ph: 'lobby', r: 0, n: 5, mode: 'coins', disc: 'mix', game: GAME_IDS[0], balls: 5, start: 50, lvl: 1, left: 0, p: [], q: null, qa: -1 };
+  ses.S = { c: code, m: 0, ph: 'lobby', r: 0, n: 5, mode: 'coins', disc: 'mix', game: GAME_IDS[0], balls: 5, start: 50, lvl: 1, left: 0, p: [], q: null, qa: -1, turn: null, order: [], ti: 0, pick: -1 };
   ses.H = { end: 0, used: [], ans: {}, qr: -1 };
   hostAct({ t: 'join', id: me.id, n: me.name }); enterRoom(code); hooks.ui();
 }
@@ -64,13 +64,13 @@ function hostAct(d) {
   }
   else if (!p) return;
   else if (d.t === 'res') {
-    if (S.ph === 'throw' && d.r === S.r && d.m === S.m && (!coins() || p.ok)) {
+    if (S.ph === 'throw' && d.r === S.r && d.m === S.m && (!coins() || p.id === S.turn)) {
       const balls = coins() ? 1 : S.balls;
       p.thr = clamp(d.thr | 0, 0, balls); p.made = clamp(d.made | 0, 0, p.thr); p.pts = clamp(d.pts | 0, 0, p.thr * 10); p.done = !!d.done;
     }
   }
   else if (d.t === 'bet') { if (S.ph === 'bet' && d.r === S.r && p.bet == null && p.sc > 0) { p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } }
-  else if (d.t === 'ans') { if (S.ph === 'quiz' && d.r === S.r && !p.ad) { H.ans[p.id] = d.i | 0; p.ad = true; } }
+  else if (d.t === 'ans') { if (S.ph === 'quiz' && d.r === S.r && p.id === S.turn && !p.ad) { H.ans[p.id] = d.i | 0; p.ad = true; } }
   else if (d.t === 'leave') { if (S.ph === 'lobby') S.p = S.p.filter(x => x !== p); }
   else return;
   dirty = true;
@@ -88,7 +88,7 @@ function nextRound() {
     S.lvl = Math.min(5, 1 + Math.floor((S.r - 1) / 2));
     // Wer pleite ist, bekommt Trostcoins, damit alle weiterspielen können
     S.p.forEach(p => { if (p.sc <= 0) p.sc = Math.max(1, Math.round(S.start * RULES.pity)); });
-    S.q = null; S.qa = -1; H.ans = {}; setPhase('bet', RULES.betSecs * 1000);
+    S.q = null; S.qa = -1; S.turn = null; S.pick = -1; H.ans = {}; setPhase('bet', RULES.betSecs * 1000);
   } else { S.lvl = S.r; setPhase('ready', 3500); }
 }
 function pickQuestion() {
@@ -97,32 +97,46 @@ function pickQuestion() {
   const i = free[Math.floor(Math.random() * free.length)], q = FRAGEN[i];
   H.used.push(i); H.qr = q.r; S.q = { f: q.f, a: q.a }; S.qa = -1;
 }
-function settle() {
-  const S = ses.S;
-  S.p.forEach(p => {
-    if (!coins()) { p.gain = p.pts; p.sc += p.pts; return; }
-    const bet = p.bet || 0;
-    if (p.ok && p.made >= 1) { p.sc += 2 * bet; p.gain = bet; }      // Wurf geschafft: Einsatz verdoppelt
-    else if (p.ok && RULES.missRefund) { p.sc += bet; p.gain = 0; }
-    else p.gain = -bet;                                             // Einsatz weg
-  });
+// Duell: Punkte der Runde gutschreiben
+function settle() { ses.S.p.forEach(p => { p.gain = p.pts; p.sc += p.pts; }); }
+// Coin-Partie: Einsatz des Spielers abrechnen, der gerade dran war
+function settleTurn(p) {
+  if (!p) return; const bet = p.bet || 0;
+  if (p.ok && p.made >= 1) { p.sc += 2 * bet; p.gain = bet; }       // Wurf geschafft: Einsatz verdoppelt
+  else if (p.ok && RULES.missRefund) { p.sc += bet; p.gain = 0; }
+  else p.gain = -bet;                                              // Einsatz weg
+}
+// Coin-Partie: Der Nächste ist dran und bekommt eine eigene Frage. Alle anderen schauen zu.
+function nextTurn() {
+  const S = ses.S, H = ses.H;
+  do { S.ti++; } while (S.ti < S.order.length && !byId(S.order[S.ti]));
+  if (S.ti >= S.order.length) { S.turn = null; setPhase('scores', 6000); return; }
+  S.turn = S.order[S.ti]; S.pick = -1; H.ans = {}; pickQuestion(); setPhase('quiz', RULES.quizSecs * 1000);
 }
 function hostTick() {
-  const S = ses.S, H = ses.H; if (!S) return; const now = Date.now(), over = now >= H.end;
+  const S = ses.S, H = ses.H; if (!S) return; const now = Date.now(), over = now >= H.end, tp = byId(S.turn);
   if (S.ph === 'bet') {
     if (over || S.p.every(p => p.bet != null)) {
       S.p.forEach(p => { if (p.bet == null) { p.bet = Math.min(RULES.minBet, p.sc); p.sc -= p.bet; } });
-      pickQuestion(); setPhase('quiz', RULES.quizSecs * 1000);
+      // Reihenfolge: jede Runde fängt ein anderer an
+      const ids = S.p.map(p => p.id), k = (S.r - 1) % ids.length;
+      S.order = ids.slice(k).concat(ids.slice(0, k)); S.ti = -1; nextTurn();
     }
   } else if (S.ph === 'quiz') {
-    if (over || S.p.every(p => p.ad)) { S.qa = H.qr; S.p.forEach(p => { p.ok = H.ans[p.id] === H.qr; }); setPhase('reveal', 4000); }
+    if (over || !tp || tp.ad) {
+      S.qa = H.qr; S.pick = tp && H.ans[tp.id] != null ? H.ans[tp.id] : -1;
+      if (tp) { tp.ok = S.pick === H.qr; if (!tp.ok) settleTurn(tp); }
+      setPhase('reveal', 3500);
+    }
   } else if (S.ph === 'reveal') {
-    if (over) { if (S.p.some(p => p.ok)) setPhase('ready', 3500); else { settle(); setPhase('scores', 6000); } }
+    if (over) { if (tp && tp.ok) setPhase('ready', 3000); else nextTurn(); }
   } else if (S.ph === 'ready') {
-    if (over) { if (coins()) { S.p.forEach(p => { if (!p.ok) p.done = true; }); setPhase('throw', RULES.throwSecs * 1000); } else setPhase('throw', S.balls * 5000 + 8000); }
+    if (over) { if (coins()) { S.p.forEach(p => { p.done = p.id !== S.turn; }); setPhase('throw', RULES.throwSecs * 1000); } else setPhase('throw', S.balls * 5000 + 8000); }
   } else if (S.ph === 'throw') {
-    if (now >= H.end + 3000 || S.p.every(p => p.done)) { settle(); setPhase('scores', coins() ? 6000 : 5500); }
-  } else if (S.ph === 'scores') { if (over) nextRound(); }
+    if (coins()) { if (now >= H.end + 3000 || !tp || tp.done) { settleTurn(tp); setPhase('tres', 3000); } }
+    else if (now >= H.end + 3000 || S.p.every(p => p.done)) { settle(); setPhase('scores', 5500); }
+  } else if (S.ph === 'tres') { if (over) nextTurn(); }
+  else if (S.ph === 'scores') { if (over) nextRound(); }
   S.left = Math.max(0, H.end - now); ses.deadline = H.end;
   if (dirty || now - lastSent > 600) {
     dirty = false; lastSent = now; send('state', S);
@@ -142,8 +156,8 @@ function clientTick() {
   const p = mine();
   if (!S || !p) { send('act', { t: 'join', id: me.id, n: me.name }); return; }
   if (S.ph === 'bet' && ses.my.bet != null && p.bet == null) send('act', { t: 'bet', id: me.id, r: S.r, v: ses.my.bet });
-  if (S.ph === 'quiz' && ses.my.ans != null && !p.ad) send('act', { t: 'ans', id: me.id, r: S.r, i: ses.my.ans });
-  if (S.ph === 'throw' && ses.T && ses.T.k === S.m + ':' + S.r) sendRes();
+  if (S.ph === 'quiz' && S.turn === me.id && ses.my.ans != null && !p.ad) send('act', { t: 'ans', id: me.id, r: S.r, i: ses.my.ans });
+  if (S.ph === 'throw' && ses.T && ses.T.k === tkey()) sendRes();
 }
 export function tick() { if (ses.isHost) hostTick(); clientTick(); }
 export function quit() {
@@ -155,19 +169,21 @@ export function quit() {
 // Nach jedem neuen Zustand: eigenen Rundenstand anlegen
 export function sync() {
   const S = ses.S, p = mine(); if (!S) return;
-  const k = S.m + ':' + S.r;
+  const tk = tkey(); let k = S.m + ':' + S.r;
   if (ses.my.k !== k) ses.my = { k, bet: null, ans: null };
-  if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== k)) {
-    const sits = coins() && !p.ok;
+  if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== tk)) {
+    const sits = coins() && S.turn !== me.id; k = tk;
     ses.T = { k, r: S.r, balls: coins() ? 1 : S.balls, thr: 0, made: 0, pts: 0, streak: 0, done: sits };
     hooks.newThrow(sits);
   }
 }
-export function throwing() { const S = ses.S, T = ses.T; return ses.mode === 'game' && !!S && S.ph === 'throw' && !!T && T.k === S.m + ':' + S.r && !T.done; }
+// Schlüssel für den Wurfstand: in der Coin-Partie pro Spieler, der dran ist
+function tkey() { const S = ses.S; return S.m + ':' + S.r + (coins() ? ':' + S.turn : ''); }
+export function throwing() { const S = ses.S, T = ses.T; return ses.mode === 'game' && !!S && S.ph === 'throw' && !!T && T.k === tkey() && !T.done; }
 export function sendRes() { const T = ses.T, S = ses.S; if (T && S) act({ t: 'res', m: S.m, r: T.r, made: T.made, pts: T.pts, thr: T.thr, done: T.done }); }
 export function sendShot(game, d) { send('act', { t: 'shot', id: me.id, n: me.name, g: game, d }); }
 export function placeBet(v) { const S = ses.S, p = mine(); if (!S || !p || S.ph !== 'bet' || ses.my.bet != null) return; ses.my.bet = clamp(v | 0, 1, p.sc); act({ t: 'bet', r: S.r, v: ses.my.bet }); hooks.ui(); }
-export function answer(i) { const S = ses.S; if (!S || S.ph !== 'quiz' || ses.my.ans != null) return; ses.my.ans = i; act({ t: 'ans', r: S.r, i }); hooks.ui(); }
+export function answer(i) { const S = ses.S; if (!S || S.ph !== 'quiz' || S.turn !== me.id || ses.my.ans != null) return; ses.my.ans = i; act({ t: 'ans', r: S.r, i }); hooks.ui(); }
 
 // Laufendes Spiel über ein Neuladen der Seite retten
 export function resume() {

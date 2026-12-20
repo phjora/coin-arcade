@@ -2,7 +2,7 @@
 import { $, h, store } from './util.js';
 import { NAME, GAME_IDS } from './config.js';
 import { audio, sfx, toggleMute } from './audio.js';
-import { cv, fx, DT, toV, resize, setBackdrop, begin, end, stepFx, pop } from './stage.js';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js';
 import { GAMES, SOON } from './games/index.js';
 import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js';
 import { ui, bindUI } from './ui.js';
@@ -64,15 +64,15 @@ let lastT = 0, acc = 0;
 function frame(t) {
   const dt = Math.min(0.1, (t - lastT) / 1000 || 0); lastT = t;
   acc += dt * (fx.slow > 0 ? 0.3 : 1); fx.slow = Math.max(0, fx.slow - dt);
-  useGame(wantGame());
+  fit(); useGame(wantGame());
   const S = ses.S, inGame = ses.mode === 'game' && S, pr = ses.mode === 'practice';
-  const live = pr || (inGame && S.ph === 'throw'), ready = inGame && S.ph === 'ready';
+  const live = pr || (inGame && S.ph === 'throw'), ready = inGame && (S.ph === 'ready' || S.ph === 'tres');
   game.setLevel(pr ? 1 + Math.max(0, prac.streak - 2) * 0.5 : (live || ready) ? (+S.lvl || 1) : ses.mode === 'home' ? 1 : 0);
-  if (!live) game.clearReplays();
+  if (!live && !ready) game.clearReplays();
   const want = canThrow();
   if (want && !game.armed() && !game.busy()) game.arm(nextIsGold());
   else if (!want && game.armed()) game.disarm();
-  const o = { moving: live || ready || ses.mode === 'home', replays: live && !throwing(), demo: ses.mode === 'home', hot: streak() >= 3, quiet: ses.mode === 'home' };
+  const o = { moving: live || ready || ses.mode === 'home', replays: (live || ready) && !throwing(), demo: ses.mode === 'home', hot: streak() >= 3, quiet: ses.mode === 'home' };
   while (acc >= DT) { acc -= DT; game.step(o); stepFx(); }
   begin();
   const T = ses.T; let reserve = 0;
