@@ -1,8 +1,8 @@
 // Schnippeln: Eine Welle aus sechs Früchten und ein paar Bomben fliegt hoch. Durch die Früchte wischen, Bomben meiden.
 // Je mehr Früchte, desto besser. Eine Bombe beendet den Versuch sofort.
-import { clamp } from '../util.js?v=261220-1934';
-import { sfx, buzz } from '../audio.js?v=261220-1934';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261220-1934';
+import { clamp } from '../util.js?v=261220-1940';
+import { sfx, buzz } from '../audio.js?v=261220-1940';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261220-1940';
 
 const G = 150, Y0 = 172, N = 6;
 // Früchte als Pixelbilder in den Farben des Automaten: [Schale, Fruchtfleisch, Blatt]

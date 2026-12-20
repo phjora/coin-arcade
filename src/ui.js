@@ -1,13 +1,13 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261220-1934';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1934';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize } from './session.js?v=261220-1934';
-import { RULES, GAME_IDS } from './config.js?v=261220-1934';
-import { GAMES, SOON } from './games/index.js?v=261220-1934';
-import { OBJ, drawObj } from './sketch.js?v=261220-1934';
-import { PUZZLE } from '../data/puzzle.js?v=261220-1934';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-1934';
-import { confettiRain, fx } from './stage.js?v=261220-1934';
+import { $, h, clamp, store } from './util.js?v=261220-1940';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-1940';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize } from './session.js?v=261220-1940';
+import { RULES, GAME_IDS } from './config.js?v=261220-1940';
+import { GAMES, SOON } from './games/index.js?v=261220-1940';
+import { OBJ, drawObj } from './sketch.js?v=261220-1940';
+import { PUZZLE } from '../data/puzzle.js?v=261220-1940';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-1940';
+import { confettiRain, fx } from './stage.js?v=261220-1940';
 
 let prac = null;
 let ctx = {};
@@ -249,7 +249,8 @@ function buildGroup(kids, p) {
     const st = S.p.find(x => x.id === g.start), cnt = g.cnt || {};
     kids.push(h('div', 'turnbar all', 'Wortkette läuft'), h('h3', 'q', g.topic.replace('Wortkette: ', 'Thema: ')));
     kids.push(h('p', null, (st ? (st.id === me.id ? 'Du beginnst' : st.n + ' beginnt') : 'Einer beginnt') + ', dann im Uhrzeigersinn. Wer kein Wort weiß, zu lange braucht oder eins wiederholt, ist raus.'));
-    kids.push(h('p', 'small', ses.my.vote ? 'Deine Stimme zählt. Du kannst sie noch ändern.' : 'Wenn nur noch einer übrig ist: Wer hat gewonnen?'));
+    kids.push(h('p', 'small', ses.my.vote ? 'Deine Stimme zählt. Du kannst sie noch ändern.' : 'Wenn nur noch einer übrig ist: Wer hat gewonnen? Du darfst auch für dich selbst stimmen.'));
+    if (g.tied) kids.push(h('p', 'bad', 'Gleichstand. Einigt euch und stimmt neu ab, vorher geht es nicht weiter.'));
     S.p.filter(x => !x.out).forEach(x => kids.push(btn(x.n + (cnt[x.id] ? ' · ' + cnt[x.id] : ''), ses.my.vote === x.id ? '' : 'ghost', () => voteWinner(x.id))));
     kids.push(h('p', 'small', 'Kein Zeitlimit: Die Runde endet erst, wenn die Mehrheit einen Sieger gewählt hat.'));
     if (ses.isHost) kids.push(btn('Runde abbrechen (Einsätze zurück)', 'ghost', cancelGroup));
