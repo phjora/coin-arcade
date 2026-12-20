@@ -92,3 +92,15 @@ select.field{font-size:15px;padding:11px 8px}
 .btn.pulse{animation:pulse .7s steps(2) infinite}
 @keyframes pulse{50%{box-shadow:4px 4px 0 var(--cyan)}}
 .big.neg{color:#ff8fb8;text-shadow:4px 4px 0 #3a1030}
+
+/* Flaggen-Puzzle */
+.flag{display:flex;width:min(100%,246px);height:164px;align-self:center;border:3px solid var(--cyan);box-shadow:5px 5px 0 var(--pink);touch-action:none;flex:0 0 auto}
+.flag.h{flex-direction:column}
+.flag .piece{flex:1;min-width:0;min-height:0;position:relative}
+.flag.live .piece{cursor:grab}
+.flag .piece.sel{box-shadow:inset 0 0 0 4px #0d0b1e,inset 0 0 0 8px var(--go);z-index:1}
+.flag .piece.over{box-shadow:inset 0 0 0 4px #0d0b1e,inset 0 0 0 8px var(--pink)}
+.flag .piece.lift{z-index:2;opacity:.9;box-shadow:0 0 0 3px #0d0b1e,6px 6px 0 var(--cyan)}
+.flag.good{border-color:var(--go);box-shadow:5px 5px 0 var(--go)}
+.flag.wrong{border-color:var(--pink)}
+.flag.mini{width:108px;height:72px;box-shadow:none;border-color:var(--go)}

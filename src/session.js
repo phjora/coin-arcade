@@ -4,6 +4,11 @@ import { store, tab, clamp } from './util.js';
 import { connect, netKind } from './transport.js';
 import { RULES, GAME_IDS } from './config.js';
 import { FRAGEN } from '../data/fragen.js';
+import { FLAGGEN } from '../data/flaggen.js';
+
+// Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
+const POOL = [...FRAGEN.map(q => Object.assign({ t: 'mc' }, q)), ...FLAGGEN.map(q => Object.assign({ t: 'flag' }, q))];
+const isPerm = o => Array.isArray(o) && o.length === 3 && [0, 1, 2].every(k => o.includes(k));
 
 export const me = { id: tab('co-id') || Math.random().toString(36).slice(2, 10), name: store('co-name') || '' };
 tab('co-id', me.id);
@@ -14,7 +19,7 @@ export const ses = {
   net: netKind === 'off' ? 'off' : 'on', netKind,
   deadline: 0, lastState: 0, joinedAt: 0,
   T: null,               // mein Wurfstand in dieser Runde
-  my: { k: '', bet: null, ans: null }, // mein Einsatz und meine Antwort in dieser Runde
+  my: { k: '', bet: null, ans: null, arr: null }, // mein Einsatz und meine Antwort in dieser Runde
   pracGame: store('co-game') || 'basketball'
 };
 export const hooks = { ui() {}, shot() {}, newThrow() {} };
@@ -70,7 +75,9 @@ function hostAct(d) {
     }
   }
   else if (d.t === 'bet') { if (S.ph === 'bet' && d.r === S.r && p.bet == null && p.sc > 0) { p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } }
-  else if (d.t === 'ans') { if (S.ph === 'quiz' && d.r === S.r && p.id === S.turn && !p.ad) { H.ans[p.id] = d.i | 0; p.ad = true; } }
+  else if (d.t === 'ans') { if (S.ph === 'quiz' && d.r === S.r && p.id === S.turn && !p.ad) { const fl = S.q && S.q.t === 'flag'; if (fl && !isPerm(d.i)) return; H.ans[p.id] = fl ? d.i.slice() : d.i | 0; if (fl) S.arr = d.i.slice(); p.ad = true; } }
+  // Flagge: Zwischenstand, damit die Zuschauer live mitsehen
+  else if (d.t === 'arr') { if (S.ph === 'quiz' && d.r === S.r && p.id === S.turn && !p.ad && S.q && S.q.t === 'flag' && isPerm(d.o)) S.arr = d.o.slice(); }
   else if (d.t === 'leave') { if (S.ph === 'lobby') S.p = S.p.filter(x => x !== p); }
   else return;
   dirty = true;
@@ -93,9 +100,14 @@ function nextRound() {
 }
 function pickQuestion() {
   const S = ses.S, H = ses.H;
-  let free = FRAGEN.map((_, i) => i).filter(i => !H.used.includes(i)); if (!free.length) { H.used = []; free = FRAGEN.map((_, i) => i); }
-  const i = free[Math.floor(Math.random() * free.length)], q = FRAGEN[i];
-  H.used.push(i); H.qr = q.r; S.q = { f: q.f, a: q.a }; S.qa = -1;
+  let free = POOL.map((_, i) => i).filter(i => !H.used.includes(i)); if (!free.length) { H.used = []; free = POOL.map((_, i) => i); }
+  const i = free[Math.floor(Math.random() * free.length)], q = POOL[i];
+  H.used.push(i); S.qa = -1; S.arr = null;
+  if (q.t === 'flag') {
+    // Teile mischen, bis sie nicht schon richtig liegen
+    let o; do { o = [0, 1, 2].sort(() => Math.random() - 0.5); } while (o.every((k, j) => q.c[k] === q.c[j]));
+    H.qr = q.c; S.q = { t: 'flag', f: 'Setz die Flagge ' + q.wo + ' zusammen.', dir: q.dir, parts: o.map(k => q.c[k]) }; S.arr = [0, 1, 2];
+  } else { H.qr = q.r; S.q = { t: 'mc', f: q.f, a: q.a }; }
 }
 // Duell: Punkte der Runde gutschreiben
 function settle() { ses.S.p.forEach(p => { p.gain = p.pts; p.sc += p.pts; }); }
@@ -124,8 +136,10 @@ function hostTick() {
     }
   } else if (S.ph === 'quiz') {
     if (over || !tp || tp.ad) {
-      S.qa = H.qr; S.pick = tp && H.ans[tp.id] != null ? H.ans[tp.id] : -1;
-      if (tp) { tp.ok = S.pick === H.qr; if (!tp.ok) settleTurn(tp); }
+      const fl = S.q && S.q.t === 'flag';
+      // Flagge: Läuft die Zeit ab, zählt die Anordnung, die gerade liegt
+      S.qa = H.qr; S.pick = tp && H.ans[tp.id] != null ? H.ans[tp.id] : fl && isPerm(S.arr) ? S.arr : -1;
+      if (tp) { tp.ok = fl ? isPerm(S.pick) && S.pick.every((k, j) => S.q.parts[k] === H.qr[j]) : S.pick === H.qr; if (!tp.ok) settleTurn(tp); }
       setPhase('reveal', 3500);
     }
   } else if (S.ph === 'reveal') {
@@ -170,7 +184,7 @@ export function quit() {
 export function sync() {
   const S = ses.S, p = mine(); if (!S) return;
   const tk = tkey(); let k = S.m + ':' + S.r;
-  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null };
+  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null };
   if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== tk)) {
     const sits = coins() && S.turn !== me.id; k = tk;
     ses.T = { k, r: S.r, balls: coins() ? 1 : S.balls, thr: 0, made: 0, pts: 0, streak: 0, done: sits };
@@ -183,7 +197,8 @@ export function throwing() { const S = ses.S, T = ses.T; return ses.mode === 'ga
 export function sendRes() { const T = ses.T, S = ses.S; if (T && S) act({ t: 'res', m: S.m, r: T.r, made: T.made, pts: T.pts, thr: T.thr, done: T.done }); }
 export function sendShot(game, d) { send('act', { t: 'shot', id: me.id, n: me.name, g: game, d }); }
 export function placeBet(v) { const S = ses.S, p = mine(); if (!S || !p || S.ph !== 'bet' || ses.my.bet != null) return; ses.my.bet = clamp(v | 0, 1, p.sc); act({ t: 'bet', r: S.r, v: ses.my.bet }); hooks.ui(); }
-export function answer(i) { const S = ses.S; if (!S || S.ph !== 'quiz' || S.turn !== me.id || ses.my.ans != null) return; ses.my.ans = i; act({ t: 'ans', r: S.r, i }); hooks.ui(); }
+export function answer(i) { const S = ses.S; if (!S || S.ph !== 'quiz' || S.turn !== me.id || ses.my.ans != null) return; ses.my.ans = i; if (Array.isArray(i)) ses.my.arr = i; act({ t: 'ans', r: S.r, i }); hooks.ui(); }
+export function arrange(o) { const S = ses.S; if (!S || S.ph !== 'quiz' || S.turn !== me.id || ses.my.ans != null) return; ses.my.arr = o; act({ t: 'arr', r: S.r, o }); hooks.ui(); }
 
 // Laufendes Spiel über ein Neuladen der Seite retten
 export function resume() {

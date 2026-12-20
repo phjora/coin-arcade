@@ -19,4 +19,5 @@ Der Mehrspieler läuft über Supabase Realtime (Projekt „tyt“, nur Broadcast
 - `src/stage.js`: Leinwand, Kulisse, Effekte
 - `src/games/`: je Minispiel eine Datei mit gleicher Schnittstelle
 - `src/ui.js`: Leiste und Karten
-- `data/fragen.js`: Fragen (derzeit Platzhalter)
+- `data/fragen.js`: Fragen mit vier Antworten (derzeit Platzhalter)
+- `data/flaggen.js`: Flaggen-Puzzle

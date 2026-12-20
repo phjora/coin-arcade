@@ -1,7 +1,7 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
 import { $, h, clamp } from './util.js';
 import { audio, sfx, isMuted, buzz } from './audio.js';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer } from './session.js';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange } from './session.js';
 import { RULES, GAME_IDS } from './config.js';
 import { GAMES } from './games/index.js';
 import { confettiRain, fx } from './stage.js';
@@ -96,27 +96,64 @@ function buildBet(kids, p) {
   kids.push(mach, purse, tray, h('div', 'row', null, [back, start]));
   kids.push(h('p', 'small', 'Zieh Coins in den Automaten. Richtige Antwort und Treffer verdoppeln den Einsatz, sonst ist er weg.'));
 }
+/* ---------- Flaggen-Puzzle: drei Teile, durch Ziehen oder Antippen tauschen ---------- */
+let flagSel = -1, flagKey = '';
+function flagEl(cols, dir, cls) { const f = h('div', 'flag ' + dir + (cls ? ' ' + cls : '')); cols.forEach(c => { const d = h('div', 'piece'); d.style.background = c; f.append(d); }); return f; }
+function buildFlag(kids, q, reveal, mineNow) {
+  const S = ses.S, tp = turnP(), perm = o => Array.isArray(o) && o.length === 3;
+  if (flagKey !== ses.my.k + S.turn) { flagKey = ses.my.k + S.turn; flagSel = -1; }
+  const order = reveal && perm(S.pick) ? S.pick : mineNow && perm(ses.my.arr) ? ses.my.arr : perm(S.arr) ? S.arr : [0, 1, 2];
+  const locked = reveal || !mineNow || ses.my.ans != null;
+  const f = flagEl(order.map(k => q.parts[k]), q.dir, reveal ? (tp && tp.ok ? 'good' : 'wrong') : locked ? '' : 'live');
+  kids.push(f);
+  if (!locked) {
+    const ps = [...f.children];
+    const swap = (i, j) => { const o = order.slice(); [o[i], o[j]] = [o[j], o[i]]; flagSel = -1; sfx.beep(); buzz(10); arrange(o); };
+    const at = e => ps.findIndex(el => { const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
+    ps.forEach((el, i) => {
+      if (i === flagSel) el.classList.add('sel');
+      let d = null;
+      const rest = () => { d = null; el.classList.remove('lift'); el.style.transform = ''; ps.forEach(x => x.classList.remove('over')); };
+      el.onpointerdown = e => { audio(); try { el.setPointerCapture(e.pointerId); } catch (_) {} d = { x: e.clientX, y: e.clientY, moved: false }; };
+      el.onpointermove = e => {
+        if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.hypot(dx, dy) > 8) d.moved = true;
+        if (d.moved) { el.classList.add('lift'); el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; const j = at(e); ps.forEach((x, k) => x.classList.toggle('over', k === j && k !== i)); }
+      };
+      el.onpointerup = e => {
+        if (!d) return; const moved = d.moved; rest();
+        if (moved) { const j = at(e); if (j >= 0 && j !== i) swap(i, j); }
+        else if (flagSel < 0) { flagSel = i; el.classList.add('sel'); }
+        else if (flagSel === i) { flagSel = -1; el.classList.remove('sel'); }
+        else swap(flagSel, i);
+      };
+      el.onpointercancel = rest;
+    });
+    kids.push(h('p', 'small', 'Zieh ein Teil auf ein anderes, um die beiden zu tauschen.'), btn('Fertig', '', () => { sfx.go(); answer(order); }));
+  } else if (!reveal && mineNow) kids.push(h('p', 'small', 'Abgegeben.'));
+  if (reveal && tp && !tp.ok && Array.isArray(S.qa)) kids.push(h('p', 'small', 'Richtig wäre:'), flagEl(S.qa, q.dir, 'mini'));
+}
 /* ---------- Quiz: Einer ist dran, alle anderen sehen dasselbe und schauen zu ---------- */
 function buildQuiz(kids, p, reveal) {
   const S = ses.S, q = S.q || { f: '', a: [] }, tp = turnP(), mineNow = myTurn();
   kids.push(h('p', 'small', 'Runde ' + S.r + ' von ' + S.n + ' · Einsatz ' + C(tp ? tp.bet || 0 : 0)));
   kids.push(h('h2', null, mineNow ? 'Du bist dran' : (tp ? tp.n : '?') + ' ist dran'), h('h3', 'q', q.f));
   const pick = reveal ? S.pick : (mineNow ? ses.my.ans : null);
-  q.a.forEach((t, i) => {
+  if (q.t === 'flag') buildFlag(kids, q, reveal, mineNow);
+  else q.a.forEach((t, i) => {
     const b = h('button', 'opt' + (pick === i ? ' sel' : '') + (reveal && i === S.qa ? ' good' : '') + (reveal && pick === i && i !== S.qa ? ' wrong' : ''), t);
     b.type = 'button'; b.disabled = reveal || !mineNow || pick != null;
     b.onclick = () => { audio(); sfx.beep(); answer(i); };
     kids.push(b);
   });
   if (!reveal) { if (!mineNow) kids.push(h('p', 'small', 'Du schaust zu.')); return; }
-  const ok = tp && tp.ok, bet = tp ? tp.bet || 0 : 0, none = S.pick < 0;
+  const ok = tp && tp.ok, bet = tp ? tp.bet || 0 : 0, none = S.pick === -1;
   if (mineNow) kids.push(h('p', ok ? 'good' : 'bad', ok ? 'Richtig! Du darfst werfen.' : (none ? 'Keine Antwort. ' : 'Falsch. ') + C(bet) + (bet === 1 ? ' ist weg.' : ' sind weg.')));
   else kids.push(h('p', ok ? 'good' : 'bad', (tp ? tp.n : '?') + (ok ? ' liegt richtig und darf werfen.' : (none ? ' hat nicht geantwortet. ' : ' liegt falsch. ') + C(bet) + (bet === 1 ? ' ist weg.' : ' sind weg.'))));
 }
 function build() {
   const c = $('card'), S = ses.S, p = mine(), kids = [];
   document.querySelectorAll('.coin.ghost').forEach(e => e.remove()); betBuilt = '';
-  c.classList.toggle('tall', !!S && S.ph === 'bet');
+  c.classList.toggle('tall', !!S && ['bet', 'quiz', 'reveal'].includes(S.ph));
   if (!S) {
     kids.push(h('h2', null, 'Suche Spiel ' + ses.code.toUpperCase() + ' …'));
     if (ses.net === 'off') kids.push(h('p', 'bad', 'Mehrspieler ist gerade nicht verfügbar.'));
@@ -221,7 +258,7 @@ export function ui() {
     else sub.textContent = 'Du schaust zu.';
   } else if (S && !ses.isHost && Date.now() - ses.lastState > 6000 && S.ph !== 'end') { sub.hidden = false; sub.textContent = 'Keine Verbindung zum Handy mit dem Spiel …'; }
   else sub.hidden = true;
-  const key = JSON.stringify([ses.code, ses.net, !!ses.room, ses.isHost, ses.my, S && [S.ph, S.m, S.r, S.n, S.mode, S.disc, S.start, S.qa, S.turn, S.pick, S.ph === 'ready' ? sec : 0, S.p.map(x => [x.id, x.n, x.sc, x.gain, x.bet, x.ad, x.ok])], !S && Date.now() - ses.joinedAt > 5000]);
+  const key = JSON.stringify([ses.code, ses.net, !!ses.room, ses.isHost, ses.my, S && [S.ph, S.m, S.r, S.n, S.mode, S.disc, S.start, S.qa, S.turn, S.pick, S.turn === me.id ? 0 : S.arr, S.ph === 'ready' ? sec : 0, S.p.map(x => [x.id, x.n, x.sc, x.gain, x.bet, x.ad, x.ok])], !S && Date.now() - ses.joinedAt > 5000]);
   // Wer gerade Coins einwirft, wird nicht unterbrochen, nur weil ein anderer fertig ist
   const betting = !!S && S.ph === 'bet' && !!p && p.bet == null && ses.my.bet == null;
   if (betting && betVal > 0 && ses.deadline - Date.now() < 700) placeBet(betVal); // Zeit um: Eingeworfenes zählt
