@@ -1,13 +1,13 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261220-2034';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-2034';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize } from './session.js?v=261220-2034';
-import { RULES, GAME_IDS } from './config.js?v=261220-2034';
-import { GAMES, SOON } from './games/index.js?v=261220-2034';
-import { OBJ, drawObj } from './sketch.js?v=261220-2034';
-import { PUZZLE } from '../data/puzzle.js?v=261220-2034';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-2034';
-import { confettiRain, fx } from './stage.js?v=261220-2034';
+import { $, h, clamp, store } from './util.js?v=261220-2043';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-2043';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, questionStats } from './session.js?v=261220-2043';
+import { RULES, GAME_IDS } from './config.js?v=261220-2043';
+import { GAMES, SOON } from './games/index.js?v=261220-2043';
+import { OBJ, drawObj } from './sketch.js?v=261220-2043';
+import { PUZZLE } from '../data/puzzle.js?v=261220-2043';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-2043';
+import { confettiRain, fx } from './stage.js?v=261220-2043';
 
 let prac = null;
 let ctx = {};
@@ -22,6 +22,33 @@ function sel(label, opts, val, fn) {
 const isCoins = () => ses.S.mode === 'coins';
 const discName = d => GAMES[d] ? GAMES[d].name : 'Gemischt';
 
+// Zwischenstand, der sich bewegt: erst der alte Stand, dann rutschen die Zeilen auf ihre neuen Plätze und die Coins zählen hoch oder runter
+let tableDone = '';
+function scoreTable() {
+  const S = ses.S, unit = isCoins() ? ' C' : ' P', key = S.c + ':' + S.m + ':' + S.r + ':' + (S.sg || 0) + (S.pr ? 'p' : S.g ? 'g' : ''), ul = h('ol', 'plist');
+  const now = S.p.slice().sort((a, b) => b.sc - a.sc), was = S.p.slice().sort((a, b) => (b.sc - b.gain) - (a.sc - a.gain));
+  const mk = (p, i, old) => {
+    const out = isCoins() && p.sc <= 0 && !old, g = p.gain || 0;
+    const li = h('li', (p.id === me.id ? 'me' : '') + (out ? ' out' : ''), null, [h('span', 'rk', String(i + 1)), h('span', 'nm', p.n + (out ? ' · raus' : '')), h('span', 'mv', ''), h('span', 'gn' + (g < 0 ? ' neg' : ''), old ? '' : (g >= 0 ? '+' : '') + g), h('span', 'pt', (old ? p.sc - g : p.sc) + unit)]);
+    li.dataset.id = p.id; return li;
+  };
+  if (tableDone === key) { now.forEach((p, i) => { const li = mk(p, i, false), o = was.indexOf(p), mv = li.children[2]; if (o > i) { mv.textContent = '▲'; mv.classList.add('up'); } else if (o < i) { mv.textContent = '▼'; mv.classList.add('dn'); } ul.append(li); }); return ul; }
+  was.forEach((p, i) => ul.append(mk(p, i, true)));
+  setTimeout(() => {
+    if (!ul.isConnected) return; tableDone = key;
+    const rows = [...ul.children], top = new Map(rows.map(li => [li.dataset.id, li.getBoundingClientRect().top]));
+    now.forEach((p, i) => {
+      const li = rows.find(x => x.dataset.id === p.id), o = was.indexOf(p), g = p.gain || 0, [rk, nm, mv, gn, pt] = li.children;
+      ul.append(li); rk.textContent = String(i + 1); gn.textContent = (g >= 0 ? '+' : '') + g;
+      if (o > i) { mv.textContent = '▲'; mv.classList.add('up'); } else if (o < i) { mv.textContent = '▼'; mv.classList.add('dn'); }
+      if (isCoins() && p.sc <= 0) { li.classList.add('out'); nm.textContent = p.n + ' · raus'; }
+      let n = 0; const from = p.sc - g, iv = setInterval(() => { n++; pt.textContent = Math.round(from + g * n / 10) + unit; if (n >= 10) clearInterval(iv); }, 60); // Coins zählen
+    });
+    [...ul.children].forEach(li => { const dy = top.get(li.dataset.id) - li.getBoundingClientRect().top; if (dy) { li.style.transition = 'none'; li.style.transform = 'translateY(' + dy + 'px)'; li.style.zIndex = dy > 0 ? 2 : 1; requestAnimationFrame(() => requestAnimationFrame(() => { li.style.transition = 'transform .7s steps(10)'; li.style.transform = ''; })); } });
+    if (now.some((p, i) => was.indexOf(p) !== i)) sfx.right(); else sfx.beep();
+  }, 1500);
+  return ul;
+}
 const KINDS = { call: 'Ansage', chain: 'Wortkette', est: 'Schätzfrage', order: 'Reihenfolge', stop: 'Stoppuhr', puzzle: 'Puzzle', size: 'Größenvergleich', bet: 'Wettduell' };
 function ranking(showGain, crown, moves) {
   const S = ses.S, ul = h('ol', 'plist'), unit = isCoins() ? ' C' : ' P';
@@ -624,7 +651,7 @@ function build() {
       const g = p.gain || 0;
       kids.push(h('div', 'mybox', null, [h('span', 'place', 'Platz ' + (p.rk || '?') + ' von ' + S.p.length), h('span', 'mine', p.sc + ' ' + unit), h('span', 'chg' + (g < 0 ? ' neg' : g > 0 ? ' pos' : ''), g > 0 ? '+' + g : g < 0 ? '−' + (-g) : '±0')]));
     }
-    kids.push(ranking(true, false, true));
+    kids.push(scoreTable());
     const what = nx.t === 'group' ? 'Gemeinsame Runde: ' + (KINDS[nx.kind] || '') : nx.t === 'pair' ? 'Zweierrunde der beiden Letzten' : nx.t === 'round' ? 'Runde ' + nx.r + ' mit ' + (GAMES[nx.game] ? GAMES[nx.game].name : '') : 'Siegerehrung';
     kids.push(h('div', 'nextbox', null, [h('span', 'lbl', 'Als Nächstes'), h('span', 'val', what), h('span', 'lbl', nx.t === 'end' ? 'Das war die letzte Runde' : left > 0 ? 'Noch ' + left + (left === 1 ? ' Runde' : ' Runden') + ' zu spielen' : 'Die letzte Runde läuft')]));
   } else if (S.ph === 'end') {
@@ -659,14 +686,48 @@ function onPhase(S, p) {
 }
 
 let lastKey = '', lastTick = '', lastSec = -1, lastPh = '';
+// Wo sind wir gerade? Jede Runde hat zwei Teile (Fragerunde, gemeinsame Runde), dazu kommen Extras. Jeder Teil läuft in
+// denselben vier Schritten: Setzen, Aufgabe, Wurf, Stand.
+function whereAmI(S) {
+  if (!S || S.mode !== 'coins' || S.ph === 'lobby' || S.ph === 'end') return null;
+  const ph = S.ph, ex = S.du ? 'Extra · Duell' : S.cu ? 'Extra · Aufholwürfe' : S.pr ? 'Extra · Zweierrunde' : null;
+  const part = ex || (S.g ? 'Teil 2 · Gemeinsame Runde' : 'Teil 1 · Fragerunde');
+  const step = ['bet', 'gbid', 'pbid', 'dask', 'cask'].includes(ph) ? 0 : ['quiz', 'reveal', 'gtie', 'gdo', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'pq', 'pres'].includes(ph) ? 1 : ['ready', 'throw', 'tres', 'gres', 'gpick'].includes(ph) ? 2 : 3;
+  return { part, step };
+}
+let stepKey = '', doneMap = {}, doneKey = '';
+function toast(text) {
+  const t = h('div', 'toast', text), box = $('toasts'); box.append(t); while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => t.classList.add('gone'), 2200); setTimeout(() => t.remove(), 2700);
+}
+// Hinweis, wenn ein Mitspieler in einer Phase fertig ist, in der alle gleichzeitig dran sind
+function watchDone(S) {
+  const par = ['bet', 'gbid', 'gtie', 'gest', 'gord', 'gstop', 'gsz', 'pbid', 'pq'].includes(S.ph), k = S.m + ':' + S.r + ':' + S.ph + ':' + (S.g ? S.g.tr || 0 : 0);
+  if (k !== doneKey) { doneKey = k; doneMap = {}; S.p.forEach(x => { doneMap[x.id] = true; }); if (par) S.p.forEach(x => { doneMap[x.id] = isDone(S, x); }); return; }
+  if (!par) return;
+  S.p.forEach(x => { const d = isDone(S, x); if (d && !doneMap[x.id] && x.id !== me.id && !x.out) { toast(x.n + ' ist fertig'); sfx.beep(); } doneMap[x.id] = d; });
+}
+const isDone = (S, x) => S.ph === 'bet' || S.ph === 'gbid' || S.ph === 'pbid' ? x.bet != null : S.ph === 'gtie' ? !!x.gt : S.ph === 'pq' ? !!x.ad : !!x.gv;
 export function ui() {
   const { mode } = ses;
-  $('home').hidden = mode !== 'home'; $('hud').hidden = mode === 'home' || mode === 'pick' || mode === 'stats';
+  $('home').hidden = mode !== 'home'; $('hud').hidden = mode === 'home' || mode === 'pick' || mode === 'stats' || mode === 'qstats';
   $('netmsg').textContent = ses.net === 'off' ? 'Mehrspieler ist hier nicht verfügbar. Training geht.' : ses.netKind === 'local' ? 'Lokaler Testmodus: Mitspieler nur in Fenstern dieses Browsers.' : 'Mehrspieler bereit.';
   $('ver').textContent = 'Version ' + (ctx.version || '?');
   $('hmute').textContent = isMuted() ? 'Ton aus' : 'Ton an';
   const card = $('card'), sub = $('sub'), tick = $('ticker'), hc = $('hcoins');
+  if (mode !== 'game') { $('steps').hidden = true; stepKey = ''; }
   if (mode === 'home') { card.hidden = true; lastPh = ''; lastKey = ''; return; }
+  if (mode === 'qstats') {
+    // Auswertung der Fragen auf diesem Handy: Was wird selten, was fast immer richtig beantwortet?
+    card.hidden = false;
+    if (lastKey !== 'qstats') {
+      lastKey = 'qstats'; card.className = 'card';
+      const all = questionStats().filter(x => x.n >= 2).sort((a, b) => a.ok / a.n - b.ok / b.n), ul = h('ul', 'plist tight');
+      all.forEach(x => ul.append(h('li', null, null, [h('span', 'nm', x.kind + ': ' + x.label), h('span', 'pt', x.ok + ' von ' + x.n)])));
+      card.replaceChildren(h('h2', null, 'Fragen-Auswertung'), h('p', 'small', all.length ? 'Schwerste zuerst. Gezählt wird auf dem Handy, das die Partien leitet, ab zwei Versuchen pro Frage.' : 'Noch keine Frage wurde zweimal gestellt. Die Liste füllt sich mit jeder Partie, die dieses Handy leitet.'), ul, btn('Zurück', '', () => { lastKey = ''; ses.mode = 'stats'; ui(); }));
+    }
+    return;
+  }
   if (mode === 'stats') {
     card.hidden = false;
     if (lastKey !== 'stats') {
@@ -677,7 +738,7 @@ export function ui() {
         row('Treffer', s.hit + ' von ' + s.thr + pct(s.hit, s.thr)), row('Duelle gewonnen', s.duelWins + ' von ' + s.duels), row('Meiste Coins am Ende', s.maxCoins));
       GAME_IDS.forEach(id => ul.append(row('Trainingsrekord ' + GAMES[id].name, +(store('co-best-' + id) || 0))));
       card.replaceChildren(h('h2', null, 'Statistik'), h('p', 'small', 'Gilt für dieses Handy. Es zählen Partien ab zwei Spielern.'), ul,
-        h('div', 'row', null, [btn('Zurücksetzen', 'ghost', () => { if (confirm('Statistik wirklich löschen?')) { resetStats(); lastKey = ''; ui(); } }), btn('Zurück', '', () => { lastKey = ''; ses.mode = 'home'; ui(); })]));
+        h('div', 'row', null, [btn('Zurücksetzen', 'ghost', () => { if (confirm('Statistik wirklich löschen?')) { resetStats(); lastKey = ''; ui(); } }), btn('Zurück', '', () => { lastKey = ''; ses.mode = 'home'; ui(); })]), btn('Fragen-Auswertung', 'ghost slim', () => { lastKey = ''; ses.mode = 'qstats'; ui(); }));
     }
     return;
   }
@@ -703,6 +764,10 @@ export function ui() {
   const phKey = S ? S.m + ':' + S.r + ':' + S.ph + ':' + (S.turn || '') : '';
   if (phKey !== lastPh) { lastPh = phKey; if (S) onPhase(S, p); }
   $('hcode').textContent = ses.code.toUpperCase();
+  // Phasenanzeige unter der Leiste
+  const w = whereAmI(S), sk = w ? w.part + w.step : '', st = $('steps');
+  if (sk !== stepKey) { stepKey = sk; st.hidden = !w; if (w) st.replaceChildren(h('span', 'part', w.part), ...['Setzen', 'Aufgabe', 'Wurf', 'Stand'].map((t, i) => h('span', 'step' + (i === w.step ? ' on' : i < w.step ? ' past' : ''), t))); }
+  if (S) watchDone(S);
   $('hround').textContent = S && S.r ? (isCoins() ? 'R ' : 'Runde ') + Math.min(S.r, S.n) + '/' + S.n : (p ? p.n : '');
   hc.hidden = !(S && isCoins() && p && S.ph !== 'lobby'); if (!hc.hidden) hc.textContent = C(p.sc);
   const timed = S && ['throw', 'ready', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gpuz', 'gsz', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq'].includes(S.ph), sec = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));

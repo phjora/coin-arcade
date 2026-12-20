@@ -1,8 +1,8 @@
 // Hau den Lukas: Ein Kraftbalken läuft am Turm auf und ab. Im richtigen Moment tippen,
 // dann schießt der Schlitten so hoch, wie der Balken gerade stand. Ganz oben läutet die Glocke.
-import { clamp } from '../util.js?v=261220-2034';
-import { sfx, buzz } from '../audio.js?v=261220-2034';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261220-2034';
+import { clamp } from '../util.js?v=261220-2043';
+import { sfx, buzz } from '../audio.js?v=261220-2043';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261220-2043';
 
 const X = 50, YB = 138, YT = 34, BELL = 0.88, NEAR = 0.72; // Turm unten, oben, Schwellen für Glocke und "knapp"
 let emit = () => {};

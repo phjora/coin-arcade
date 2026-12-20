@@ -5,10 +5,7 @@ export const REIHENFOLGE = [
   { f: 'Berge nach Höhe, der höchste zuerst', o: ['Mount Everest', 'Mont Blanc', 'Zugspitze', 'Brocken'] },
   { f: 'Erfindungen nach Alter, die älteste zuerst', o: ['Buchdruck', 'Dampfmaschine', 'Telefon', 'Internet'] },
   { f: 'Länder nach Fläche, das größte zuerst', o: ['Russland', 'Brasilien', 'Indien', 'Deutschland'] },
-  { f: 'Tiere nach Gewicht, das schwerste zuerst', o: ['Blauwal', 'Elefant', 'Pferd', 'Hund'] },
-  { f: 'Flüsse nach Länge, der längste zuerst', o: ['Nil', 'Donau', 'Rhein', 'Isar'] },
   { f: 'Filme nach Erscheinungsjahr, der älteste zuerst', o: ['Der weiße Hai', 'Titanic', 'Avatar', 'Barbie'] },
-  { f: 'Feiertage im Jahresverlauf, der früheste zuerst', o: ['Neujahr', 'Ostern', 'Tag der Deutschen Einheit', 'Weihnachten'] },
   { f: 'Länder nach Einwohnern, das größte zuerst', o: ['Indien', 'USA', 'Brasilien', 'Deutschland'] },
   { f: 'Bauwerke nach Höhe, das höchste zuerst', o: ['Burj Khalifa', 'Eiffelturm', 'Kölner Dom', 'Brandenburger Tor'] },
   { f: 'Fußball-Weltmeister von 2010 bis 2022, der früheste zuerst', o: ['Spanien', 'Deutschland', 'Frankreich', 'Argentinien'] },
@@ -18,16 +15,12 @@ export const REIHENFOLGE = [
   { f: 'Planeten nach Größe, der größte zuerst', o: ['Jupiter', 'Saturn', 'Erde', 'Mars'] },
   { f: 'Bälle nach Größe, der größte zuerst', o: ['Basketball', 'Fußball', 'Handball', 'Tennisball'] },
   { f: 'Städte von Nord nach Süd', o: ['Hamburg', 'Hannover', 'Frankfurt am Main', 'München'] },
-  { f: 'Instrumente nach Anzahl der Saiten, die wenigsten zuerst', o: ['Geige', 'Gitarre', 'Harfe', 'Klavier'] },
-  { f: "Sternzeichen im Jahresverlauf ab Ende Januar", o: ["Wassermann", "Fische", "Widder", "Stier"] },
   { f: "James-Bond-Darsteller, der früheste zuerst", o: ["Sean Connery", "Roger Moore", "Pierce Brosnan", "Daniel Craig"] },
   { f: "Bundeskanzler, der früheste zuerst", o: ["Konrad Adenauer", "Willy Brandt", "Helmut Kohl", "Angela Merkel"] },
   { f: "Harry-Potter-Bände in der richtigen Reihenfolge", o: ["Stein der Weisen", "Kammer des Schreckens", "Gefangene von Askaban", "Feuerkelch"] },
-  { f: "Tiere nach Größe, das kleinste zuerst", o: ["Maus", "Katze", "Schaf", "Pferd"] },
   { f: "Entfernung von München, die nächste Stadt zuerst", o: ["Salzburg", "Wien", "Rom", "Lissabon"] },
   { f: "Ozeane nach Größe, der größte zuerst", o: ["Pazifik", "Atlantik", "Indischer Ozean", "Arktischer Ozean"] },
   { f: "Länder von West nach Ost", o: ["Portugal", "Frankreich", "Deutschland", "Polen"] },
   { f: "Nach Startjahr, das älteste zuerst", o: ["Facebook", "YouTube", "iPhone", "Instagram"] },
-  { f: "Musiker nach Geburtsjahr, der älteste zuerst", o: ["Elvis Presley", "Michael Jackson", "Eminem", "Billie Eilish"] },
-  { f: "Deutsche Fußballmeister nach Anzahl der Titel, die meisten zuerst", o: ["FC Bayern München", "1. FC Nürnberg", "Borussia Dortmund", "FC Schalke 04"] }
+  { f: "Musiker nach Geburtsjahr, der älteste zuerst", o: ["Elvis Presley", "Michael Jackson", "Eminem", "Billie Eilish"] }
 ];

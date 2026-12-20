@@ -1,21 +1,21 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261220-2034';
-import { connect, netKind } from './transport.js?v=261220-2034';
-import { RULES, GAME_IDS } from './config.js?v=261220-2034';
-import { FRAGEN } from '../data/fragen.js?v=261220-2034';
-import { EMOJI } from '../data/emoji.js?v=261220-2034';
-import { ANSAGEN } from '../data/ansagen.js?v=261220-2034';
-import { WORTKETTE } from '../data/wortkette.js?v=261220-2034';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261220-2034';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-2034';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-2034';
-import { PUZZLE } from '../data/puzzle.js?v=261220-2034';
-import { MARKEN } from '../data/marken.js?v=261220-2034';
-import { OBJ, sizePair } from './sketch.js?v=261220-2034';
-import { AUSSAGEN } from '../data/aussagen.js?v=261220-2034';
-import { WOERTER } from '../data/woerter.js?v=261220-2034';
-import { FLAGGEN } from '../data/flaggen.js?v=261220-2034';
+import { store, tab, clamp } from './util.js?v=261220-2043';
+import { connect, netKind } from './transport.js?v=261220-2043';
+import { RULES, GAME_IDS } from './config.js?v=261220-2043';
+import { FRAGEN } from '../data/fragen.js?v=261220-2043';
+import { EMOJI } from '../data/emoji.js?v=261220-2043';
+import { ANSAGEN } from '../data/ansagen.js?v=261220-2043';
+import { WORTKETTE } from '../data/wortkette.js?v=261220-2043';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261220-2043';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261220-2043';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261220-2043';
+import { PUZZLE } from '../data/puzzle.js?v=261220-2043';
+import { MARKEN } from '../data/marken.js?v=261220-2043';
+import { OBJ, sizePair } from './sketch.js?v=261220-2043';
+import { AUSSAGEN } from '../data/aussagen.js?v=261220-2043';
+import { WOERTER } from '../data/woerter.js?v=261220-2043';
+import { FLAGGEN } from '../data/flaggen.js?v=261220-2043';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -222,7 +222,19 @@ function draw(list, key) {
   let seen = {}; try { seen = JSON.parse(store('co-seen') || '{}') || {}; } catch (e) {}
   let used = Array.isArray(seen[key]) ? seen[key].filter(i => i < list.length) : [];
   let free = list.map((_, i) => i).filter(i => !used.includes(i)); if (!free.length) { used = []; free = list.map((_, i) => i); }
-  const i = free[Math.floor(Math.random() * free.length)]; used.push(i); seen[key] = used; store('co-seen', JSON.stringify(seen)); return list[i];
+  const i = free[Math.floor(Math.random() * free.length)]; used.push(i); seen[key] = used; store('co-seen', JSON.stringify(seen)); lastDraw = key + ':' + i; return list[i];
+}
+let lastDraw = '';
+// Mitzählen, wie oft eine Frage richtig beantwortet wird (auf dem Handy des Spielleiters). Daraus lässt sich später ablesen,
+// welche Fragen zu leicht oder zu schwer sind.
+function qstat(id, ok) {
+  let q = {}; try { q = JSON.parse(store('co-qstats') || '{}') || {}; } catch (e) {}
+  const v = q[id] || [0, 0]; v[0]++; if (ok) v[1]++; q[id] = v; store('co-qstats', JSON.stringify(q));
+}
+export function questionStats() {
+  let q = {}; try { q = JSON.parse(store('co-qstats') || '{}') || {}; } catch (e) {}
+  const names = { 'q-normal': ['Quiz', x => x.f], 'q-emoji': ['Emoji', x => x.e], 'q-flag': ['Flagge', x => x.wo], 'q-brand': ['Farben', x => x.f], 'q-word': ['Wort', x => x.w] }, lists = { 'q-normal': FRAGEN, 'q-emoji': EMOJI, 'q-flag': FLAGGEN, 'q-brand': MARKEN, 'q-word': WOERTER };
+  return Object.keys(q).map(id => { const k = id.slice(0, id.lastIndexOf(':')), i = +id.slice(id.lastIndexOf(':') + 1), it = lists[k] && lists[k][i]; return it ? { kind: names[k][0], label: names[k][1](it), n: q[id][0], ok: q[id][1] } : null; }).filter(Boolean);
 }
 const refund = () => ses.S.p.forEach(p => { p.sc += p.bet || 0; p.bet = 0; });
 // Gemischter Stapel der gemeinsamen Runden: Jede Art kommt einmal dran, bevor eine wiederkommt (läuft über Partien hinweg weiter)
@@ -245,7 +257,7 @@ function nextInfo() {
 function toScores(ms) {
   const S = ses.S, order = S.p.slice().sort((a, b) => b.sc - a.sc);
   S.p.forEach(p => { p.rk0 = p.rk || 0; p.rk = order.findIndex(x => x.sc === p.sc) + 1; });
-  S.nx = nextInfo(); setPhase('scores', Math.max(ms, 7500));
+  S.nx = nextInfo(); setPhase('scores', Math.max(ms, 9000));
 }
 // Gemeinsame Runde nach jeder Runde, in drei Arten, die sich abwechseln:
 // call = Ansage (wer am meisten ansagt, muss aufzählen), chain = Wortkette (Sieger wirft), est = Schätzfrage (wer am nächsten liegt, wirft),
@@ -354,11 +366,16 @@ function memoColors() {
   }
   return ['#4a90d9', '#4a9bd0', '#5a86dd', '#5c9ee6'];
 }
+function pickKind() {
+  const kinds = Object.keys(RULES.mix); let x = Math.random() * kinds.reduce((t, k) => t + RULES.mix[k], 0);
+  for (const k of kinds) { x -= RULES.mix[k]; if (x < 0) return k; }
+  return kinds[0];
+}
 function pickQuestion() {
   const S = ses.S, H = ses.H;
   // Erst die Fragenart nach Gewicht auslosen, dann daraus eine Frage, die auf diesem Gerät noch nicht dran war
-  const kinds = Object.keys(RULES.mix); let x = Math.random() * kinds.reduce((t, k) => t + RULES.mix[k], 0), kind = kinds[0];
-  for (const k of kinds) { x -= RULES.mix[k]; if (x < 0) { kind = k; break; } }
+  // Die Fragenart gilt für die ganze Runde: Alle bekommen dieselbe Art, nur eine andere Frage
+  const kind = H.rkind || pickKind(); H.qid = null;
   S.qa = -1; S.arr = null;
   if (kind === 'tf') {
     // Drei Aussagen: jede wahr oder falsch, alle drei müssen stimmen
@@ -368,7 +385,7 @@ function pickQuestion() {
   }
   if (kind === 'word') {
     // Buchstabensalat: Buchstaben mischen, bis sie nicht schon richtig liegen. Gewertet wird wie beim Flaggen-Puzzle.
-    const q = draw(WOERTER, 'q-word'), L = Array.from(q.w); let o; do { o = L.map((_, k) => k).sort(() => Math.random() - 0.5); } while (o.every((k, j) => L[k] === L[j]));
+    const q = draw(WOERTER, 'q-word'), L = Array.from(q.w); H.qid = lastDraw; let o; do { o = L.map((_, k) => k).sort(() => Math.random() - 0.5); } while (o.every((k, j) => L[k] === L[j]));
     H.qr = L; S.q = { t: 'flag', f: 'Buchstabensalat: ' + q.k, dir: 't', parts: o.map(k => L[k]) }; S.arr = L.map((_, k) => k);
     return;
   }
@@ -384,7 +401,7 @@ function pickQuestion() {
     H.qr = o.indexOf(0); S.q = { t: 'memo', f: 'Merk dir diese Farbe. Welche war es?', col: cols[0], a: o.map(k => cols[k]) };
     return;
   }
-  const q = draw(LISTS[kind], 'q-' + kind);
+  const q = draw(LISTS[kind], 'q-' + kind); H.qid = lastDraw;
   if (kind === 'flag' || kind === 'brand') {
     // Teile mischen, bis sie nicht schon richtig liegen
     const n = q.c.length; let o; do { o = q.c.map((_, k) => k).sort(() => Math.random() - 0.5); } while (o.every((k, j) => q.c[k] === q.c[j]));
@@ -420,7 +437,7 @@ function hostTick() {
       S.p.forEach(p => { if (p.bet == null) { p.bet = Math.min(RULES.minBet, p.sc); p.sc -= p.bet; } });
       // Reihenfolge: jede Runde fängt ein anderer an
       const ids = S.p.filter(p => !p.out).map(p => p.id), k = ids.length ? (S.r - 1) % ids.length : 0;
-      S.order = ids.slice(k).concat(ids.slice(0, k)); S.ti = -1; nextTurn();
+      S.order = ids.slice(k).concat(ids.slice(0, k)); S.ti = -1; H.rkind = pickKind(); nextTurn();
     }
   } else if (S.ph === 'quiz') {
     if (over || !tp || tp.ad) {
@@ -428,7 +445,7 @@ function hostTick() {
       // Flagge: Läuft die Zeit ab, zählt die Anordnung, die gerade liegt
       S.qa = H.qr; S.pick = tp && H.ans[tp.id] != null ? H.ans[tp.id] : fl && isPerm(S.arr) ? S.arr : sz && typeof S.arr === 'number' ? S.arr : -1;
       // Größenvergleich als Einzelfrage (derzeit nicht im Mix): richtig ist, wer höchstens ein Drittel danebenliegt
-      if (tp) { tp.ok = tf ? Array.isArray(S.pick) && S.pick.every((v, j) => v === H.qr[j]) : fl ? isPerm(S.pick) && S.pick.every((k, j) => S.q.parts[k] === H.qr[j]) : sz ? S.pick > 0 && Math.abs(Math.log(S.pick / H.qr)) <= Math.log(RULES.sizeTol) : S.pick === H.qr; if (!tp.ok) settleTurn(tp); }
+      if (tp) { tp.ok = tf ? Array.isArray(S.pick) && S.pick.every((v, j) => v === H.qr[j]) : fl ? isPerm(S.pick) && S.pick.every((k, j) => S.q.parts[k] === H.qr[j]) : sz ? S.pick > 0 && Math.abs(Math.log(S.pick / H.qr)) <= Math.log(RULES.sizeTol) : S.pick === H.qr; if (!tp.ok) settleTurn(tp); if (H.qid) qstat(H.qid, tp.ok); }
       setPhase('reveal', 3500);
     }
   } else if (S.ph === 'reveal') {

@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261220-2034';
-import { NAME, GAME_IDS } from './config.js?v=261220-2034';
-import { VERSION } from './version.js?v=261220-2034';
-import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-2034';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-2034';
-import { GAMES } from './games/index.js?v=261220-2034';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-2034';
-import { recordThrow } from './stats.js?v=261220-2034';
-import { ui, bindUI } from './ui.js?v=261220-2034';
+import { $, store } from './util.js?v=261220-2043';
+import { NAME, GAME_IDS } from './config.js?v=261220-2043';
+import { VERSION } from './version.js?v=261220-2043';
+import { audio, sfx, toggleMute, buzz } from './audio.js?v=261220-2043';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261220-2043';
+import { GAMES } from './games/index.js?v=261220-2043';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261220-2043';
+import { recordThrow } from './stats.js?v=261220-2043';
+import { ui, bindUI } from './ui.js?v=261220-2043';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -83,7 +83,7 @@ function frame(t) {
   acc += dt * (fx.slow > 0 ? 0.3 : 1); fx.slow = Math.max(0, fx.slow - dt);
   fit(); useGame(wantGame());
   const S = ses.S, inGame = ses.mode === 'game' && S, pr = ses.mode === 'practice';
-  const idle = ses.mode === 'home' || ses.mode === 'pick' || ses.mode === 'stats';
+  const idle = ses.mode !== 'game' && ses.mode !== 'practice';
   const live = pr || (inGame && S.ph === 'throw'), ready = inGame && (S.ph === 'ready' || S.ph === 'tres');
   game.setLevel(pr ? 1 + Math.max(0, prac.streak - 2) * 0.5 : (live || ready) ? lvlNow(S) : idle ? 1 : 0);
   if (!live && !ready) game.clearReplays();
