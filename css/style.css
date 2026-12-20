@@ -255,3 +255,7 @@ select.field{font-size:15px;padding:11px 8px}
 .ptile.neg .st{color:#ff8fb8;border-color:#ff8fb8}
 .ptile.out{opacity:.5}
 .ptile .st:empty{visibility:hidden}
+/* Wo liegt das? */
+.mapcv{flex:0 0 auto;align-self:center;display:block;height:auto;width:auto;max-width:100%;max-height:44vh;background:var(--wall2);border:2px solid var(--cyan);image-rendering:pixelated}
+.mapcv.live{touch-action:none;cursor:crosshair;border-color:var(--go)}
+.mapcv.res{max-height:33vh}

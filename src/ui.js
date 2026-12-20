@@ -1,13 +1,14 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261220-2059';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-2059';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, questionStats } from './session.js?v=261220-2059';
-import { RULES, GAME_IDS } from './config.js?v=261220-2059';
-import { GAMES, SOON } from './games/index.js?v=261220-2059';
-import { OBJ, drawObj } from './sketch.js?v=261220-2059';
-import { PUZZLE } from '../data/puzzle.js?v=261220-2059';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-2059';
-import { confettiRain, fx } from './stage.js?v=261220-2059';
+import { $, h, clamp, store } from './util.js?v=261220-2112';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261220-2112';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261220-2112';
+import { RULES, GAME_IDS } from './config.js?v=261220-2112';
+import { GAMES, SOON } from './games/index.js?v=261220-2112';
+import { OBJ, drawObj } from './sketch.js?v=261220-2112';
+import { PUZZLE } from '../data/puzzle.js?v=261220-2112';
+import { GRENZE } from '../data/orte.js?v=261220-2112';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261220-2112';
+import { confettiRain, fx } from './stage.js?v=261220-2112';
 
 let prac = null;
 let ctx = {};
@@ -49,7 +50,7 @@ function scoreTable() {
   }, 1500);
   return ul;
 }
-const KINDS = { call: 'Ansage', chain: 'Wortkette', est: 'Schätzfrage', order: 'Reihenfolge', stop: 'Stoppuhr', puzzle: 'Puzzle', size: 'Größenvergleich', bet: 'Wettduell' };
+const KINDS = { call: 'Ansage', chain: 'Wortkette', est: 'Schätzfrage', order: 'Reihenfolge', stop: 'Stoppuhr', puzzle: 'Puzzle', size: 'Größenvergleich', bet: 'Wettduell', map: 'Wo liegt das?' };
 function ranking(showGain, crown, moves) {
   const S = ses.S, ul = h('ol', 'plist'), unit = isCoins() ? ' C' : ' P';
   S.p.slice().sort((a, b) => b.sc - a.sc).forEach((p, i) => {
@@ -161,6 +162,47 @@ const secs = ms => (ms >= 0 ? '+' : '−') + (Math.abs(ms) / 1000).toFixed(2).re
 // u = Höhe rechts geteilt durch Höhe links. truth = echtes Verhältnis (nur bei der Auflösung).
 let szVal = 1, szKey = '', szSent = 0;
 const meters = h_ => (h_ < 10 ? String(h_).replace('.', ',') : Math.round(h_)) + ' m';
+// Deutschlandkarte in Pixeln. o.pin: eigener Tipp, o.onPin: Karte ist antippbar, o.ans: Lösung, o.pins: alle Tipps mit Namen
+const MAP = { lo0: 5.5, la0: 55.2, kx: 0.63, cols: 40, rows: 52, cell: 0 };
+MAP.w = (15.4 - MAP.lo0) * MAP.kx; MAP.h = MAP.la0 - 47.0;
+let mapGrid = null, mapVal = null, mapKey = '';
+function landGrid() {
+  if (mapGrid) return mapGrid;
+  const inside = (lo, la) => { let c = false; for (let i = 0, j = GRENZE.length - 1; i < GRENZE.length; j = i++) { const [x1, y1] = GRENZE[i], [x2, y2] = GRENZE[j]; if ((y1 > la) !== (y2 > la) && lo < (x2 - x1) * (la - y1) / (y2 - y1) + x1) c = !c; } return c; };
+  mapGrid = [];
+  for (let r = 0; r < MAP.rows; r++) { const row = []; for (let c = 0; c < MAP.cols; c++) row.push(inside(MAP.lo0 + (c + 0.5) / MAP.cols * MAP.w / MAP.kx, MAP.la0 - (r + 0.5) / MAP.rows * MAP.h)); mapGrid.push(row); }
+  return mapGrid;
+}
+function mapCanvas(o) {
+  const cv = document.createElement('canvas'), CS = 12, W = MAP.cols * CS, H = MAP.rows * CS; cv.width = W; cv.height = H; cv.className = 'mapcv' + (o.onPin ? ' live' : '') + (o.ans ? ' res' : '');
+  const g = cv.getContext('2d'), grid = landGrid(), X = lo => (lo - MAP.lo0) * MAP.kx / MAP.w * W, Y = la => (MAP.la0 - la) / MAP.h * H;
+  const dot = (lo, la, fill, edge, r) => { const x = Math.round(X(lo)), y = Math.round(Y(la)); g.fillStyle = edge; g.fillRect(x - r - 3, y - r - 3, 2 * r + 6, 2 * r + 6); g.fillStyle = fill; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
+  const paint = pin => {
+    g.clearRect(0, 0, W, H);
+    for (let r = 0; r < MAP.rows; r++) for (let c = 0; c < MAP.cols; c++) if (grid[r][c]) {
+      const edge = !(grid[r - 1] && grid[r - 1][c]) || !(grid[r + 1] && grid[r + 1][c]) || !grid[r][c - 1] || !grid[r][c + 1];
+      g.fillStyle = edge ? '#2de2e6' : (r + c) % 2 ? '#2a2466' : '#2e2870'; g.fillRect(c * CS, r * CS, CS, CS);
+    }
+    if (o.ans) {
+      (o.pins || []).forEach(q => { if (q.win) { g.strokeStyle = '#f9f871'; g.lineWidth = 3; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(X(q.lo), Y(q.la)); g.lineTo(X(o.ans.lo), Y(o.ans.la)); g.stroke(); g.setLineDash([]); } });
+      (o.pins || []).forEach(q => {
+        dot(q.lo, q.la, q.me ? '#f9f871' : '#f4f1ff', '#0d0b1e', 6);
+        g.font = '700 20px Rubik, system-ui, sans-serif'; g.textBaseline = 'middle'; const tw = g.measureText(q.n).width, x = X(q.lo) + 14 + tw > W ? X(q.lo) - 14 - tw : X(q.lo) + 14;
+        g.fillStyle = 'rgba(13,11,30,.8)'; g.fillRect(x - 3, Y(q.la) - 13, tw + 6, 26); g.fillStyle = q.me ? '#f9f871' : '#f4f1ff'; g.fillText(q.n, x, Y(q.la) + 1);
+      });
+      dot(o.ans.lo, o.ans.la, '#ff2e88', '#f9f871', 8);
+    } else if (pin) dot(pin.lo, pin.la, '#f9f871', '#ff2e88', 7);
+  };
+  paint(o.pin);
+  if (o.onPin) {
+    let down = false;
+    const set = e => { const r = cv.getBoundingClientRect(), lo = MAP.lo0 + clamp((e.clientX - r.left) / r.width, 0, 1) * MAP.w / MAP.kx, la = MAP.la0 - clamp((e.clientY - r.top) / r.height, 0, 1) * MAP.h; paint({ lo, la }); o.onPin(lo, la); };
+    cv.onpointerdown = e => { down = true; try { cv.setPointerCapture(e.pointerId); } catch (_) {} audio(); buzz(10); set(e); };
+    cv.onpointermove = e => { if (down) set(e); };
+    cv.onpointerup = cv.onpointercancel = () => { down = false; };
+  }
+  return cv;
+}
 function sizeCanvas(a, b, u, o) {
   const c = document.createElement('canvas'), W = 320, H = 250, D = 2, base = 222, HA = 70; c.width = W * D; c.height = H * D; c.className = 'szcv' + (o.live ? ' live' : '');
   const g = c.getContext('2d');
@@ -271,6 +313,11 @@ function buildGBid(kids, p) {
   if (g.kind === 'puzzle') {
     kids.push(h('p', null, 'Gleich setzt ihr ein Bild aus ' + (g.pz.c * g.pz.r) + ' Teilen zusammen. Wer zuerst fertig ist, darf um seinen Einsatz werfen.'));
     machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg. Wird keiner fertig, gibt es die Einsätze zurück.');
+    return;
+  }
+  if (g.kind === 'map') {
+    kids.push(h('p', null, 'Gleich tippt ihr auf der Deutschlandkarte, wo ein Ort liegt. Wer am nächsten dran ist, darf um seinen Einsatz werfen.'));
+    machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg.');
     return;
   }
   if (g.kind === 'size') {
@@ -386,6 +433,16 @@ function buildGroup(kids, p) {
     betBuilt = ses.my.k;
     return;
   }
+  if (S.ph === 'gsz' && g.kind === 'map') {
+    kids.push(h('div', 'turnbar all', 'Wo liegt das?'), h('h3', 'q', g.q || ''));
+    if (!p || p.out) { kids.push(mapCanvas({}), h('p', null, 'Du schaust zu.')); return; }
+    if (ses.my.sz != null || p.gv) { kids.push(mapCanvas({ pin: typeof ses.my.sz === 'object' ? ses.my.sz : null }), h('p', null, 'Abgegeben. Warte auf die anderen …')); return; }
+    if (mapKey !== ses.my.k) { mapKey = ses.my.k; mapVal = null; }
+    const done = btn('Fertig', '', () => { if (!mapVal) return; sfx.go(); sendPin(mapVal.lo, mapVal.la); }); done.disabled = !mapVal;
+    kids.push(mapCanvas({ pin: mapVal, onPin: (lo, la) => { mapVal = { lo, la }; done.disabled = false; } }), h('p', 'small', 'Tipp auf die Karte. Du kannst den Punkt noch verschieben.'), done);
+    betBuilt = ses.my.k;
+    return;
+  }
   if (S.ph === 'gsz') {
     kids.push(h('div', 'turnbar all', 'Größenvergleich'), h('h3', 'q', g.q || ''));
     if (!p || p.out) { kids.push(sizeCanvas(g.sz.a, g.sz.b, 1, {}), h('p', null, 'Du schaust zu.')); return; }
@@ -410,12 +467,16 @@ function buildGroup(kids, p) {
     betBuilt = ses.my.k;
     return;
   }
-  if (S.ph === 'gres' && (g.kind === 'order' || g.kind === 'stop' || g.kind === 'puzzle' || g.kind === 'size')) {
+  if (S.ph === 'gres' && (g.kind === 'order' || g.kind === 'stop' || g.kind === 'puzzle' || g.kind === 'size' || g.kind === 'map')) {
     const w = g.who ? S.p.find(x => x.id === g.who) : null, mineW = g.who === me.id, ul = h('ul', 'plist'), list = S.p.filter(x => !x.out);
     kids.push(w ? turnBar() : h('div', 'turnbar all', g.topic)); if (w) kids.push(winBox(w, (mineW ? 'gewinnst' : 'gewinnt') + ' die Runde'));
     if (g.kind === 'order') {
       kids.push(h('h2', null, 'Richtige Reihenfolge'), h('p', null, (g.ans || []).map((t, i) => (i + 1) + '. ' + t).join('  ·  ')));
       list.forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am schnellsten' : '')), h('span', 'pt', x.call === 1 ? 'richtig' : x.call === 0 ? 'falsch' : '–')])));
+    } else if (g.kind === 'map') {
+      const nameOf = id => { const x = S.p.find(y => y.id === id); return x ? x.n : '?'; };
+      kids.push(h('h3', 'q', g.q || ''), mapCanvas({ ans: g.ans, pins: (g.pins || []).map(q => ({ lo: q.lo, la: q.la, n: nameOf(q.id), me: q.id === me.id, win: q.id === g.who })) }));
+      list.sort((a, b) => (a.call == null ? 1e9 : a.call) - (b.call == null ? 1e9 : b.call)).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am nächsten' : '')), h('span', 'pt', x.call == null ? '–' : x.call + ' km')])));
     } else if (g.kind === 'size') {
       const off = x => x.call == null ? 1e9 : Math.abs(Math.log(x.call / g.ans)), pct = x => { const d = Math.round((x.call / g.ans - 1) * 100); return (d >= 0 ? '+' : '−') + Math.abs(d) + ' %'; };
       kids.push(sizeCanvas(g.sz.a, g.sz.b, w ? w.call : 1, { truth: g.ans, showPick: !!w }));
@@ -775,7 +836,7 @@ export function ui() {
   sync();
   const S = ses.S, T = ses.T, p = mine();
   const phKey = S ? S.m + ':' + S.r + ':' + S.ph + ':' + (S.turn || '') : '';
-  if (phKey !== lastPh) { lastPh = phKey; if (S) onPhase(S, p); }
+  if (phKey !== lastPh) { lastPh = phKey; betBuilt = ''; if (S) onPhase(S, p); } // neue Phase: Die Karte darf wieder neu gebaut werden, auch wenn jemand die Setzzeit hat ablaufen lassen
   $('hcode').textContent = ses.code.toUpperCase();
   // Phasenanzeige unter der Leiste
   const w = whereAmI(S), sk = w ? w.part + w.step : '', st = $('steps');
@@ -846,7 +907,8 @@ export function ui() {
   const tying = !!S && S.ph === 'gtie' && !!S.g && !!S.g.tie && S.g.tie.includes(me.id) && !!p && !p.gt && !(ses.my.tie && ses.my.tie.k === S.g.tr);
   if (tying && gCall && ses.deadline - Date.now() < 700) placeTie(gCall); // Zeit um: eingestellte Zahl zählt
   const guessing = !!S && !!p && !p.out && !p.gv && ((S.ph === 'gest' && ses.my.est == null) || (S.ph === 'gord' && ses.my.ord == null) || (S.ph === 'gstop' && ses.my.stop == null) || (S.ph === 'gpuz' && ses.my.pz == null) || (S.ph === 'gsz' && ses.my.sz == null));
-  if (guessing && S.ph === 'gsz' && ses.deadline - Date.now() < 700) sendSize(szVal); // Zeit um: aktuelle Größe zählt
+  if (guessing && S.ph === 'gsz' && S.g && S.g.kind === 'map') { if (mapVal && ses.deadline - Date.now() < 700) sendPin(mapVal.lo, mapVal.la); } // Zeit um: der gesetzte Punkt zählt
+  else if (guessing && S.ph === 'gsz' && ses.deadline - Date.now() < 700) sendSize(szVal); // Zeit um: aktuelle Größe zählt
   const asking = !!S && S.ph === 'dask' && !!S.du && S.du.a === me.id && ses.my.du == null;
   if (key !== lastKey) { if ((betting || tying || asking || guessing) && betBuilt === ses.my.k) return; lastKey = key; if (!thr) build(); }
 }
