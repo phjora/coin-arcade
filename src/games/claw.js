@@ -1,9 +1,9 @@
 // Greifautomat: Der Greifer fährt gleichmäßig hin und her. Ein Tipp stoppt ihn, dann senkt er sich und packt zu.
 // Nichts ist gewürfelt: Ob der Greifer hält, hängt allein davon ab, wie mittig er über dem Preis steht.
 // Der Stern ist klein und verdoppelt, die Kugeln sind groß und geben den Einsatz zurück.
-import { clamp, seeded } from '../util.js?v=261221-2228';
-import { sfx, buzz } from '../audio.js?v=261221-2228';
-import { cx, fx, pop, burst, pdisc, DT, DISP } from '../stage.js?v=261221-2228';
+import { clamp, seeded } from '../util.js?v=261221-2238';
+import { sfx, buzz } from '../audio.js?v=261221-2238';
+import { cx, fx, pop, burst, pdisc, DT, DISP } from '../stage.js?v=261221-2238';
 
 // Kasten, Schiene, Boden und der Fahrweg des Greifers
 const L = 9, R = 91, YR = 33, YF = 133, XA = 16, XB = 84, REST = 15, SLOTS = [20, 35, 50, 65, 80];
@@ -105,7 +105,6 @@ export const claw_ = {
     R_(L, YR - 9, R - L, YF - YR + 17, '#05040d');
     cx.strokeStyle = fc; cx.lineWidth = 1.2; cx.strokeRect(L, YR - 9, R - L, YF - YR + 17);
     R_(L + 2, YR - 2, R - L - 4, 1.6, '#4b4780'); R_(L + 0.6, YF, R - L - 1.2, 7.4, '#1b1838'); R_(L + 0.6, YF, R - L - 1.2, 0.9, '#2de2e6');
-    cx.fillStyle = '#f9f871'; cx.font = '400 2.4px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('GREIFER', 50, YF + 4.4);
     // Greifer: wo steht er, wie tief hängt er, wie weit ist er offen
     let x = restX, len = REST, open = 1;
     if (run) x = xNow();
@@ -132,6 +131,8 @@ export const claw_ = {
         for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r * 0.3 : r * 0.68; cx[k ? 'lineTo' : 'moveTo'](px + Math.cos(a) * q, py + Math.sin(a) * q); }
         cx.closePath(); cx.fill();
       } else { pdisc(px, py, r, '#ff2e88'); pdisc(px, py, r * 0.62, '#ff6aa8'); pdisc(px - r * 0.32, py - r * 0.34, r * 0.24, '#ffffff'); }
+      // Wert steht am Preis: unter den liegenden, neben dem gehaltenen
+      if (py > YF - r - 0.5) { cx.fillStyle = star ? '#f9f871' : '#ff8fb8'; cx.font = '400 2.6px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(o.coins ? (star ? '×2' : '×1') : (star ? '+3' : '+1'), px, YF + 4.2); }
     });
     // Lot: zeigt, wohin der Greifer fällt
     if (run) { cx.strokeStyle = 'rgba(244,241,255,.35)'; cx.lineWidth = 0.4; cx.setLineDash([1.4, 1.6]); cx.beginPath(); cx.moveTo(x, hy + 7); cx.lineTo(x, YF); cx.stroke(); cx.setLineDash([]); }
@@ -143,7 +144,11 @@ export const claw_ = {
     cx.strokeStyle = au ? '#f9f871' : '#2de2e6'; cx.lineWidth = 1.3; cx.lineCap = 'round'; cx.lineJoin = 'round';
     [-1, 1].forEach(s => { cx.beginPath(); cx.moveTo(x + s * 1.4, hy + 1); cx.lineTo(x + s * (sp + 1.6), hy + 4.6); cx.lineTo(x + s * sp * 0.72, hy + 10.5); cx.stroke(); });
     cx.lineCap = 'butt';
-    if (run && !hinted) { const a = 0.6 + 0.4 * Math.sin(performance.now() / 250); cx.globalAlpha = a; cx.fillStyle = '#2de2e6'; cx.font = '400 3.2px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText('TIPP, WENN DER GREIFER', 50, 150); cx.fillText('ÜBER EINEM PREIS STEHT', 50, 155.5); cx.globalAlpha = 1; }
+    // Legende unter dem Kasten: was Stern und Kugel wert sind
+    cx.font = '400 3px ' + DISP; cx.textBaseline = 'middle'; cx.textAlign = 'left';
+    pdisc(17, 146.5, 2.4, '#f9f871'); cx.fillStyle = '#f9f871'; cx.fillText(o.coins ? 'STERN ×2' : 'STERN +3', 21.5, 146.8);
+    pdisc(57, 146.5, 2.4, '#ff2e88'); cx.fillStyle = '#ff8fb8'; cx.fillText(o.coins ? 'KUGEL ×1' : 'KUGEL +1', 61.5, 146.8);
+    if (run && !hinted) { const a = 0.6 + 0.4 * Math.sin(performance.now() / 250); cx.globalAlpha = a; cx.fillStyle = '#2de2e6'; cx.font = '400 3.2px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText('TIPP, WENN DER GREIFER', 50, 153); cx.fillText('ÜBER EINEM PREIS STEHT', 50, 157.5); cx.globalAlpha = 1; }
     const left = o.reserve | 0;
     for (let i = 0; i < left; i++) { cx.fillStyle = o.reserveGold && i === left - 1 ? '#f9f871' : '#ff7a1a'; cx.fillRect(8 + i * 7, 157, 5, 2); }
     if (labelT > 0 && label) { cx.font = '700 5.2px Rubik,system-ui,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; const tw = cx.measureText(label + ' greift zu').width + 6; cx.fillStyle = '#05040d'; cx.fillRect(50 - tw / 2, 5, tw, 8); cx.fillStyle = '#f4f1ff'; cx.fillText(label + ' greift zu', 50, 10.8); }

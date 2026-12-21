@@ -23,11 +23,14 @@ export const ORTE = [
   { f: 'Wo liegt Flensburg?', la: 54.78, lo: 9.44 }, { f: 'Wo liegt Trier?', la: 49.75, lo: 6.64 }, { f: 'Wo liegt Chemnitz?', la: 50.83, lo: 12.92 },
   { f: 'Wo liegt Augsburg?', la: 48.37, lo: 10.90 }, { f: 'Wo liegt Karlsruhe?', la: 49.01, lo: 8.40 }, { f: 'Wo liegt Bielefeld?', la: 52.02, lo: 8.53 },
   { f: 'Wo liegt Lübeck?', la: 53.87, lo: 10.69 }, { f: 'Wo liegt Schwerin?', la: 53.63, lo: 11.41 }, { f: 'Wo liegt Potsdam?', la: 52.40, lo: 13.06 },
-  { f: 'Wo liegt Mainz?', la: 50.00, lo: 8.27 }, { f: 'Wo liegt Wolfsburg?', la: 52.42, lo: 10.79 }, { f: 'Wo liegt Görlitz?', la: 51.15, lo: 14.99 },
-  { f: 'Wo liegt Cottbus?', la: 51.76, lo: 14.33 }, { f: 'Wo liegt Ulm?', la: 48.40, lo: 9.99 }, { f: 'Wo liegt Göttingen?', la: 51.53, lo: 9.93 },
-  { f: 'Wo liegt Oldenburg?', la: 53.14, lo: 8.21 }, { f: 'Wo liegt Koblenz?', la: 50.36, lo: 7.59 }, { f: 'Wo liegt Bayreuth?', la: 49.95, lo: 11.58 },
-  { f: 'Wo liegt Jena?', la: 50.93, lo: 11.59 }, { f: 'Wo liegt Cuxhaven?', la: 53.87, lo: 8.70 }, { f: 'Wo liegt Garmisch-Partenkirchen?', la: 47.49, lo: 11.10 },
-  { f: 'Wo steht die Zugspitze?', la: 47.42, lo: 10.99 }, { f: 'Wo steht der Brocken?', la: 51.80, lo: 10.62 }, { f: 'Wo steht Schloss Neuschwanstein?', la: 47.56, lo: 10.75 },
-  { f: 'Wo liegt die Loreley?', la: 50.14, lo: 7.73 }, { f: 'Wo liegt Kap Arkona auf Rügen?', la: 54.68, lo: 13.43 }, { f: 'Wo liegt Wacken?', la: 54.02, lo: 9.38 },
-  { f: 'Wo liegt der Nürburgring?', la: 50.33, lo: 6.95 }, { f: 'Wo liegt der Europa-Park?', la: 48.27, lo: 7.72 }
+  { f: 'Wo liegt Mainz?', la: 50.00, lo: 8.27 }, { f: 'Wo liegt Wolfsburg?', la: 52.42, lo: 10.79 }, 
+  { f: 'Wo liegt Ulm?', la: 48.40, lo: 9.99 }, { f: 'Wo liegt Göttingen?', la: 51.53, lo: 9.93 },
+  { f: 'Wo liegt Koblenz?', la: 50.36, lo: 7.59 }, 
+  { f: 'Wo liegt Garmisch-Partenkirchen?', la: 47.49, lo: 11.10 },
+  { f: 'Wo steht die Zugspitze?', la: 47.42, lo: 10.99 }, { f: 'Wo steht Schloss Neuschwanstein?', la: 47.56, lo: 10.75 },
+  { f: 'Wo liegt der Nürburgring?', la: 50.33, lo: 6.95 }, { f: 'Wo liegt der Europa-Park?', la: 48.27, lo: 7.72 },
+  // Nur Orte, die man kennt: unbekannte Berge, Felsen und Kleinstädte sind raus
+  { f: 'Wo liegt Bonn?', la: 50.73, lo: 7.10 }, { f: 'Wo liegt Essen?', la: 51.46, lo: 7.01 }, { f: 'Wo liegt Mannheim?', la: 49.49, lo: 8.47 },
+  { f: 'Wo liegt Ingolstadt?', la: 48.77, lo: 11.42 }, { f: 'Wo liegt die Insel Sylt?', la: 54.90, lo: 8.33 }, { f: 'Wo liegt die Insel Rügen?', la: 54.42, lo: 13.40 },
+  { f: 'Wo liegt der Bodensee?', la: 47.60, lo: 9.40 }
 ];

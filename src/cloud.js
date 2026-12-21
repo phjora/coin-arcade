@@ -1,10 +1,10 @@
 // Statistik in der Cloud: Name plus vierstellige PIN ergeben einen Schlüssel, unter dem Statistik, Trainingsrekorde und
 // Fragen-Auswertung liegen. So überlebt alles einen geleerten Browser und lässt sich auf einem anderen Gerät zurückholen.
 // Abgleich heißt: laden, mit dem Stand auf dem Gerät zusammenführen (jeweils der höhere Zähler), zurückschreiben.
-import { store } from './util.js?v=261221-2228';
-import { GAME_IDS } from './config.js?v=261221-2228';
-import { rpc, netKind } from './transport.js?v=261221-2228';
-import { stats, writeStats, statHook } from './stats.js?v=261221-2228';
+import { store } from './util.js?v=261221-2238';
+import { GAME_IDS } from './config.js?v=261221-2238';
+import { rpc, netKind } from './transport.js?v=261221-2238';
+import { stats, writeStats, statHook } from './stats.js?v=261221-2238';
 
 export const cloudOk = netKind === 'supabase' && !!(window.crypto && crypto.subtle);
 export function cloudLink() { try { const l = JSON.parse(store('co-cloud') || 'null'); return l && /^[0-9a-f]{64}$/.test(l.key) ? l : null; } catch (e) { return null; } }

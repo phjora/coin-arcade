@@ -1,24 +1,24 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-2228';
-import { connect, netKind } from './transport.js?v=261221-2228';
-import { RULES, GAME_IDS } from './config.js?v=261221-2228';
-import { FRAGEN } from '../data/fragen.js?v=261221-2228';
-import { EMOJI } from '../data/emoji.js?v=261221-2228';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-2228';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-2228';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-2228';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-2228';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-2228';
-import { PUZZLE } from '../data/puzzle.js?v=261221-2228';
-import { MARKEN } from '../data/marken.js?v=261221-2228';
-import { OBJ, sizePair } from './sketch.js?v=261221-2228';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-2228';
-import { WOERTER } from '../data/woerter.js?v=261221-2228';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-2228';
-import { ORTE } from '../data/orte.js?v=261221-2228';
-import { LAENDER } from '../data/europa.js?v=261221-2228';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-2228';
+import { store, tab, clamp } from './util.js?v=261221-2238';
+import { connect, netKind } from './transport.js?v=261221-2238';
+import { RULES, GAME_IDS } from './config.js?v=261221-2238';
+import { FRAGEN } from '../data/fragen.js?v=261221-2238';
+import { EMOJI } from '../data/emoji.js?v=261221-2238';
+import { ANSAGEN } from '../data/ansagen.js?v=261221-2238';
+import { WORTKETTE } from '../data/wortkette.js?v=261221-2238';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261221-2238';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-2238';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-2238';
+import { PUZZLE } from '../data/puzzle.js?v=261221-2238';
+import { MARKEN } from '../data/marken.js?v=261221-2238';
+import { OBJ, sizePair } from './sketch.js?v=261221-2238';
+import { AUSSAGEN } from '../data/aussagen.js?v=261221-2238';
+import { WOERTER } from '../data/woerter.js?v=261221-2238';
+import { FLAGGEN } from '../data/flaggen.js?v=261221-2238';
+import { ORTE } from '../data/orte.js?v=261221-2238';
+import { LAENDER } from '../data/europa.js?v=261221-2238';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261221-2238';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -211,8 +211,16 @@ function beginBet() {
 // Duell: In der zweiten Hälfte darf ein weit Abgeschlagener den Ersten herausfordern. Wer weniger als die Hälfte
 // der Coins des Ersten hat, kommt in die Verlosung, jeder höchstens einmal pro Partie. Der Herausforderer bestimmt
 // den Einsatz (höchstens so viel, wie beide haben). Je 3 Würfe, wer mehr trifft, bekommt den Einsatz des anderen.
+// Wann gibt es Duell und Aufholwürfe? Immer in der zweiten Hälfte. Schon ab Runde 2, wenn der Letzte fast am Ende ist:
+// höchstens ein Drittel der Startcoins oder höchstens ein Drittel dessen, was der Führende hat.
+function bonusTime() {
+  const S = ses.S; if (S.r > Math.ceil(S.n / 2)) return true; if (S.r < 2) return false;
+  const alive = S.p.filter(p => !p.out).sort((a, b) => a.sc - b.sc); if (alive.length < 2) return false;
+  const last = alive[0], lead = alive[alive.length - 1];
+  return last.sc * 3 <= S.start || last.sc * 3 <= lead.sc;
+}
 function startDuel() {
-  const S = ses.S, H = ses.H; if (!RULES.duel || S.r <= Math.ceil(S.n / 2)) return false;
+  const S = ses.S, H = ses.H; if (!RULES.duel || !bonusTime()) return false;
   const alive = S.p.filter(p => !p.out).sort((a, b) => b.sc - a.sc); if (alive.length < 2 || alive[0].sc === alive[1].sc) return false;
   if (!H.dueled) H.dueled = [];
   const lead = alive[0], cand = alive.slice(1).filter(p => p.sc * 2 < lead.sc && !H.dueled.includes(p.id));
@@ -224,7 +232,7 @@ function startDuel() {
 // Aufholwürfe: In der zweiten Hälfte bekommt der Letzte vor der Runde 3 Würfe geschenkt (keine Abfrage, kein Einsatz).
 // Preis = ein Viertel des Rückstands auf den Vorletzten (mindestens 1). Jeder Treffer zahlt den Preis einmal aus.
 function startCatch() {
-  const S = ses.S; if (!RULES.catchup || S.r <= Math.ceil(S.n / 2)) return false;
+  const S = ses.S; if (!RULES.catchup || !bonusTime()) return false;
   const alive = S.p.filter(p => !p.out).sort((a, b) => a.sc - b.sc); if (alive.length < 2) return false;
   const last = alive[0], gap = alive[1].sc - last.sc; if (gap <= 0) return false;
   S.cu = { who: last.id, price: Math.max(1, Math.ceil(gap / 4)), st: 'ask', hits: 0 };
