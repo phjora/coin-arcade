@@ -1,6 +1,6 @@
 // Bühne: Leinwand, fester virtueller Platz 100 x 160, gemeinsame Kulisse und Effekte für alle Minispiele.
-import { $, clamp } from './util.js?v=261221-1349';
-import { NAME } from './config.js?v=261221-1349';
+import { $, clamp } from './util.js?v=261221-1526';
+import { NAME } from './config.js?v=261221-1526';
 
 export const VW = 100, VH = 160, DT = 1 / 120;
 export const DISP = '"Press Start 2P","Courier New",monospace';
@@ -51,15 +51,15 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(paintBg);
 
 // Pixelscheibe: Kreis aus Zeilen der Höhe u, damit runde Dinge eckig wie Pixelgrafik aussehen
 export function pdisc(x, y, r, c, u) {
-  u = u || r / 4; cx.fillStyle = c; const n = Math.max(1, Math.round(r / u));
+  u = u || r / 8; cx.fillStyle = c; const n = Math.max(1, Math.round(r / u));
   for (let j = -n; j < n; j++) { const yy = (j + 0.5) * u, w = Math.round(Math.sqrt(Math.max(0, r * r - yy * yy)) / u) * u; if (w > 0) cx.fillRect(x - w, y + j * u, 2 * w, u + 0.04); }
 }
 // Pixelellipse in drei Stufen (für Schatten), nimmt die gesetzte Füllfarbe
 export function pell(x, y, rx, ry, g) { g = g || cx; const h = ry * 2 / 3; g.fillRect(x - rx * 0.62, y - ry, rx * 1.24, h); g.fillRect(x - rx, y - ry + h, rx * 2, h); g.fillRect(x - rx * 0.62, y - ry + 2 * h, rx * 1.24, h); }
-// Halber Pixelbogen aus Kästchen: sign -1 = obere, 1 = untere Hälfte einer Ellipse. u = Kästchenhöhe
+// Halber Pixelbogen aus Kästchen: sign -1 = obere, 1 = untere Hälfte einer Ellipse. u = Strichstärke, gestuft wird halb so fein
 export function parc(x, y, rx, ry, c, u, sign, g) {
-  g = g || cx; g.fillStyle = c; const n = Math.max(2, Math.round(rx / u)), w = rx / n;
-  for (let i = -n; i < n; i++) { const xm = (i + 0.5) / n, q = Math.round(ry * Math.sqrt(1 - xm * xm) / u) * u * sign; g.fillRect(x + i * w, y + q - u / 2, w + 0.04, u); }
+  g = g || cx; g.fillStyle = c; const s = u / 2, n = Math.max(2, Math.round(rx / s)), w = rx / n;
+  for (let i = -n; i < n; i++) { const xm = (i + 0.5) / n, q = Math.round(ry * Math.sqrt(1 - xm * xm) / s) * s * sign; g.fillRect(x + i * w, y + q - u / 2, w + 0.04, u); }
 }
 // Ring aus einzelnen Kästchen (Goldmarkierung, Zielkreis)
 export function pdots(x, y, rx, c, n, ry) { cx.fillStyle = c; n = n || 12; ry = ry == null ? rx : ry; for (let i = 0; i < n; i++) { const a = i * Math.PI * 2 / n; cx.fillRect(x + Math.cos(a) * rx - 0.5, y + Math.sin(a) * ry - 0.5, 1, 1); } }

@@ -1,23 +1,23 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-1349';
-import { connect, netKind } from './transport.js?v=261221-1349';
-import { RULES, GAME_IDS } from './config.js?v=261221-1349';
-import { FRAGEN } from '../data/fragen.js?v=261221-1349';
-import { EMOJI } from '../data/emoji.js?v=261221-1349';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-1349';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-1349';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1349';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1349';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1349';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1349';
-import { MARKEN } from '../data/marken.js?v=261221-1349';
-import { OBJ, sizePair } from './sketch.js?v=261221-1349';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-1349';
-import { WOERTER } from '../data/woerter.js?v=261221-1349';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-1349';
-import { ORTE } from '../data/orte.js?v=261221-1349';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1349';
+import { store, tab, clamp } from './util.js?v=261221-1526';
+import { connect, netKind } from './transport.js?v=261221-1526';
+import { RULES, GAME_IDS } from './config.js?v=261221-1526';
+import { FRAGEN } from '../data/fragen.js?v=261221-1526';
+import { EMOJI } from '../data/emoji.js?v=261221-1526';
+import { ANSAGEN } from '../data/ansagen.js?v=261221-1526';
+import { WORTKETTE } from '../data/wortkette.js?v=261221-1526';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1526';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1526';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1526';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1526';
+import { MARKEN } from '../data/marken.js?v=261221-1526';
+import { OBJ, sizePair } from './sketch.js?v=261221-1526';
+import { AUSSAGEN } from '../data/aussagen.js?v=261221-1526';
+import { WOERTER } from '../data/woerter.js?v=261221-1526';
+import { FLAGGEN } from '../data/flaggen.js?v=261221-1526';
+import { ORTE } from '../data/orte.js?v=261221-1526';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1526';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -406,9 +406,9 @@ function pickQuestion() {
     return;
   }
   if (kind === 'tf') {
-    // Drei Aussagen: jede wahr oder falsch, alle drei müssen stimmen
-    const three_ = [draw(AUSSAGEN, 'q-tf'), draw(AUSSAGEN, 'q-tf'), draw(AUSSAGEN, 'q-tf')];
-    H.qr = three_.map(x => !!x.w); S.q = { t: 'tf', f: 'Wahr oder falsch? Alle drei müssen stimmen.', st: three_.map(x => x.s) };
+    // Zwei Aussagen: jede wahr oder falsch, beide müssen stimmen (drei waren zu schwer)
+    const two_ = [draw(AUSSAGEN, 'q-tf'), draw(AUSSAGEN, 'q-tf')];
+    H.qr = two_.map(x => !!x.w); S.q = { t: 'tf', f: 'Wahr oder falsch? Beide müssen stimmen.', st: two_.map(x => x.s) };
     return;
   }
   if (kind === 'word') {
@@ -456,7 +456,7 @@ function nextTurn() {
   if (S.ti >= S.order.length) { S.turn = null; toScores(6000); return; }
   S.turn = S.order[S.ti]; S.pick = -1; H.ans = {}; pickQuestion();
   // Aufgaben mit viel Zieherei oder Lesestoff bekommen mehr Zeit
-  setPhase('quiz', (S.q.t === 'tf' || (S.q.parts && S.q.parts.length > 4) ? 32 : RULES.quizSecs) * 1000);
+  setPhase('quiz', (S.q.t === 'tf' ? 26 : S.q.parts && S.q.parts.length > 4 ? 32 : RULES.quizSecs) * 1000);
 }
 function hostTick() {
   const S = ses.S, H = ses.H; if (!S) return; const now = Date.now(), over = now >= H.end, tp = byId(S.turn);

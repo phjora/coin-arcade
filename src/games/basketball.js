@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js?v=261221-1349';
-import { sfx, buzz } from '../audio.js?v=261221-1349';
-import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261221-1349';
+import { clamp } from '../util.js?v=261221-1526';
+import { sfx, buzz } from '../audio.js?v=261221-1526';
+import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261221-1526';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 
@@ -102,11 +102,11 @@ function drawNet(hx) {
   for (let i = 0; i + 2 < NS; i += 2) for (let k = 0; k < NL - 1; k++) { seg(mesh[i * NL + k], mesh[(i + 2) * NL + k + 1]); seg(mesh[(i + 2) * NL + k], mesh[i * NL + k + 1]); }
   for (let k = 0; k < NL - 1; k++) { seg(mesh[k], mesh[k + 1]); seg(mesh[(NS - 1) * NL + k], mesh[(NS - 1) * NL + k + 1]); }
 }
-// Pixelball: 8 Kästchen breit, die Nähte wechseln beim Drehen zwischen zwei Bildern
+// Pixelball: Rand in feinen Stufen (grobe 8 Kästchen waren zu hart), die Nähte wechseln beim Drehen zwischen zwei Bildern
 function drawBall(x, y, r, rot, g, alpha) {
   const u = r / 4, D = '#0d0b1e', h = u * 0.5;
   cx.save(); cx.globalAlpha = alpha == null ? 1 : alpha;
-  pdisc(x, y, r + u, D, u); pdisc(x, y, r, g ? '#f9f871' : '#ff7a1a', u);
+  pdisc(x, y, r + u * 0.6, D, r / 8); pdisc(x, y, r, g ? '#f9f871' : '#ff7a1a', r / 8);
   cx.fillStyle = D; cx.fillRect(x - r, y - h / 2, 2 * r, h);
   if (Math.floor(rot / 0.7) & 1) { cx.fillRect(x - 2 * u - h / 2, y - 3 * u, h, 6 * u); cx.fillRect(x + 2 * u - h / 2, y - 3 * u, h, 6 * u); } else cx.fillRect(x - h / 2, y - r, h, 2 * r);
   cx.restore();

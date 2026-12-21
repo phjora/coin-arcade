@@ -1,14 +1,14 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-1349';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1349';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1349';
-import { RULES, GAME_IDS } from './config.js?v=261221-1349';
-import { GAMES, SOON } from './games/index.js?v=261221-1349';
-import { OBJ, drawObj } from './sketch.js?v=261221-1349';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1349';
-import { GRENZE } from '../data/orte.js?v=261221-1349';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1349';
-import { confettiRain, fx } from './stage.js?v=261221-1349';
+import { $, h, clamp, store } from './util.js?v=261221-1526';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1526';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1526';
+import { RULES, GAME_IDS } from './config.js?v=261221-1526';
+import { GAMES, SOON } from './games/index.js?v=261221-1526';
+import { OBJ, drawObj } from './sketch.js?v=261221-1526';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1526';
+import { GRENZE } from '../data/orte.js?v=261221-1526';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1526';
+import { confettiRain, fx } from './stage.js?v=261221-1526';
 
 let prac = null;
 let ctx = {};
@@ -728,10 +728,10 @@ function memoHold(S, q, kids) {
   kids.push(sw, h('p', 'small', 'Gleich verschwindet sie.'));
   return true;
 }
-// Drei Aussagen: jede als wahr oder falsch markieren, alle drei müssen stimmen
-let tfSel = [null, null, null], tfKey = '';
+// Aussagen: jede als wahr oder falsch markieren, alle müssen stimmen
+let tfSel = [], tfKey = '';
 function buildTf(kids, q, reveal, mineNow) {
-  const S = ses.S, k = S.m + ':' + S.r + ':' + S.turn; if (tfKey !== k) { tfKey = k; tfSel = [null, null, null]; }
+  const S = ses.S, k = S.m + ':' + S.r + ':' + S.turn; if (tfKey !== k || tfSel.length !== q.st.length) { tfKey = k; tfSel = q.st.map(() => null); }
   const live = !reveal && mineNow && ses.my.ans == null, pick = reveal ? (Array.isArray(S.pick) ? S.pick : []) : mineNow ? (Array.isArray(ses.my.ans) ? ses.my.ans : tfSel) : [];
   q.st.forEach((t, i) => {
     const truth = reveal && Array.isArray(S.qa) ? S.qa[i] : null, mk = (label, val) => {
