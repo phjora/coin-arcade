@@ -1,16 +1,16 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-2041';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-2041';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-2041';
-import { RULES, GAME_IDS } from './config.js?v=261221-2041';
-import { GAMES, SOON } from './games/index.js?v=261221-2041';
-import { OBJ, drawObj } from './sketch.js?v=261221-2041';
-import { PUZZLE } from '../data/puzzle.js?v=261221-2041';
-import { GRENZE } from '../data/orte.js?v=261221-2041';
-import { EUROPA } from '../data/europa.js?v=261221-2041';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-2041';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-2041';
-import { confettiRain, fx } from './stage.js?v=261221-2041';
+import { $, h, clamp, store } from './util.js?v=261221-2124';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-2124';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-2124';
+import { RULES, GAME_IDS } from './config.js?v=261221-2124';
+import { GAMES, SOON } from './games/index.js?v=261221-2124';
+import { OBJ, drawObj } from './sketch.js?v=261221-2124';
+import { PUZZLE } from '../data/puzzle.js?v=261221-2124';
+import { GRENZE } from '../data/orte.js?v=261221-2124';
+import { EUROPA } from '../data/europa.js?v=261221-2124';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-2124';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-2124';
+import { confettiRain, fx } from './stage.js?v=261221-2124';
 
 let prac = null;
 let ctx = {};
