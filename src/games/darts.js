@@ -1,7 +1,7 @@
 // Darts. Wischen nach oben: Das Tempo bestimmt die Höhe, die Richtung die Seite. Die Scheibe pendelt.
-import { clamp } from '../util.js?v=261220-2123';
-import { sfx, buzz } from '../audio.js?v=261220-2123';
-import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-2123';
+import { clamp } from '../util.js?v=261221-1219';
+import { sfx, buzz } from '../audio.js?v=261221-1219';
+import { cx, fx, pop, burst, drawHint, pell, DT, DISP } from '../stage.js?v=261221-1219';
 
 const CX = 50, CY = 42, RB = 27, R_OK = 17, R_Y = 9, R_BULL = 4, HX = 50, HY = 132, DUR = 0.42;
 
@@ -41,19 +41,31 @@ function drawDart(x, y, s, g, rot, alpha) {
   cx.fillStyle = '#ff2e88'; cx.beginPath(); cx.moveTo(0, 4.5); cx.lineTo(4, 10); cx.lineTo(-4, 10); cx.closePath(); cx.fill();
   cx.restore();
 }
-// steckender Pfeil, von vorn gesehen
+// steckender Pfeil, von vorn gesehen: Flügelkreuz aus Kästchen
 function drawStuck(x, y, g, alpha) {
   cx.globalAlpha = alpha == null ? 1 : alpha;
-  cx.strokeStyle = '#ff2e88'; cx.lineWidth = 0.8; cx.beginPath(); cx.moveTo(x - 2.4, y - 2.4); cx.lineTo(x + 2.4, y + 2.4); cx.moveTo(x + 2.4, y - 2.4); cx.lineTo(x - 2.4, y + 2.4); cx.stroke();
-  cx.fillStyle = g ? '#f9f871' : '#ff7a1a'; cx.beginPath(); cx.arc(x, y, 1.3, 0, 7); cx.fill();
+  cx.fillStyle = '#0d0b1e'; cx.fillRect(x - 3, y - 1, 6, 2); cx.fillRect(x - 1, y - 3, 2, 6);
+  cx.fillStyle = '#2de2e6'; cx.fillRect(x - 2.5, y - 0.5, 5, 1); cx.fillRect(x - 0.5, y - 2.5, 1, 5);
+  cx.fillStyle = g ? '#f9f871' : '#ff7a1a'; cx.fillRect(x - 0.9, y - 0.9, 1.8, 1.8);
   cx.globalAlpha = 1;
 }
+// Scheibe als Pixelbild: einmal in Zeilenstücke zerlegt, die Ringe in zwölf Feldern abwechselnd hell und dunkel
+const U = 1.5, BOARD = (() => {
+  const runs = [], n = Math.ceil((RB + 3) / U);
+  const colAt = (x, y) => {
+    const r = Math.hypot(x, y); if (r >= RB + 1.6) return null; if (r >= RB) return '#2de2e6';
+    const w = Math.floor((Math.atan2(y, x) + Math.PI / 2 + Math.PI / 12 + 4 * Math.PI) / (Math.PI / 6)) & 1;
+    return r < R_BULL ? '#ffffff' : r < R_Y ? (w ? '#dcd94e' : '#f9f871') : r < R_OK ? (w ? '#c81f69' : '#ff2e88') : (w ? '#241c56' : '#151033');
+  };
+  for (let j = -n; j < n; j++) { let c0 = null, i0 = 0; for (let i = -n; i <= n; i++) { const c = i < n ? colAt((i + 0.5) * U, (j + 0.5) * U) : null; if (c !== c0) { if (c0) runs.push([i0 * U, j * U, (i - i0) * U, c0]); c0 = c; i0 = i; } } }
+  return runs;
+})();
 
 export const darts = {
   id: 'darts', name: 'Darts',
   rules: 'Mitte 5 Punkte, nach außen 3, 2 und 1.',
   goal: 'Triff das pinke Feld oder die Mitte.',
-  coinGoal: 'Der Punkt in der Mitte verdoppelt, der gelbe Ring bringt das 1,5-Fache, der pinke den Einsatz zurück. Außen ist der Einsatz weg.',
+  coinGoal: 'Der weiße Punkt in der Mitte verdoppelt, der gelbe Ring bringt das 1,5-Fache, der pinke den Einsatz zurück. Außen ist der Einsatz weg.',
   odds: 'Mitte ×2 · Gelb ×1,5 · Pink ×1',
   init(e) { emit = e; },
   backdrop(g, B) {
@@ -99,21 +111,13 @@ export const darts = {
   draw(o) {
     const x = bx(), k = 1 + wob * 0.04;
     // Aufhängung und Scheibe
-    cx.strokeStyle = '#2de2e6'; cx.lineWidth = 0.8; cx.beginPath(); cx.moveTo(x - 9, -60); cx.lineTo(x - 9, CY - RB + 2); cx.moveTo(x + 9, -60); cx.lineTo(x + 9, CY - RB + 2); cx.stroke();
+    cx.fillStyle = '#2de2e6'; cx.fillRect(x - 9.5, -60, 1, CY - RB + 62); cx.fillRect(x + 8.5, -60, 1, CY - RB + 62);
     cx.save(); cx.translate(x, CY); cx.scale(k, k);
-    cx.fillStyle = '#151033'; cx.beginPath(); cx.arc(0, 0, RB, 0, 7); cx.fill();
-    cx.strokeStyle = 'rgba(45,226,230,.35)'; cx.lineWidth = 0.4; cx.beginPath();
-    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + Math.PI / 12; cx.moveTo(Math.cos(a) * R_OK, Math.sin(a) * R_OK); cx.lineTo(Math.cos(a) * RB, Math.sin(a) * RB); }
-    cx.stroke();
-    cx.strokeStyle = '#2de2e6'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(0, 0, RB, 0, 7); cx.stroke();
-    cx.fillStyle = 'rgba(255,46,136,' + (0.24 + wob * 0.2) + ')'; cx.beginPath(); cx.arc(0, 0, R_OK, 0, 7); cx.fill();
-    cx.strokeStyle = '#ff2e88'; cx.lineWidth = 1.1; cx.beginPath(); cx.arc(0, 0, R_OK, 0, 7); cx.stroke();
-    cx.fillStyle = '#151033'; cx.beginPath(); cx.arc(0, 0, 9, 0, 7); cx.fill();
-    cx.strokeStyle = '#f9f871'; cx.lineWidth = 1; cx.beginPath(); cx.arc(0, 0, 9, 0, 7); cx.stroke();
-    cx.fillStyle = '#f9f871'; cx.beginPath(); cx.arc(0, 0, R_BULL, 0, 7); cx.fill();
+    for (const r of BOARD) { cx.fillStyle = r[3]; cx.fillRect(r[0], r[1], r[2] + 0.04, U + 0.04); }
     if (o.coins) { // Faktoren auf der Scheibe
-      cx.font = '700 3.2px Rubik,system-ui,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-      cx.fillStyle = '#0d0b1e'; cx.fillText('×2', 0, 0.2); cx.fillStyle = '#f9f871'; cx.fillText('×1,5', 0, -6.4); cx.fillStyle = '#ffd0e4'; cx.fillText('×1', 0, -13); cx.fillStyle = '#8f8ab8'; cx.fillText('×0', 0, -22);
+      cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.font = '400 2.2px ' + DISP; cx.fillStyle = '#0d0b1e'; cx.fillText('×2', 0.2, 0.3); cx.fillText('×1,5', 0.2, -6.4);
+      cx.font = '400 2.8px ' + DISP; cx.fillStyle = '#ffffff'; cx.fillText('×1', 0.2, -12.9); cx.fillStyle = '#8f8ab8'; cx.fillText('×0', 0.2, -21.8);
     }
     for (const s of stuck) drawStuck(s.dx, s.dy, s.g);
     cx.restore();
@@ -124,7 +128,7 @@ export const darts = {
     }
     if (armed && !dart) {
       const bob = drag ? 0 : Math.sin(performance.now() / 320) * 1.1;
-      cx.fillStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.ellipse(HX + off.x, 146, 6, 1.6, 0, 0, 7); cx.fill();
+      cx.fillStyle = 'rgba(0,0,0,.5)'; pell(HX + off.x, 146, 6, 1.6);
       if (gold) { cx.strokeStyle = '#f9f871'; cx.lineWidth = 0.6; cx.setLineDash([1.5, 1.5]); cx.beginPath(); cx.arc(HX + off.x, HY + bob + off.y, 13, 0, 7); cx.stroke(); cx.setLineDash([]); }
       drawDart(HX + off.x, HY + bob + off.y, 1, gold, off.x * 0.04);
       if (!hinted) drawHint(HY);

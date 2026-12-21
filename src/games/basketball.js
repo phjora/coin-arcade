@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js?v=261220-2123';
-import { sfx, buzz } from '../audio.js?v=261220-2123';
-import { cx, fx, pop, burst, drawHint, DT } from '../stage.js?v=261220-2123';
+import { clamp } from '../util.js?v=261221-1219';
+import { sfx, buzz } from '../audio.js?v=261221-1219';
+import { cx, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261221-1219';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 
@@ -99,20 +99,20 @@ function drawNet(hx) {
   for (let i = 0; i < NS - 1; i++) for (let k = 0; k < NL - 1; k++) { const a = mesh[i * NL + k], b = mesh[(i + 1) * NL + k + 1], c = mesh[(i + 1) * NL + k], d = mesh[i * NL + k + 1]; cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.moveTo(c.x, c.y); cx.lineTo(d.x, d.y); }
   cx.stroke(); cx.setLineDash([]);
 }
+// Pixelball: 8 Kästchen breit, die Nähte wechseln beim Drehen zwischen zwei Bildern
 function drawBall(x, y, r, rot, g, alpha) {
-  cx.save(); cx.globalAlpha = alpha == null ? 1 : alpha; cx.translate(x, y);
-  cx.fillStyle = g ? '#f9f871' : '#ff7a1a'; cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fill();
-  cx.save(); cx.clip(); cx.rotate(rot); cx.strokeStyle = '#0d0b1e'; cx.lineWidth = Math.max(0.35, r * 0.1);
-  cx.beginPath(); cx.moveTo(-r, 0); cx.lineTo(r, 0); cx.moveTo(0, -r); cx.lineTo(0, r); cx.stroke();
-  cx.beginPath(); cx.arc(-r * 1.3, 0, r, -1, 1); cx.stroke(); cx.beginPath(); cx.arc(r * 1.3, 0, r, Math.PI - 1, Math.PI + 1); cx.stroke(); cx.restore();
-  cx.strokeStyle = '#0d0b1e'; cx.lineWidth = Math.max(0.35, r * 0.1); cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.stroke();
+  const u = r / 4, D = '#0d0b1e', h = u * 0.5;
+  cx.save(); cx.globalAlpha = alpha == null ? 1 : alpha;
+  pdisc(x, y, r + u, D, u); pdisc(x, y, r, g ? '#f9f871' : '#ff7a1a', u);
+  cx.fillStyle = D; cx.fillRect(x - r, y - h / 2, 2 * r, h);
+  if (Math.floor(rot / 0.7) & 1) { cx.fillRect(x - 2 * u - h / 2, y - 3 * u, h, 6 * u); cx.fillRect(x + 2 * u - h / 2, y - 3 * u, h, 6 * u); } else cx.fillRect(x - h / 2, y - r, h, 2 * r);
   cx.restore();
 }
 function layerOf(b, hx) {
   if (b.z > ZB + 0.03) return 0; const w = (b.z - 1) / RZ, u = (b.x - hx) / RW;
   if (w > 1.05) return 1; if (w >= -1.05 && (Math.hypot(u, w) < 1 || w > 0)) return 2; return 3;
 }
-function drawShadow(b) { const r = rad(b), fy = floorY(b), hgt = clamp((fy - b.y) / 90, 0, 1); cx.fillStyle = 'rgba(0,0,0,' + (0.5 - hgt * 0.3) * (1 - b.fade) + ')'; cx.beginPath(); cx.ellipse(b.x, fy, r * (1.05 - hgt * 0.35), r * (0.26 - hgt * 0.08), 0, 0, 7); cx.fill(); }
+function drawShadow(b) { const r = rad(b), fy = floorY(b), hgt = clamp((fy - b.y) / 90, 0, 1); cx.fillStyle = 'rgba(0,0,0,' + (0.5 - hgt * 0.3) * (1 - b.fade) + ')'; pell(b.x, fy, r * (1.05 - hgt * 0.35), r * (0.26 - hgt * 0.08)); }
 function drawFlying(b) {
   for (let i = 0; i < b.tr.length; i++) { const p = b.tr[i]; cx.fillStyle = (b.gold ? 'rgba(249,248,113,' : 'rgba(255,122,26,') + (0.08 + 0.07 * i) * (1 - b.fade) + ')'; const q = p[2] * (0.5 + 0.1 * i); cx.fillRect(p[0] - q / 2, p[1] - q / 2, q, q); }
   drawBall(b.x, b.y, rad(b), b.rot, b.gold, 1 - b.fade);
@@ -212,7 +212,7 @@ export const basketball = {
     // Ball in der Hand und Ballvorrat
     if (armed && !ball) {
       const bob = drag ? 0 : Math.sin(performance.now() / 320) * 1.1;
-      cx.fillStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.ellipse(BX + dragOff.x, 143, R0 * 1.02, R0 * 0.27, 0, 0, 7); cx.fill();
+      cx.fillStyle = 'rgba(0,0,0,.5)'; pell(BX + dragOff.x, 143, R0 * 1.02, R0 * 0.27);
       if (gold) { cx.strokeStyle = '#f9f871'; cx.lineWidth = 0.6; cx.setLineDash([1.5, 1.5]); cx.beginPath(); cx.arc(BX + dragOff.x, BY + bob + dragOff.y, R0 + 2.5, 0, 7); cx.stroke(); cx.setLineDash([]); }
       drawBall(BX + dragOff.x, BY + bob + dragOff.y, R0, dragOff.x * 0.05, gold);
       if (!hinted) drawHint(BY);

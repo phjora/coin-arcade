@@ -1,6 +1,6 @@
 // Bühne: Leinwand, fester virtueller Platz 100 x 160, gemeinsame Kulisse und Effekte für alle Minispiele.
-import { $, clamp } from './util.js?v=261220-2123';
-import { NAME } from './config.js?v=261220-2123';
+import { $, clamp } from './util.js?v=261221-1219';
+import { NAME } from './config.js?v=261221-1219';
 
 export const VW = 100, VH = 160, DT = 1 / 120;
 export const DISP = '"Press Start 2P","Courier New",monospace';
@@ -48,6 +48,14 @@ addEventListener('resize', resize);
 // Manche Handys melden eine Größenänderung nicht (z. B. beim Öffnen aus einer anderen App). Deshalb bei jedem Bild prüfen.
 export function fit() { if (cv.clientWidth !== view.cw || cv.clientHeight !== view.ch || Math.min(2, window.devicePixelRatio || 1) !== view.dpr) resize(); }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(paintBg);
+
+// Pixelscheibe: Kreis aus Zeilen der Höhe u, damit runde Dinge eckig wie Pixelgrafik aussehen
+export function pdisc(x, y, r, c, u) {
+  u = u || r / 4; cx.fillStyle = c; const n = Math.max(1, Math.round(r / u));
+  for (let j = -n; j < n; j++) { const yy = (j + 0.5) * u, w = Math.round(Math.sqrt(Math.max(0, r * r - yy * yy)) / u) * u; if (w > 0) cx.fillRect(x - w, y + j * u, 2 * w, u + 0.04); }
+}
+// Pixelellipse in drei Stufen (für Schatten), nimmt die gesetzte Füllfarbe
+export function pell(x, y, rx, ry, g) { g = g || cx; const h = ry * 2 / 3; g.fillRect(x - rx * 0.62, y - ry, rx * 1.24, h); g.fillRect(x - rx, y - ry + h, rx * 2, h); g.fillRect(x - rx * 0.62, y - ry + 2 * h, rx * 1.24, h); }
 
 // Zeiger -> virtuelle Koordinaten
 export function toV(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - view.ox) / view.sc, y: (e.clientY - r.top - view.oy) / view.sc, t: e.timeStamp }; }

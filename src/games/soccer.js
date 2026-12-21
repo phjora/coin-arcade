@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp } from '../util.js?v=261220-2123';
-import { sfx, buzz } from '../audio.js?v=261220-2123';
-import { cx, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261220-2123';
+import { clamp } from '../util.js?v=261221-1219';
+import { sfx, buzz } from '../audio.js?v=261221-1219';
+import { cx, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1219';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
@@ -70,25 +70,24 @@ function atGoal(b, o) {
     if (b.own) emit('score', { pts, ok: true, mult: 2 });
   } else if (Math.abs(Math.abs(X) - GW) < BR && H < GH + BR) { if (!b.quiet) { sfx.rim(); fx.shake = 1.6; if (b.own) buzz(15); } result(b, false, 'Pfosten'); }
   else if (Math.abs(H - GH) < BR && Math.abs(X) < GW + BR) { if (!b.quiet) { sfx.rim(); fx.shake = 1.6; if (b.own) buzz(15); } result(b, false, 'Latte'); }
-  else result(b, false, H >= GH ? 'Drüber' : 'Vorbei');
+  else { b.past = true; b.over = H >= GH; result(b, false, b.over ? 'Drüber' : 'Vorbei'); }
 }
 function kick(shot, g, own, quiet) { ball = { x0: shot.x0, a: shot.a, c: shot.c, v: shot.v, g: !!g, own, quiet, t: 0, st: 'fly', at: 0, rot: 0 }; if (!quiet) sfx.throw(); }
 
+// Pixelball: 8 Kästchen breit, zwei Bilder für die Drehung
 function drawBall(x, y, r, rot, g, alpha) {
-  cx.save(); cx.globalAlpha = alpha == null ? 1 : alpha; cx.translate(x, y);
-  cx.fillStyle = g ? '#f9f871' : '#f4f1ff'; cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.fill();
-  cx.save(); cx.clip(); cx.rotate(rot); cx.fillStyle = '#0d0b1e';
-  const q = r * 0.42; cx.fillRect(-q / 2, -q / 2, q, q);
-  for (let i = 0; i < 4; i++) { cx.rotate(Math.PI / 2); cx.fillRect(r * 0.72, -q / 2, q, q); }
-  cx.restore();
-  cx.strokeStyle = '#0d0b1e'; cx.lineWidth = Math.max(0.35, r * 0.1); cx.beginPath(); cx.arc(0, 0, r, 0, 7); cx.stroke();
+  const u = r / 4, D = '#0d0b1e', c = (i, j, w, h) => cx.fillRect(x + i * u, y + j * u, (w || 1) * u + 0.04, (h || 1) * u + 0.04);
+  cx.save(); cx.globalAlpha = alpha == null ? 1 : alpha;
+  pdisc(x, y, r + u, D, u); pdisc(x, y, r, g ? '#f9f871' : '#f4f1ff', u);
+  cx.fillStyle = D; c(-1, -1, 2, 2);
+  if (Math.floor(rot / 0.7) & 1) { c(-3, -3); c(2, -3); c(-3, 2); c(2, 2); } else { c(-1, -4, 2); c(-1, 3, 2); c(-4, -1, 1, 2); c(3, -1, 1, 2); }
   cx.restore();
 }
 // Pixelfigur von vorn: Füße unten Mitte bei (x,y), Gesamthöhe hh. reach > 0 = Torwart mit ausgebreiteten Armen.
 function drawPlayer(x, y, hh, jersey, accent, reach, slim) {
   const u = hh / 104, v = u * (slim || 1), R = (a, b, w, h_, c) => { cx.fillStyle = c; cx.fillRect(x + a * v, y - b * u, w * v, h_ * u); };
   // Schatten am Boden
-  cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(x, y, 20 * v, 4 * u, 0, 0, 7); cx.fill();
+  cx.fillStyle = 'rgba(0,0,0,.45)'; pell(x, y, 20 * v, 4 * u);
   for (const s of [-1, 1]) {
     R(s * 9 - 6.5, 5, 13, 5, '#f4f1ff');        // Schuh
     R(s * 9 - 5.5, 22, 11, 17, accent);         // Stutzen
@@ -112,6 +111,8 @@ function drawPlayer(x, y, hh, jersey, accent, reach, slim) {
 }
 function ballPos(b) {
   if (b.st === 'fly') { const t = b.t; return { x: sx(Xof(b, t), t), y: sy(Hof(b, t), t) - 6.5 * sc(t), g: gy(t), r: 6.5 * sc(t), t }; }
+  // Am Tor vorbei oder drüber: Der Ball fliegt weiter in die Tiefe, drüber steigt er in den Himmel
+  if (b.past) { const t = 1 + b.at / DUR, H = b.over ? b.fh + Math.max(b.v - G, 18) * (t - 1) : Hof(b, t); return { x: sx(Xof(b, t), t), y: sy(H, t) - 6.5 * sc(t), g: gy(t), r: 6.5 * sc(t), t }; }
   // Nach der Entscheidung: im Tor fliegt er ein Stück weiter, sonst fällt er an Ort und Stelle
   const k = Math.min(1, b.at / 0.5), t = b.goal ? 1 + 0.12 * k : b.ft, H = b.goal ? Math.max(0, b.fh * (1 - k * 0.6)) : b.fh * (1 - k) * (1 - k);
   return { x: sx(b.fx, t), y: sy(H, t) - 6.5 * sc(t), g: gy(t), r: 6.5 * sc(t), t };
@@ -190,10 +191,11 @@ export const soccer = {
   },
   draw(o) {
     const Z = kf(1), xl = 50 - GW * Z, xr = 50 + GW * Z, top = GY - GH * Z, bp = ball ? ballPos(ball) : null, fade = ball && ball.st === 'after' ? clamp(1 - (ball.at - 0.45) / 0.4, 0, 1) : 1;
-    const drawB = () => { cx.fillStyle = 'rgba(0,0,0,' + 0.4 * fade + ')'; cx.beginPath(); cx.ellipse(bp.x, bp.g, bp.r, bp.r * 0.28, 0, 0, 7); cx.fill(); drawBall(bp.x, bp.y, bp.r, ball.rot, ball.g, fade); };
+    const drawB = () => { cx.fillStyle = 'rgba(0,0,0,' + 0.4 * fade + ')'; pell(bp.x, bp.g, bp.r, bp.r * 0.28); drawBall(bp.x, bp.y, bp.r, ball.rot, ball.g, fade); };
     // Torraum und Strafraum wandern mit dem Abstand
     cx.strokeStyle = 'rgba(45,226,230,.85)'; cx.lineWidth = 0.7;
     for (const [hw, t] of [[GW + 9, 0.86], [GW + 26, 0.6]]) { cx.beginPath(); cx.moveTo(50 - hw * Z, GY); cx.lineTo(50 - hw * kf(t), gy(t)); cx.lineTo(50 + hw * kf(t), gy(t)); cx.lineTo(50 + hw * Z, GY); cx.stroke(); }
+    if (bp && ball.past) drawB(); // hinter dem Tor
     // Tor: dunkler Grund, Netz, dann Pfosten und Latte. Es steht auf der Torlinie.
     cx.fillStyle = 'rgba(13,11,30,.86)'; cx.fillRect(xl, top, xr - xl, GY - top);
     if (netFx > 0) { cx.fillStyle = 'rgba(249,248,113,' + netFx * 0.22 + ')'; cx.fillRect(xl, top, xr - xl, GY - top); }
@@ -205,7 +207,7 @@ export const soccer = {
     cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(xl - 2.4, GY - 0.6, 4.8, 1.6); cx.fillRect(xr - 2.4, GY - 0.6, 4.8, 1.6);
     // Torwart (steht nur)
     drawPlayer(50 + gkX * Z, GY, KH * Z, gkFx > 0 ? '#f4f1ff' : '#ff2e88', '#f9f871', kw * Z);
-    if (bp && bp.t > WT) drawB();
+    if (bp && bp.t > WT && !ball.past) drawB();
     // Mauer: Spieler Schulter an Schulter
     const k = kf(WT), w = PW * k, base = gy(WT), left = 50 + (wallX - wallN * PW / 2) * k;
     for (let i = 0; i < wallN; i++) drawPlayer(left + w * (i + 0.5), base, WH * k * (i % 2 ? 0.96 : 1), wallFx > 0 ? '#f4f1ff' : '#2de2e6', '#ff2e88', 0, w / (54 * WH * k / 104));
@@ -214,7 +216,7 @@ export const soccer = {
     if (armed && !ball) {
       const bx = sx(x0, 0), bob = drag ? 0 : Math.sin(performance.now() / 320) * 0.6;
       cx.strokeStyle = '#2de2e6'; cx.lineWidth = 0.6; cx.setLineDash([2, 2]); cx.beginPath(); cx.ellipse(bx, BY0, 12, 3.2, 0, 0, 7); cx.stroke(); cx.setLineDash([]);
-      cx.fillStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.ellipse(bx, BY0 + 0.3, 6.6, 1.8, 0, 0, 7); cx.fill();
+      cx.fillStyle = 'rgba(0,0,0,.5)'; pell(bx, BY0 + 0.3, 6.6, 1.8);
       if (gold) { cx.strokeStyle = '#f9f871'; cx.lineWidth = 0.6; cx.setLineDash([1.5, 1.5]); cx.beginPath(); cx.arc(bx, BY0 - 6.5 + bob, 9, 0, 7); cx.stroke(); cx.setLineDash([]); }
       drawBall(bx, BY0 - 6.5 + bob, 6.5, 0, gold);
       cx.fillStyle = '#f4f1ff'; cx.font = '400 2.6px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText(Math.round(18 + 14 * dist) + ' M', bx, BY0 + 8); // Entfernung zum Tor
@@ -225,7 +227,7 @@ export const soccer = {
       if (!hinted) { cx.save(); cx.translate(bx - 50, 0); drawHint(BY0 + 2, true); cx.restore(); cx.fillStyle = '#2de2e6'; cx.font = '400 3px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText('WISCHEN · BOGEN GIBT EFFET', 50, 158.5); }
     }
     // Zuschauer: Ball liegt am Freistoßpunkt des Schützen
-    if (ghost && !armed && !ball) { const bx = sx(x0, 0); cx.fillStyle = 'rgba(0,0,0,.5)'; cx.beginPath(); cx.ellipse(bx, BY0 + 0.3, 6.6, 1.8, 0, 0, 7); cx.fill(); drawBall(bx, BY0 - 6.5, 6.5, 0, gold); cx.fillStyle = '#f4f1ff'; cx.font = '400 2.6px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText(Math.round(18 + 14 * dist) + ' M', bx, BY0 + 8); }
+    if (ghost && !armed && !ball) { const bx = sx(x0, 0); cx.fillStyle = 'rgba(0,0,0,.5)'; pell(bx, BY0 + 0.3, 6.6, 1.8); drawBall(bx, BY0 - 6.5, 6.5, 0, gold); cx.fillStyle = '#f4f1ff'; cx.font = '400 2.6px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText(Math.round(18 + 14 * dist) + ' M', bx, BY0 + 8); }
     const leftN = o.reserve | 0;
     for (let i = 0; i < leftN; i++) drawBall(6 + i * 7.5, 156, 3, 0, o.reserveGold && i === leftN - 1);
     if (labelT > 0 && label) { cx.font = '700 5.2px Rubik,system-ui,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; const tw = cx.measureText(label + ' schießt').width + 6; cx.fillStyle = '#05040d'; cx.fillRect(50 - tw / 2, 52, tw, 8); cx.fillStyle = '#f4f1ff'; cx.fillText(label + ' schießt', 50, 57.8); }
