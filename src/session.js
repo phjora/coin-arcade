@@ -1,23 +1,23 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-1330';
-import { connect, netKind } from './transport.js?v=261221-1330';
-import { RULES, GAME_IDS } from './config.js?v=261221-1330';
-import { FRAGEN } from '../data/fragen.js?v=261221-1330';
-import { EMOJI } from '../data/emoji.js?v=261221-1330';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-1330';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-1330';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1330';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1330';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1330';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1330';
-import { MARKEN } from '../data/marken.js?v=261221-1330';
-import { OBJ, sizePair } from './sketch.js?v=261221-1330';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-1330';
-import { WOERTER } from '../data/woerter.js?v=261221-1330';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-1330';
-import { ORTE } from '../data/orte.js?v=261221-1330';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1330';
+import { store, tab, clamp } from './util.js?v=261221-1341';
+import { connect, netKind } from './transport.js?v=261221-1341';
+import { RULES, GAME_IDS } from './config.js?v=261221-1341';
+import { FRAGEN } from '../data/fragen.js?v=261221-1341';
+import { EMOJI } from '../data/emoji.js?v=261221-1341';
+import { ANSAGEN } from '../data/ansagen.js?v=261221-1341';
+import { WORTKETTE } from '../data/wortkette.js?v=261221-1341';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1341';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1341';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1341';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1341';
+import { MARKEN } from '../data/marken.js?v=261221-1341';
+import { OBJ, sizePair } from './sketch.js?v=261221-1341';
+import { AUSSAGEN } from '../data/aussagen.js?v=261221-1341';
+import { WOERTER } from '../data/woerter.js?v=261221-1341';
+import { FLAGGEN } from '../data/flaggen.js?v=261221-1341';
+import { ORTE } from '../data/orte.js?v=261221-1341';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1341';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -473,10 +473,16 @@ function hostTick() {
   } else if (S.ph === 'cask') { if (over) beginBet(); }
   else if (S.ph === 'dask') { if (over) { S.du = null; S.turn = null; if (!startCatch()) beginBet(); } }
   else if (S.ph === 'dres') { if (over) beginBet(); }
-  else if (S.ph === 'gbid') {
+  else if (S.ph === 'gbid' || S.ph === 'gintro') {
     const alive = S.p.filter(p => !p.out);
-    if (over || alive.every(p => p.bet != null)) {
+    // Nach dem Setzen erfahren alle gleichzeitig, was gespielt wird: kurze Zwischenkarte mit Countdown, dann die Aufgabe.
+    // Ansage und Wettduell brauchen das nicht, dort gehört das Setzen schon zum Spiel.
+    let go = S.ph === 'gintro' && over;
+    if (S.ph === 'gbid' && (over || alive.every(p => p.bet != null))) {
       S.p.forEach(p => { if (p.bet == null) p.bet = 0; p.call = H.calls[p.id] ? H.calls[p.id].n : 0; });
+      if (S.g.kind === 'call' || S.g.kind === 'bet') go = true; else setPhase('gintro', 5500);
+    }
+    if (go) {
       if (S.g.kind === 'chain') { S.p.forEach(p => { p.gv = false; }); setPhase('gwin', 86400000); }
       else if (S.g.kind === 'est') { S.g.q = H.estQ.f; S.g.u = H.estQ.u || ''; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gest', 35000); }
       else if (S.g.kind === 'order') {

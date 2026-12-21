@@ -1,14 +1,14 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-1330';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1330';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1330';
-import { RULES, GAME_IDS } from './config.js?v=261221-1330';
-import { GAMES, SOON } from './games/index.js?v=261221-1330';
-import { OBJ, drawObj } from './sketch.js?v=261221-1330';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1330';
-import { GRENZE } from '../data/orte.js?v=261221-1330';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1330';
-import { confettiRain, fx } from './stage.js?v=261221-1330';
+import { $, h, clamp, store } from './util.js?v=261221-1341';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1341';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1341';
+import { RULES, GAME_IDS } from './config.js?v=261221-1341';
+import { GAMES, SOON } from './games/index.js?v=261221-1341';
+import { OBJ, drawObj } from './sketch.js?v=261221-1341';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1341';
+import { GRENZE } from '../data/orte.js?v=261221-1341';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1341';
+import { confettiRain, fx } from './stage.js?v=261221-1341';
 
 let prac = null;
 let ctx = {};
@@ -277,13 +277,38 @@ function buildTie(kids, p) {
   kids.push(btn('Abgeben', '', () => placeTie(Math.max(gCall || 0, g.tn))));
   betBuilt = ses.my.k;
 }
+// Ein Satz Erklärung je Art, für die Zwischenkarte nach dem Setzen
+const INTRO = {
+  chain: 'Wortkette am Tisch: Das nächste Wort beginnt mit dem letzten Buchstaben des vorigen.',
+  est: 'Eine Frage, eine Zahl. Wer am nächsten dran ist, gewinnt.',
+  count: 'Ein Bild blitzt kurz auf. Zähl nur die gelben Coins.',
+  order: 'Bring vier Dinge in die richtige Reihenfolge. Der Schnellste gewinnt.',
+  stop: 'Ein Countdown läuft, du siehst nur die ersten drei Zahlen. Stopp blind bei null.',
+  seq: 'Acht Lichter blinken vor. Tipp sie in derselben Reihenfolge nach.',
+  puzzle: 'Setz das Bild zusammen. Wer zuerst fertig ist, gewinnt.',
+  size: 'Zieh ein Objekt auf die richtige Größe. Wer am nächsten dran ist, gewinnt.',
+  map: 'Tipp auf der Deutschlandkarte, wo der Ort liegt. Wer am nächsten dran ist, gewinnt.'
+};
+function buildGIntro(kids) {
+  const S = ses.S, g = S.g, st = g.kind === 'chain' ? S.p.find(x => x.id === g.start) : null;
+  const left = () => Math.ceil((ses.deadline - Date.now()) / 1000), big = h('div', 'big', ''), show = () => { const n = left(); big.textContent = n > 3 ? '\u00a0' : String(Math.max(1, n)); };
+  kids.push(h('div', 'turnbar all', 'Gemeinsame Runde'), h('h2', 'gname', g.kind === 'chain' ? g.topic : KINDS[g.kind] || g.topic), h('p', null, (INTRO[g.kind] || '') + (st ? ' ' + (st.id === me.id ? 'Du beginnst.' : st.n + ' beginnt.') : '')), big);
+  show(); clearInterval(stopIv); stopIv = setInterval(show, 100);
+}
 function buildGBid(kids, p) {
   const S = ses.S, g = S.g;
-  kids.push(h('div', 'turnbar all', 'Gemeinsame Runde'), h('h3', 'q', g.topic));
+  // Was gespielt wird, bleibt bis nach dem Setzen geheim. Ausnahmen: Ansage und Wettduell, dort gehört das Setzen zum Spiel.
+  const open = g.kind === 'call' || g.kind === 'bet';
+  kids.push(h('div', 'turnbar all', 'Gemeinsame Runde'), h('h3', 'q', open ? g.topic : 'Überraschung'));
   if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
   if (p.bet != null || ses.my.bet != null) {
     kids.push(h('p', null, 'Abgegeben: ' + (g.kind === 'call' ? 'Ansage ' + ses.my.call + ', ' : '') + (g.kind === 'bet' && ses.my.call ? 'Tipp auf ' + ((S.p.find(x => x.id === (ses.my.call === 1 ? g.a : g.b)) || {}).n || '?') + ', ' : '') + 'Einsatz ' + C(p.bet != null ? p.bet : ses.my.bet) + '. Warte auf die anderen …'));
     const ul = h('ul', 'plist'); S.p.forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n), h('span', 'pt', x.out ? 'raus' : x.bet != null ? 'fertig' : '…')]))); kids.push(ul);
+    return;
+  }
+  if (!open) {
+    kids.push(h('p', null, 'Was gespielt wird, erfahrt ihr erst nach dem Setzen. Nur wer die Runde gewinnt, darf um seinen Einsatz werfen.'));
+    machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg. Gibt es keinen Sieger, gehen die Einsätze zurück.');
     return;
   }
   if (g.kind === 'bet') {
@@ -297,52 +322,6 @@ function buildGBid(kids, p) {
     }
     kids.push(h('p', null, 'Dein Tipp: ' + (gCall === 1 ? an : bn)));
     machine(kids, p, v => placeGroupBid(gCall, v), 'Liegst du richtig, wird dein Einsatz verdoppelt, sonst ist er weg.');
-    return;
-  }
-  if (g.kind === 'chain') {
-    const st = S.p.find(x => x.id === g.start);
-    kids.push(h('p', null, 'Das nächste Wort beginnt mit dem letzten Buchstaben des vorigen. ' + (st ? (st.id === me.id ? 'Du beginnst' : st.n + ' beginnt') : 'Einer beginnt') + ', dann geht es im Uhrzeigersinn.'));
-    machine(kids, p, v => placeGroupBid(0, v), 'Nur wer die Wortkette gewinnt, darf um seinen Einsatz werfen. Alle anderen Einsätze sind weg.');
-    return;
-  }
-  if (g.kind === 'order') {
-    kids.push(h('p', null, 'Gleich sortiert ihr vier Dinge. Der Schnellste mit der richtigen Reihenfolge darf um seinen Einsatz werfen.'));
-    machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg. Liegt keiner richtig, gibt es die Einsätze zurück.');
-    return;
-  }
-  if (g.kind === 'puzzle') {
-    kids.push(h('p', null, 'Gleich setzt ihr ein Bild aus ' + (g.pz.c * g.pz.r) + ' Teilen zusammen. Wer zuerst fertig ist, darf um seinen Einsatz werfen.'));
-    machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg. Wird keiner fertig, gibt es die Einsätze zurück.');
-    return;
-  }
-  if (g.kind === 'count') {
-    kids.push(h('p', null, 'Gleich blitzt für zweieinhalb Sekunden ein Bild auf. Zählt die gelben Coins. Wer am nächsten dran ist, darf um seinen Einsatz werfen.'));
-    machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg.');
-    return;
-  }
-  if (g.kind === 'seq') {
-    kids.push(h('p', null, 'Gleich blinken acht Lichter nacheinander auf. Tippt sie in derselben Reihenfolge nach. Wer am weitesten kommt, darf um seinen Einsatz werfen.'));
-    machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg. Schafft keiner ein Licht, gibt es die Einsätze zurück.');
-    return;
-  }
-  if (g.kind === 'map') {
-    kids.push(h('p', null, 'Gleich tippt ihr auf der Deutschlandkarte, wo ein Ort liegt. Wer am nächsten dran ist, darf um seinen Einsatz werfen.'));
-    machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg.');
-    return;
-  }
-  if (g.kind === 'size') {
-    kids.push(h('p', null, 'Gleich zieht ihr ein Objekt auf die richtige Größe neben einem anderen. Wer am nächsten dran ist, darf um seinen Einsatz werfen.'));
-    machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg.');
-    return;
-  }
-  if (g.kind === 'stop') {
-    kids.push(h('p', null, 'Gleich läuft ein Countdown, von dem ihr nur die ersten drei Zahlen seht. Stoppt blind bei null. Wer am nächsten dran ist, darf um seinen Einsatz werfen.'));
-    machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg.');
-    return;
-  }
-  if (g.kind === 'est') {
-    kids.push(h('p', null, 'Gleich kommt eine Schätzfrage. Wer am nächsten dran ist, darf um seinen Einsatz werfen.'));
-    machine(kids, p, v => placeGroupBid(0, v), 'Alle anderen Einsätze sind weg. Die Frage kommt nach dem Setzen.');
     return;
   }
   if (gKey !== ses.my.k) { gKey = ses.my.k; gCall = null; gStep = 1; }
@@ -384,7 +363,7 @@ function buildGroup(kids, p) {
     if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
     if (g.kind === 'count' && g.fl && ses.my.est == null && !p.gv) {
       // Erst Achtung, dann das Bild für 2,5 Sekunden, dann die Eingabe. Wer neu lädt, bekommt das Bild nicht noch einmal.
-      if (flKey !== ses.my.k) { flKey = ses.my.k; flT0 = performance.now() + 1600; }
+      if (flKey !== ses.my.k) { flKey = ses.my.k; flT0 = performance.now() + 900; }
       const el = performance.now() - flT0;
       if (el < 2500) {
         const box = h('div', 'flbox', null, [h('div', 'big', 'Achtung')]); kids.push(box, h('p', 'small', 'Zähl nur die gelben Coins.'));
@@ -480,7 +459,7 @@ function buildGroup(kids, p) {
     kids.push(h('div', 'turnbar all', 'Lichtfolge'));
     if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
     if (ses.my.stop != null || p.gv) { kids.push(h('h2', null, ses.my.stop != null ? ses.my.stop + ' von ' + sq.length + ' richtig' : 'Abgegeben'), h('p', null, 'Warte auf die anderen …')); return; }
-    if (sqKey !== ses.my.k) { sqKey = ses.my.k; sqT0 = performance.now() + 1800; sqN = 0; }
+    if (sqKey !== ses.my.k) { sqKey = ses.my.k; sqT0 = performance.now() + 1000; sqN = 0; }
     const STEP = 600, endShow = sqT0 + sq.length * STEP, info = h('h2', null, 'Merk dir die Folge'), pads = [0, 1, 2, 3].map(i => { const b = h('button', 'pad p' + i); b.type = 'button'; b.setAttribute('aria-label', 'Licht ' + (i + 1)); return b; });
     const lit = (i, ms) => { pads[i].classList.add('on'); sfx.pad(i); setTimeout(() => pads[i].classList.remove('on'), ms); };
     // Vorspielen: jedes Licht 380 ms an, alle 600 ms das nächste
@@ -817,6 +796,7 @@ function build() {
     }
   } else if (S.ph === 'bet') buildBet(kids, p);
   else if (S.ph === 'gbid') buildGBid(kids, p);
+  else if (S.ph === 'gintro') buildGIntro(kids);
   else if (S.ph === 'gtie') buildTie(kids, p);
   else if (['gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'gdo', 'gres', 'gpick'].includes(S.ph)) buildGroup(kids, p);
   else if (['pbid', 'pq', 'pres'].includes(S.ph)) buildPair(kids, p);
@@ -852,7 +832,7 @@ function build() {
       kids.push(h('div', 'mybox', null, [h('span', 'place', 'Platz ' + (p.rk || '?') + ' von ' + S.p.length), h('span', 'mine', p.sc + ' ' + unit), h('span', 'chg' + (g < 0 ? ' neg' : g > 0 ? ' pos' : ''), g > 0 ? '+' + g : g < 0 ? '−' + (-g) : '±0')]));
     }
     kids.push(scoreTable());
-    const what = nx.t === 'group' ? 'Gemeinsame Runde: ' + (KINDS[nx.kind] || '') : nx.t === 'pair' ? 'Zweierrunde der beiden Letzten' : nx.t === 'round' ? 'Runde ' + nx.r + ' mit ' + (GAMES[nx.game] ? GAMES[nx.game].name : '') : 'Siegerehrung';
+    const what = nx.t === 'group' ? 'Gemeinsame Runde' : nx.t === 'pair' ? 'Zweierrunde der beiden Letzten' : nx.t === 'round' ? 'Runde ' + nx.r + ' mit ' + (GAMES[nx.game] ? GAMES[nx.game].name : '') : 'Siegerehrung';
     kids.push(h('div', 'nextbox', null, [h('span', 'lbl', 'Als Nächstes'), h('span', 'val', what), h('span', 'lbl', nx.t === 'end' ? 'Das war die letzte Runde' : left > 0 ? 'Noch ' + left + (left === 1 ? ' Runde' : ' Runden') + ' zu spielen' : 'Die letzte Runde läuft')]));
   } else if (S.ph === 'end') {
     const top = S.p.slice().sort((a, b) => b.sc - a.sc)[0];
@@ -875,7 +855,7 @@ function onPhase(S, p) {
   else if (S.ph === 'tres') { if (tp && tp.gain > 0) { sfx.jackpot(); fx.hype = 1; confettiRain(50); } else if (tp && tp.mu) sfx.coin(); else sfx.wrong(); }
   else if (S.ph === 'quiz') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'end') { confettiRain(140); fx.hype = 1; sfx.win(); }
-  else if (['bet', 'gbid', 'gtie', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'pbid', 'pq'].includes(S.ph)) sfx.go();
+  else if (['bet', 'gbid', 'gintro', 'gtie', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'pbid', 'pq'].includes(S.ph)) sfx.go();
   else if (S.ph === 'pres') { if (S.pr && S.pr.ok) sfx.right(); else sfx.wrong(); }
   else if (S.ph === 'gdo') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'gres') { if (S.g && S.g.ok) sfx.right(); else sfx.wrong(); }
@@ -892,7 +872,7 @@ function whereAmI(S) {
   if (!S || S.mode !== 'coins' || S.ph === 'lobby' || S.ph === 'end') return null;
   const ph = S.ph, ex = S.du ? 'Extra · Duell' : S.cu ? 'Extra · Aufholwürfe' : S.pr ? 'Extra · Zweierrunde' : null;
   const part = ex || (S.g ? 'Teil 2 · Gemeinsame Runde' : 'Teil 1 · Fragerunde');
-  const step = ['bet', 'gbid', 'pbid', 'dask', 'cask'].includes(ph) ? 0 : ['quiz', 'reveal', 'gtie', 'gdo', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'pq', 'pres'].includes(ph) ? 1 : ['ready', 'throw', 'tres', 'gres', 'gpick'].includes(ph) ? 2 : 3;
+  const step = ['bet', 'gbid', 'pbid', 'dask', 'cask'].includes(ph) ? 0 : ['quiz', 'reveal', 'gintro', 'gtie', 'gdo', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'pq', 'pres'].includes(ph) ? 1 : ['ready', 'throw', 'tres', 'gres', 'gpick'].includes(ph) ? 2 : 3;
   return { part, step };
 }
 let stepKey = '', doneMap = {}, doneKey = '', rosterKey = '', rosterDone = {};

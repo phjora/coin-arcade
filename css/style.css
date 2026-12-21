@@ -275,3 +275,4 @@ select.field{font-size:15px;padding:11px 8px}
 .pad.on{box-shadow:0 0 0 3px #fff}.pad.on::after{opacity:1}
 .sqrow{flex:0 0 auto;display:flex;gap:6px;justify-content:center}
 .sqrow b{width:22px;height:22px;background:currentColor}
+.gname{font-size:20px;line-height:1.5;color:var(--go);text-align:center}
