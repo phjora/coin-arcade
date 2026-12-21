@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Von Mauer, Torwart, Pfosten und Latte prallt der Ball zurück. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp } from '../util.js?v=261221-1651';
-import { sfx, buzz } from '../audio.js?v=261221-1651';
-import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1651';
+import { clamp } from '../util.js?v=261221-1654';
+import { sfx, buzz } from '../audio.js?v=261221-1654';
+import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1654';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe

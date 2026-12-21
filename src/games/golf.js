@@ -1,12 +1,12 @@
 // Minigolf von oben: ein Schlag, der Ball muss ins Loch. Am Ball nach hinten ziehen: Die Richtung des Zugs bestimmt
 // die Schussrichtung, die Länge die Stärke. Ein Pfeil zeigt beides an. Loch und Abschlag liegen jedes Mal anders weit
 // auseinander, mit der Stufe kommen feste Hindernisse dazu (wandernde waren leichter als feste und sind wieder raus).
-import { clamp } from '../util.js?v=261221-1651';
-import { sfx, buzz } from '../audio.js?v=261221-1651';
-import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1651';
+import { clamp } from '../util.js?v=261221-1654';
+import { sfx, buzz } from '../audio.js?v=261221-1654';
+import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1654';
 
-// Bahn (innen), Abschlaghöhe, Ballradius. Das Loch liegt mal nah, mal weit (hy).
-const L = 22, R = 78, T = 24, B = 144, SY = 130, BR = 2.2;
+// Bahn (innen) und Ballradius. Abschlag (x0, sy) und Loch (hx, hy) liegen jedes Mal woanders.
+const L = 12, R = 88, T = 24, B = 147, BR = 2.2;
 const FR = 36;                    // Rollreibung: Bremsen pro Sekunde
 const VMIN = 40, VMAX = 130;      // Tempo bei kürzestem und längstem Zug
 const VC = 50;                    // schneller als das rollt der Ball über das Loch
@@ -14,26 +14,26 @@ const NEAR = 9;                   // bleibt der Ball so nah am Loch liegen, gibt
 const PULL = 42;                  // Zuglänge für volle Stärke
 
 let emit = () => {};
-let lvl = 1, x0 = 50, hx = 50, hy = 46, hr = 4.3, kind = 'open', blocks = [];
+let lvl = 1, x0 = 50, sy = 132, hx = 50, hy = 46, hr = 4.3, kind = 'open', blocks = [];
 let ball = null, armed = false, gold = false, drag = null, hinted = false, replayQ = [], label = '', labelT = 0, demoT = 0, nextLay = null, holeFx = 0;
 
 const bxOf = i => blocks[i][0];
 
 // Geht die Bande über die linke (-1) oder rechte (1) Seite an einem Balken der Breite w auf Höhe my vorbei?
 function bankFree(side, bx, w, my) {
-  const wall = side < 0 ? L + BR : R - BR, mh = 2 * wall - hx, k = (SY - my) / (SY - hy);
+  const wall = side < 0 ? L + BR : R - BR, mh = 2 * wall - hx, k = (sy - my) / (sy - hy);
   let xm = x0 + (mh - x0) * k; if (side < 0 ? xm < wall : xm > wall) xm = 2 * wall - xm;
   return Math.abs(xm - bx) > w / 2 + BR + 2.5;
 }
 function layout() {
   const r = Math.random();
   hr = Math.max(3.3, 4.3 - 0.2 * (lvl - 1));
-  x0 = 50 + Math.round((Math.random() * 2 - 1) * 14); hx = 50 + Math.round((Math.random() * 2 - 1) * 19);
+  x0 = 50 + Math.round((Math.random() * 2 - 1) * 28); hx = 50 + Math.round((Math.random() * 2 - 1) * 29); sy = 116 + Math.round(Math.random() * 22);
   blocks = [];
   kind = lvl < 3 ? 'open' : r < 0.5 ? 'gate' : 'bank';
   // Entfernung wechselt von Schlag zu Schlag: nah, mittel oder weit. Mit Hindernis braucht es etwas Platz.
-  hy = Math.round(kind === 'open' ? 40 + Math.random() * 46 : 40 + Math.random() * 28);
-  const my = (SY + hy) / 2, lx = x0 + (hx - x0) * 0.5;
+  hy = Math.round(kind === 'open' ? 38 + Math.random() * (sy - 38 - 36) : 38 + Math.random() * Math.max(4, sy - 38 - 62));
+  const my = (sy + hy) / 2, lx = x0 + (hx - x0) * 0.5;
   if (kind === 'bank') {
     // Balken auf der direkten Linie: Der Ball muss über die Bande
     let w = lvl >= 5 ? 26 : 21;
@@ -46,16 +46,16 @@ function layout() {
     blocks = [[(L + a) / 2, my, a - L, 5], [(b + R) / 2, my, R - b, 5]];
   }
 }
-const layData = () => ({ lay: 1, x0, hx, hy, hr, k: kind, bl: blocks.map(b => b.slice()), g: gold });
-function setLay(q) { x0 = q.x0; hx = q.hx; hy = q.hy; hr = q.hr; kind = q.k; blocks = q.bl.map(b => b.slice()); gold = q.g; }
+const layData = () => ({ lay: 1, x0, sy, hx, hy, hr, k: kind, bl: blocks.map(b => b.slice()), g: gold });
+function setLay(q) { x0 = q.x0; sy = q.sy; hx = q.hx; hy = q.hy; hr = q.hr; kind = q.k; blocks = q.bl.map(b => b.slice()); gold = q.g; }
 function cleanLay(d) {
   if (!d || !Array.isArray(d.bl) || d.bl.length > 3) return null;
   return {
-    x0: clamp(+d.x0 || 50, 30, 70), hx: clamp(+d.hx || 50, 28, 72), hy: clamp(+d.hy || 46, 36, 90), hr: clamp(+d.hr || 4.3, 3, 5), k: String(d.k || 'open'),
+    x0: clamp(+d.x0 || 50, 18, 82), sy: clamp(+d.sy || 132, 110, 140), hx: clamp(+d.hx || 50, 18, 82), hy: clamp(+d.hy || 46, 34, 104), hr: clamp(+d.hr || 4.3, 3, 5), k: String(d.k || 'open'),
     bl: d.bl.map(b => [clamp(+b[0] || 50, L, R), clamp(+b[1] || 86, 50, 120), clamp(+b[2] || 10, 1, 56), clamp(+b[3] || 5, 3, 10)]), g: !!d.g
   };
 }
-function hit(vx, vy, g, own, quiet) { ball = { x: x0, y: SY, vx, vy, g: !!g, own, quiet, st: 'roll', t: 0, at: 0, far: false }; if (!quiet) sfx.thunk(); }
+function hit(vx, vy, g, own, quiet) { ball = { x: x0, y: sy, vx, vy, g: !!g, own, quiet, st: 'roll', t: 0, at: 0, far: false }; if (!quiet) sfx.thunk(); }
 function bounce(b) { if (!b.quiet) { sfx.board(); if (b.own) buzz(10); } }
 function finish(b, o, sunk) {
   const d = Math.hypot(b.x - hx, b.y - hy), near = !sunk && d < NEAR, pts = (sunk ? 2 : near ? 1 : 0) * (b.g ? 2 : 1), mult = sunk ? 2 : near ? 1 : 0;
@@ -122,7 +122,7 @@ export const golf = {
   step(o) {
     holeFx = Math.max(0, holeFx - DT * 2); labelT = Math.max(0, labelT - DT);
     if (!ball && replayQ.length && o.replays) { const r = replayQ.shift(); setLay(r.q); hit(r.vx, r.vy, r.q.g, false, false); label = r.n; labelT = 2.2; }
-    if (o.demo && !ball) { demoT -= DT; if (demoT <= 0) { demoT = 1.2; layout(); const v = Math.sqrt(2 * FR * Math.hypot(hx - x0, hy - SY)) + 8 + Math.random() * 30, a = Math.atan2(hy - SY, hx - x0) + (Math.random() * 2 - 1) * 0.07; hit(Math.cos(a) * v, Math.sin(a) * v, Math.random() < 0.2, false, true); } }
+    if (o.demo && !ball) { demoT -= DT; if (demoT <= 0) { demoT = 1.2; layout(); const v = Math.sqrt(2 * FR * Math.hypot(hx - x0, hy - sy)) + 8 + Math.random() * 30, a = Math.atan2(hy - sy, hx - x0) + (Math.random() * 2 - 1) * 0.07; hit(Math.cos(a) * v, Math.sin(a) * v, Math.random() < 0.2, false, true); } }
     const b = ball; if (!b) return;
     if (b.st === 'roll') {
       b.t += DT; let sunk = false;
@@ -139,8 +139,8 @@ export const golf = {
     // Bahn: heller Betonrand, grüner Filz mit gemähten Streifen, Abschlagmatte. Hier gezeichnet, damit sie über der Kulisse liegt.
     R_(L - 5.5, T - 5.5, R - L + 11, B - T + 11, D); R_(L - 4.5, T - 4.5, R - L + 9, B - T + 9, '#e4e1f2'); R_(L - 4.5, B + 2.5, R - L + 9, 2, '#aaa6c4'); R_(L - 1, T - 1, R - L + 2, B - T + 2, '#0b3d22');
     R_(L, T, R - L, B - T, '#1f8f4d'); cx.fillStyle = '#27a058'; for (let y = T; y < B; y += 20) cx.fillRect(L, y, R - L, 10);
-    R_(x0 - 9, SY - 5, 18, 12, '#156b39'); cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = 0.5; cx.strokeRect(x0 - 9, SY - 5, 18, 12);
-    for (const dx of [-5, 0, 5]) pdisc(x0 + dx, SY + 4, 0.6, 'rgba(255,255,255,.7)');
+    R_(x0 - 9, sy - 5, 18, 12, '#156b39'); cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = 0.5; cx.strokeRect(x0 - 9, sy - 5, 18, 12);
+    for (const dx of [-5, 0, 5]) pdisc(x0 + dx, sy + 4, 0.6, 'rgba(255,255,255,.7)');
     // Ring für "knapp" und das Loch mit Fahne
     pdots(hx, hy, NEAR, '#ffd3e6', 22);
     pdisc(hx, hy, hr + 0.9, holeFx > 0.5 ? '#ffffff' : '#0b3d22'); pdisc(hx, hy, hr, '#05040d');
@@ -156,20 +156,20 @@ export const golf = {
       const k = b.st === 'sink' ? clamp(1 - b.at / 0.35, 0, 1) : 1, fade = b.st === 'rest' ? clamp(1 - (b.at - 0.5) / 0.4, 0, 1) : 1;
       if (k > 0) { cx.globalAlpha = fade; drawBall(b.x, b.y, BR * k, b.g); cx.globalAlpha = 1; }
     } else if (!o.demo || armed) {
-      drawBall(x0, SY, BR, gold && armed);
+      drawBall(x0, sy, BR, gold && armed);
       const s = drag && aim(true);
       if (s) {
         // Pfeil in Schussrichtung: Kästchen, die mit der Stärke mehr und heller werden. Dazu die Zuglinie zum Finger.
         const n = 3 + Math.round(s.p * 9), c = s.p > 0.8 ? '#ff2e88' : s.p > 0.45 ? '#f9f871' : '#ffffff', ux = s.vx / s.v, uy = s.vy / s.v;
-        for (let i = 1; i <= n; i++) { const d = 3 + i * 3.2, z = i === n ? 2.6 : 1.4; R_(x0 + ux * d - z / 2, SY + uy * d - z / 2, z, z, c); }
-        const hd = 3 + n * 3.2; for (const w of [-1, 1]) for (let j = 1; j <= 2; j++) R_(x0 + ux * (hd - j * 1.8) - uy * w * j * 1.8 - 0.8, SY + uy * (hd - j * 1.8) + ux * w * j * 1.8 - 0.8, 1.6, 1.6, c);
-        cx.globalAlpha = 0.45; for (let i = 1; i <= 5; i++) R_(x0 - ux * s.len * i / 5 - 0.5, SY - uy * s.len * i / 5 - 0.5, 1, 1, '#f4f1ff'); cx.globalAlpha = 1;
+        for (let i = 1; i <= n; i++) { const d = 3 + i * 3.2, z = i === n ? 2.6 : 1.4; R_(x0 + ux * d - z / 2, sy + uy * d - z / 2, z, z, c); }
+        const hd = 3 + n * 3.2; for (const w of [-1, 1]) for (let j = 1; j <= 2; j++) R_(x0 + ux * (hd - j * 1.8) - uy * w * j * 1.8 - 0.8, sy + uy * (hd - j * 1.8) + ux * w * j * 1.8 - 0.8, 1.6, 1.6, c);
+        cx.globalAlpha = 0.45; for (let i = 1; i <= 5; i++) R_(x0 - ux * s.len * i / 5 - 0.5, sy - uy * s.len * i / 5 - 0.5, 1, 1, '#f4f1ff'); cx.globalAlpha = 1;
         // Stärke-Anzeige am Rand
-        R_(L - 14.5, B - 41, 4, 42, D); R_(L - 13.5, B - 40 + 40 * (1 - s.p), 2, 40 * s.p, c);
+        R_(L - 10.5, B - 41, 4, 42, D); R_(L - 9.5, B - 40 + 40 * (1 - s.p), 2, 40 * s.p, c);
       } else if (armed && !hinted) {
-        const a = 0.6 + 0.4 * Math.sin(performance.now() / 250); cx.globalAlpha = a; cx.fillStyle = '#2de2e6'; cx.font = '400 3px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
-        cx.fillText('AM BALL NACH HINTEN ZIEHEN', 50, 154); cx.fillText('UND LOSLASSEN', 50, 158.5); cx.globalAlpha = 1;
-        const t = (performance.now() / 900) % 1; cx.globalAlpha = 1 - t; R_(x0 - 1, SY + 5 + t * 12, 2, 2, '#f4f1ff'); cx.globalAlpha = 1;
+        const a = 0.6 + 0.4 * Math.sin(performance.now() / 250); cx.globalAlpha = a; cx.fillStyle = '#2de2e6'; cx.font = '400 2.6px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
+        cx.fillText('AM BALL ZURÜCKZIEHEN UND LOSLASSEN', 50, 158.6); cx.globalAlpha = 1;
+        const t = (performance.now() / 900) % 1; cx.globalAlpha = 1 - t; R_(x0 - 1, sy + 5 + t * 12, 2, 2, '#f4f1ff'); cx.globalAlpha = 1;
       }
     }
     const left = o.reserve | 0;

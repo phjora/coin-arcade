@@ -1,6 +1,6 @@
 // Bühne: Leinwand, fester virtueller Platz 100 x 160, gemeinsame Kulisse und Effekte für alle Minispiele.
-import { $, clamp } from './util.js?v=261221-1651';
-import { NAME } from './config.js?v=261221-1651';
+import { $, clamp } from './util.js?v=261221-1654';
+import { NAME } from './config.js?v=261221-1654';
 
 export const VW = 100, VH = 160, DT = 1 / 120;
 export const DISP = '"Press Start 2P","Courier New",monospace';

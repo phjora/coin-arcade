@@ -1,16 +1,16 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-1651';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1651';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1651';
-import { RULES, GAME_IDS } from './config.js?v=261221-1651';
-import { GAMES, SOON } from './games/index.js?v=261221-1651';
-import { OBJ, drawObj } from './sketch.js?v=261221-1651';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1651';
-import { GRENZE } from '../data/orte.js?v=261221-1651';
-import { EUROPA } from '../data/europa.js?v=261221-1651';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1651';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-1651';
-import { confettiRain, fx } from './stage.js?v=261221-1651';
+import { $, h, clamp, store } from './util.js?v=261221-1654';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1654';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1654';
+import { RULES, GAME_IDS } from './config.js?v=261221-1654';
+import { GAMES, SOON } from './games/index.js?v=261221-1654';
+import { OBJ, drawObj } from './sketch.js?v=261221-1654';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1654';
+import { GRENZE } from '../data/orte.js?v=261221-1654';
+import { EUROPA } from '../data/europa.js?v=261221-1654';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1654';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-1654';
+import { confettiRain, fx } from './stage.js?v=261221-1654';
 
 let prac = null;
 let ctx = {};
@@ -71,20 +71,31 @@ function share(b) {
 
 const C = n => n + (n === 1 ? ' Coin' : ' Coins');
 // Balken oben in der Karte: gelb, wenn ich dran bin, sonst gedämpft mit dem Namen des Aktiven
-function turnBar() { const tp = turnP(); return myTurn() ? h('div', 'turnbar mine', '▶ Du bist dran') : h('div', 'turnbar', 'Zuschauen · ' + (tp ? tp.n : '?') + ' ist dran'); }
+// Banner für alles, was alle zur selben Zeit machen (im Gegensatz zu „einer ist dran, die anderen schauen zu“)
+const simBar = label => h('div', 'turnbar all sim', null, [h('span', 'simtag', 'Alle gleichzeitig'), h('span', null, label)]);
+function turnBar() { const tp = turnP(); return myTurn() ? h('div', 'turnbar mine', '▶ Du bist dran') : h('div', 'turnbar', null, [h('span', 'simtag', 'Nacheinander'), h('span', null, 'Zuschauen · ' + (tp ? tp.n : '?') + ' ist dran')]); }
 const turnP = () => ses.S.p.find(x => x.id === ses.S.turn);
 const myTurn = () => ses.S.turn === me.id;
 
 /* ---------- Münzeinwurf: Coins in den Automaten ziehen ---------- */
 let betVal = 0, betKey = '', betBuilt = '';
 // Blindrunde: nach dem Setzen wird aufgedeckt, welches Minispiel kommt
+// Nach dem Setzen: Alle Einsätze stehen noch einmal groß da, bevor es losgeht. In der Blindrunde wird hier das Minispiel aufgedeckt.
+function betList(val) {
+  const S = ses.S, ul = h('ul', 'plist tight bets');
+  S.p.filter(x => val(x) > 0).sort((a, b) => val(b) - val(a)).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.id === me.id ? 'Du' : x.n), h('span', 'pt', C(val(x)))])));
+  return ul;
+}
 function buildBlind(kids) {
   const S = ses.S, g = GAMES[S.game];
-  kids.push(h('div', 'turnbar all', 'Blindrunde aufgedeckt'), h('h2', 'gname', g.name), h('p', null, g.coinGoal), h('p', 'small', g.odds));
+  kids.push(h('div', 'turnbar all', S.bl ? 'Blindrunde aufgedeckt' : 'Die Einsätze'));
+  if (S.bl) kids.push(h('h2', 'gname', g.name), h('p', null, g.coinGoal), h('p', 'small', g.odds));
+  else kids.push(h('p', 'small', 'Runde ' + S.r + ' von ' + S.n + ' · ' + g.name + ' · ' + g.odds));
+  kids.push(h('h3', 'q', 'So viel steht auf dem Spiel'), betList(x => x.bet || 0), h('p', 'small', 'Gleich geht es nacheinander: Frage beantworten, bei richtiger Antwort ein Wurf.'));
 }
 function buildBet(kids, p) {
   const S = ses.S;
-  kids.push(h('p', 'small', 'Runde ' + S.r + ' von ' + S.n + ' · ' + (S.bl ? 'Blindrunde' : GAMES[S.game].name)));
+  kids.push(simBar('Setzen'), h('p', 'small', 'Runde ' + S.r + ' von ' + S.n + ' · ' + (S.bl ? 'Blindrunde' : GAMES[S.game].name)));
   if (!p) { kids.push(h('h2', null, 'Coins einwerfen'), h('p', null, 'Du schaust zu.')); return; }
   if (p.out) { kids.push(h('h2', null, 'Du bist raus'), h('p', 'bad', 'Keine Coins mehr. Ab jetzt schaust du zu.')); return; }
   if (p.bet != null || ses.my.bet != null) {
@@ -302,14 +313,14 @@ const INTRO = {
 function buildGIntro(kids) {
   const S = ses.S, g = S.g, st = g.kind === 'chain' ? S.p.find(x => x.id === g.start) : null;
   const left = () => Math.ceil((ses.deadline - Date.now()) / 1000), big = h('div', 'big', ''), show = () => { const n = left(); big.textContent = n > 3 ? '\u00a0' : String(Math.max(1, n)); };
-  kids.push(h('div', 'turnbar all', 'Gemeinsame Runde'), h('h2', 'gname', g.kind === 'chain' ? g.topic : KINDS[g.kind] || g.topic), h('p', null, (INTRO[g.kind] || '') + (st ? ' ' + (st.id === me.id ? 'Du beginnst.' : st.n + ' beginnt.') : '')), big);
+  kids.push(h('div', 'turnbar all', 'Gemeinsame Runde'), h('h2', 'gname', g.kind === 'chain' ? g.topic : KINDS[g.kind] || g.topic), h('p', null, (INTRO[g.kind] || '') + (st ? ' ' + (st.id === me.id ? 'Du beginnst.' : st.n + ' beginnt.') : '')), h('p', 'small', 'Im Topf: ' + C(S.p.reduce((t, x) => t + (x.bet || 0), 0)) + '. Nur der Sieger darf damit werfen.'), betList(x => x.bet || 0), big);
   show(); clearInterval(stopIv); stopIv = setInterval(show, 100);
 }
 function buildGBid(kids, p) {
   const S = ses.S, g = S.g;
   // Was gespielt wird, bleibt bis nach dem Setzen geheim. Ausnahmen: Ansage und Wettduell, dort gehört das Setzen zum Spiel.
   const open = g.kind === 'call' || g.kind === 'bet';
-  kids.push(h('div', 'turnbar all', 'Gemeinsame Runde'), h('h3', 'q', open ? g.topic : 'Überraschung'));
+  kids.push(simBar('Gemeinsame Runde · Setzen'), h('h3', 'q', open ? g.topic : 'Überraschung'));
   if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
   if (p.bet != null || ses.my.bet != null) {
     kids.push(h('p', null, 'Abgegeben: ' + (g.kind === 'call' ? 'Ansage ' + ses.my.call + ', ' : '') + (g.kind === 'bet' && ses.my.call ? 'Tipp auf ' + ((S.p.find(x => x.id === (ses.my.call === 1 ? g.a : g.b)) || {}).n || '?') + ', ' : '') + 'Einsatz ' + C(p.bet != null ? p.bet : ses.my.bet) + '. Warte auf die anderen …'));
@@ -359,7 +370,7 @@ function buildGroup(kids, p) {
   if (S.ph === 'gwin') {
     // Wortkette: wird am Tisch gespielt, hier stimmen alle über den Sieger ab
     const st = S.p.find(x => x.id === g.start), cnt = g.cnt || {};
-    kids.push(h('div', 'turnbar all', 'Wortkette läuft'), h('h3', 'q', g.topic.replace('Wortkette: ', 'Thema: ')));
+    kids.push(h('div', 'turnbar all sim', null, [h('span', 'simtag', 'Am Tisch reihum'), h('span', null, 'Wortkette läuft')]), h('h3', 'q', g.topic.replace('Wortkette: ', 'Thema: ')));
     kids.push(h('p', null, (st ? (st.id === me.id ? 'Du beginnst' : st.n + ' beginnt') : 'Einer beginnt') + ', dann im Uhrzeigersinn. Wer kein Wort weiß, zu lange braucht oder eins wiederholt, ist raus.'));
     kids.push(h('p', 'small', ses.my.vote ? 'Deine Stimme zählt. Du kannst sie noch ändern.' : 'Wenn nur noch einer übrig ist: Wer hat gewonnen? Du darfst auch für dich selbst stimmen.'));
     if (g.tied) kids.push(h('p', 'bad', 'Gleichstand. Einigt euch und stimmt neu ab, vorher geht es nicht weiter.'));
@@ -378,7 +389,7 @@ function buildGroup(kids, p) {
     return;
   }
   if (S.ph === 'gest') {
-    kids.push(h('div', 'turnbar all', g.kind === 'count' ? 'Blitzzählen' : 'Schätzfrage'), h('h3', 'q', g.q || ''));
+    kids.push(simBar(g.kind === 'count' ? 'Blitzzählen' : 'Schätzfrage'), h('h3', 'q', g.q || ''));
     if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
     if (g.kind === 'count' && g.fl && ses.my.est == null && !p.gv) {
       // Erst Achtung, dann das Bild für 2,5 Sekunden, dann die Eingabe. Wer neu lädt, bekommt das Bild nicht noch einmal.
@@ -401,7 +412,7 @@ function buildGroup(kids, p) {
     return;
   }
   if (S.ph === 'gord') {
-    kids.push(h('div', 'turnbar all', 'Reihenfolge'), h('h3', 'q', g.q || ''));
+    kids.push(simBar('Reihenfolge'), h('h3', 'q', g.q || ''));
     if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
     if (ses.my.ord != null || p.gv) { kids.push(h('p', null, 'Abgegeben. Warte auf die anderen …')); return; }
     if (ordKey !== ses.my.k) { ordKey = ses.my.k; ordArr = [0, 1, 2, 3]; ordSel = -1; }
@@ -427,7 +438,7 @@ function buildGroup(kids, p) {
   }
   if (S.ph === 'gpuz') {
     const z = g.pz, n = z.c * z.r;
-    kids.push(h('div', 'turnbar all', 'Puzzle'));
+    kids.push(simBar('Puzzle'));
     if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
     if (ses.my.pz != null) { kids.push(h('h2', null, 'Fertig!'), h('p', null, 'Warte kurz …')); return; }
     if (pzKey !== ses.my.k) { pzKey = ses.my.k; pzArr = z.perm.slice(); pzSel = -1; }
@@ -454,7 +465,7 @@ function buildGroup(kids, p) {
     return;
   }
   if (S.ph === 'gsz' && g.kind === 'map') {
-    kids.push(h('div', 'turnbar all', 'Wo liegt das?'), h('h3', 'q', g.q || ''));
+    kids.push(simBar('Wo liegt das?'), h('h3', 'q', g.q || ''));
     if (!p || p.out) { kids.push(mapCanvas({ map: g.mp }), h('p', null, 'Du schaust zu.')); return; }
     if (ses.my.sz != null || p.gv) { kids.push(mapCanvas({ map: g.mp, pin: typeof ses.my.sz === 'object' ? ses.my.sz : null }), h('p', null, 'Abgegeben. Warte auf die anderen …')); return; }
     if (mapKey !== ses.my.k) { mapKey = ses.my.k; mapVal = null; }
@@ -464,7 +475,7 @@ function buildGroup(kids, p) {
     return;
   }
   if (S.ph === 'gsz') {
-    kids.push(h('div', 'turnbar all', 'Größenvergleich'), h('h3', 'q', g.q || ''));
+    kids.push(simBar('Größenvergleich'), h('h3', 'q', g.q || ''));
     if (!p || p.out) { kids.push(sizeCanvas(g.sz.a, g.sz.b, 1, {}), h('p', null, 'Du schaust zu.')); return; }
     if (ses.my.sz != null || p.gv) { kids.push(sizeCanvas(g.sz.a, g.sz.b, ses.my.sz || 1, {}), h('p', null, 'Abgegeben. Warte auf die anderen …')); return; }
     if (szKey !== ses.my.k) { szKey = ses.my.k; szVal = 1; }
@@ -475,7 +486,7 @@ function buildGroup(kids, p) {
   }
   if (S.ph === 'gstop' && g.kind === 'seq') {
     const sq = g.sq || [];
-    kids.push(h('div', 'turnbar all', 'Lichtfolge'));
+    kids.push(simBar('Lichtfolge'));
     if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
     if (ses.my.stop != null || p.gv) { kids.push(h('h2', null, ses.my.stop != null ? ses.my.stop + ' von ' + sq.length + ' richtig' : 'Abgegeben'), h('p', null, 'Warte auf die anderen …')); return; }
     if (sqKey !== ses.my.k) { sqKey = ses.my.k; sqT0 = performance.now() + 1000; sqN = 0; }
@@ -494,7 +505,7 @@ function buildGroup(kids, p) {
     return;
   }
   if (S.ph === 'gstop') {
-    kids.push(h('div', 'turnbar all', 'Stoppuhr'));
+    kids.push(simBar('Stoppuhr'));
     if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
     if (ses.my.stop != null || p.gv) { kids.push(h('h2', null, 'Gestoppt'), h('p', null, 'Warte auf die anderen …')); return; }
     if (stopKey !== ses.my.k) { stopKey = ses.my.k; stopT0 = performance.now() + 2200; }
@@ -1011,7 +1022,7 @@ export function ui() {
         else if (turn) { st = 'dran'; cls = ' turn'; }
         else if (had) { const g = x.gain || 0; st = g > 0 ? '+' + g : g < 0 ? '−' + (-g) : '±0'; cls = g > 0 ? ' pos' : g < 0 ? ' neg' : ''; }
         else if (wait || S.ph === 'gtie' || S.ph === 'pbid' || S.ph === 'pq') { if (done) { st = '✓'; cls = ' done' + (rosterDone[x.id] ? '' : ' pop'); rosterDone[x.id] = true; } else if (wait) { st = '…'; cls = ' wait'; } }
-        return h('span', 'ptile' + (x.id === me.id ? ' me' : '') + cls, null, [h('span', 'st', st), h('span', 'nm', x.n), h('span', 'co', String(coinsOf(x)))]);
+        return h('span', 'ptile' + (x.id === me.id ? ' me' : '') + cls, null, [h('span', 'st', st), h('span', 'nm', x.n), ...(!hide && x.bet > 0 && !out ? [h('span', 'be', 'setzt ' + x.bet)] : []), h('span', 'co', String(coinsOf(x)))]);
       }));
     }
   } else if (duelThr || strip || table) {
