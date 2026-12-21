@@ -23,6 +23,8 @@ export const RULES = {
   duel: true,
   // Der alleinige Führende wirft so viele Stufen schwerer (0 = aus)
   leaderHandicap: 1,
+  // Blindrunde: Mit dieser Wahrscheinlichkeit bleibt das Minispiel einer Runde bis nach dem Setzen geheim (nie in Runde 1, nie zweimal hintereinander)
+  blind: 0.3,
   // Farbe merken: Abstand der falschen Töne zur richtigen Farbe (kleiner = schwerer, 0.03 ist schon sehr knapp)
   memoGap: 0.03,
   // Größenvergleich: Faktor, um den man danebenliegen darf (1.33 = ein Drittel)

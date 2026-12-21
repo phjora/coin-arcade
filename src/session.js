@@ -1,23 +1,23 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-1341';
-import { connect, netKind } from './transport.js?v=261221-1341';
-import { RULES, GAME_IDS } from './config.js?v=261221-1341';
-import { FRAGEN } from '../data/fragen.js?v=261221-1341';
-import { EMOJI } from '../data/emoji.js?v=261221-1341';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-1341';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-1341';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1341';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1341';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1341';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1341';
-import { MARKEN } from '../data/marken.js?v=261221-1341';
-import { OBJ, sizePair } from './sketch.js?v=261221-1341';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-1341';
-import { WOERTER } from '../data/woerter.js?v=261221-1341';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-1341';
-import { ORTE } from '../data/orte.js?v=261221-1341';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1341';
+import { store, tab, clamp } from './util.js?v=261221-1349';
+import { connect, netKind } from './transport.js?v=261221-1349';
+import { RULES, GAME_IDS } from './config.js?v=261221-1349';
+import { FRAGEN } from '../data/fragen.js?v=261221-1349';
+import { EMOJI } from '../data/emoji.js?v=261221-1349';
+import { ANSAGEN } from '../data/ansagen.js?v=261221-1349';
+import { WORTKETTE } from '../data/wortkette.js?v=261221-1349';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1349';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1349';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1349';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1349';
+import { MARKEN } from '../data/marken.js?v=261221-1349';
+import { OBJ, sizePair } from './sketch.js?v=261221-1349';
+import { AUSSAGEN } from '../data/aussagen.js?v=261221-1349';
+import { WOERTER } from '../data/woerter.js?v=261221-1349';
+import { FLAGGEN } from '../data/flaggen.js?v=261221-1349';
+import { ORTE } from '../data/orte.js?v=261221-1349';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1349';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -171,7 +171,7 @@ function nextRound() {
   // Coin-Partie: vorbei, sobald höchstens einer noch Coins hat
   if (coins() && S.r > 1) { const alive = S.p.filter(p => p.sc > 0).length; if (!alive || (S.p.length > 1 && alive < 2)) { S.r--; setPhase('end', 0); return; } }
   resetRound();
-  S.game = gameFor(S.r);
+  S.game = gameFor(S.r); S.bl = 0;
   if (!coins()) { S.lvl = S.r; setPhase('ready', 3500); return; }
   S.lvl = Math.min(5, 1 + Math.floor((S.r - 1) / 2)); S.turn = null;
   // Wer pleite ist, ist raus: kein Einsatz, keine Frage, nur noch zuschauen
@@ -179,7 +179,9 @@ function nextRound() {
   // Ausgleich: Wer allein vorn liegt, wirft diese Runde eine Stufe schwerer
   const top = S.p.filter(p => !p.out).sort((a, b) => b.sc - a.sc);
   if (RULES.leaderHandicap && S.r > 1 && top.length > 1 && top[0].sc > top[1].sc) top[0].hc = RULES.leaderHandicap;
-  if (!startDuel() && !startCatch()) beginBet();
+  // Duell und Aufholwürfe zeigen das Minispiel schon vorher, dann ist die Runde nicht blind
+  if (startDuel() || startCatch()) return;
+  S.bl = isBlind(S.r) ? 1 : 0; beginBet();
 }
 // Coin-Partie: Wer bei 0 ist, ist raus. Sobald höchstens einer noch Coins hat, ist die Partie vorbei.
 // Geprüft wird nur, wenn keine Einsätze mehr offen sind (vor dem Setzen und nach jeder Abrechnung).
@@ -247,9 +249,15 @@ function ensureBag() {
   if (!Array.isArray(H.gbag) || !H.gbag.length) { do { H.gbag = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size', 'bet', 'map', 'count', 'seq'].sort(() => Math.random() - 0.5); } while (H.gbag[0] === H.gkind); }
 }
 const gameFor = r => GAME_IDS.includes(ses.S.disc) ? ses.S.disc : GAME_IDS[(r - 1) % GAME_IDS.length];
+// Blindrunde: einmal je Runde ausgelost und gemerkt, damit Vorschau und Runde dasselbe sagen
+function isBlind(r) {
+  const H = ses.H;
+  if (H.blr !== r) { const prev = H.blr === r - 1 && H.blv; H.blr = r; H.blv = coins() && ses.S.disc === 'mix' && r > 1 && !prev && Math.random() < (RULES.blind || 0); }
+  return H.blv;
+}
 // Was nach dem Zwischenstand kommt, damit es alle schon dort lesen können
 function nextInfo() {
-  const S = ses.S, H = ses.H, lastRound = S.r >= S.n, round = lastRound ? { t: 'end' } : { t: 'round', r: S.r + 1, game: gameFor(S.r + 1) };
+  const S = ses.S, H = ses.H, lastRound = S.r >= S.n, bl = !lastRound && coins() && isBlind(S.r + 1), round = lastRound ? { t: 'end' } : { t: 'round', r: S.r + 1, game: bl ? '' : gameFor(S.r + 1), bl: bl ? 1 : 0 };
   if (!coins()) return round;
   const alive = S.p.filter(p => p.sc > 0).length; if (!alive || (S.p.length > 1 && alive < 2)) return { t: 'end' };
   if (!S.sg && RULES.group && alive >= 2) { ensureBag(); return { t: 'group', kind: H.gbag[0] }; }
@@ -457,7 +465,9 @@ function hostTick() {
       S.p.forEach(p => { if (p.bet == null) { p.bet = Math.min(RULES.minBet, p.sc); p.sc -= p.bet; } });
       // Reihenfolge: jede Runde fängt ein anderer an
       const ids = S.p.filter(p => !p.out).map(p => p.id), k = ids.length ? (S.r - 1) % ids.length : 0;
-      S.order = ids.slice(k).concat(ids.slice(0, k)); S.ti = -1; H.rkind = pickKind(); nextTurn();
+      S.order = ids.slice(k).concat(ids.slice(0, k)); S.ti = -1; H.rkind = pickKind();
+      // Blindrunde: erst kurz aufdecken, was gespielt wird
+      if (S.bl) setPhase('bint', 4000); else nextTurn();
     }
   } else if (S.ph === 'quiz') {
     if (over || !tp || tp.ad) {
@@ -470,7 +480,8 @@ function hostTick() {
     }
   } else if (S.ph === 'reveal') {
     if (over) { if (tp && tp.ok) { S.tw = [tp.id]; setPhase('ready', 3000); } else nextTurn(); }
-  } else if (S.ph === 'cask') { if (over) beginBet(); }
+  } else if (S.ph === 'bint') { if (over) nextTurn(); }
+  else if (S.ph === 'cask') { if (over) beginBet(); }
   else if (S.ph === 'dask') { if (over) { S.du = null; S.turn = null; if (!startCatch()) beginBet(); } }
   else if (S.ph === 'dres') { if (over) beginBet(); }
   else if (S.ph === 'gbid' || S.ph === 'gintro') {

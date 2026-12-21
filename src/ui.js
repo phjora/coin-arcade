@@ -1,14 +1,14 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-1341';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1341';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1341';
-import { RULES, GAME_IDS } from './config.js?v=261221-1341';
-import { GAMES, SOON } from './games/index.js?v=261221-1341';
-import { OBJ, drawObj } from './sketch.js?v=261221-1341';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1341';
-import { GRENZE } from '../data/orte.js?v=261221-1341';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1341';
-import { confettiRain, fx } from './stage.js?v=261221-1341';
+import { $, h, clamp, store } from './util.js?v=261221-1349';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1349';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1349';
+import { RULES, GAME_IDS } from './config.js?v=261221-1349';
+import { GAMES, SOON } from './games/index.js?v=261221-1349';
+import { OBJ, drawObj } from './sketch.js?v=261221-1349';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1349';
+import { GRENZE } from '../data/orte.js?v=261221-1349';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1349';
+import { confettiRain, fx } from './stage.js?v=261221-1349';
 
 let prac = null;
 let ctx = {};
@@ -75,9 +75,14 @@ const myTurn = () => ses.S.turn === me.id;
 
 /* ---------- Münzeinwurf: Coins in den Automaten ziehen ---------- */
 let betVal = 0, betKey = '', betBuilt = '';
+// Blindrunde: nach dem Setzen wird aufgedeckt, welches Minispiel kommt
+function buildBlind(kids) {
+  const S = ses.S, g = GAMES[S.game];
+  kids.push(h('div', 'turnbar all', 'Blindrunde aufgedeckt'), h('h2', 'gname', g.name), h('p', null, g.coinGoal), h('p', 'small', g.odds));
+}
 function buildBet(kids, p) {
   const S = ses.S;
-  kids.push(h('p', 'small', 'Runde ' + S.r + ' von ' + S.n + ' · danach ' + GAMES[S.game].name));
+  kids.push(h('p', 'small', 'Runde ' + S.r + ' von ' + S.n + ' · ' + (S.bl ? 'Blindrunde' : GAMES[S.game].name)));
   if (!p) { kids.push(h('h2', null, 'Coins einwerfen'), h('p', null, 'Du schaust zu.')); return; }
   if (p.out) { kids.push(h('h2', null, 'Du bist raus'), h('p', 'bad', 'Keine Coins mehr. Ab jetzt schaust du zu.')); return; }
   if (p.bet != null || ses.my.bet != null) {
@@ -85,7 +90,7 @@ function buildBet(kids, p) {
     const ul = h('ul', 'plist'); S.p.forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n), h('span', 'pt', x.out ? 'raus' : x.bet != null ? x.bet + ' C' : '…')]))); kids.push(ul);
     return;
   }
-  machine(kids, p, placeBet, 'Zieh Coins in den Automaten oder tipp sie an.');
+  machine(kids, p, placeBet, S.bl ? 'Blindrunde: Welches Minispiel kommt, erfährst du erst nach dem Setzen.' : 'Zieh Coins in den Automaten oder tipp sie an.');
 }
 // Der Automat mit Einwurf. onStart bekommt den Einsatz.
 function machine(kids, p, onStart, note) {
@@ -795,6 +800,7 @@ function build() {
       kids.push(h('p', null, p ? 'Du bist drin. Gleich geht’s los.' : 'Trete bei …'));
     }
   } else if (S.ph === 'bet') buildBet(kids, p);
+  else if (S.ph === 'bint') buildBlind(kids);
   else if (S.ph === 'gbid') buildGBid(kids, p);
   else if (S.ph === 'gintro') buildGIntro(kids);
   else if (S.ph === 'gtie') buildTie(kids, p);
@@ -832,7 +838,7 @@ function build() {
       kids.push(h('div', 'mybox', null, [h('span', 'place', 'Platz ' + (p.rk || '?') + ' von ' + S.p.length), h('span', 'mine', p.sc + ' ' + unit), h('span', 'chg' + (g < 0 ? ' neg' : g > 0 ? ' pos' : ''), g > 0 ? '+' + g : g < 0 ? '−' + (-g) : '±0')]));
     }
     kids.push(scoreTable());
-    const what = nx.t === 'group' ? 'Gemeinsame Runde' : nx.t === 'pair' ? 'Zweierrunde der beiden Letzten' : nx.t === 'round' ? 'Runde ' + nx.r + ' mit ' + (GAMES[nx.game] ? GAMES[nx.game].name : '') : 'Siegerehrung';
+    const what = nx.t === 'group' ? 'Gemeinsame Runde' : nx.t === 'pair' ? 'Zweierrunde der beiden Letzten' : nx.t === 'round' ? 'Runde ' + nx.r + (nx.bl ? ' · Blindrunde' : ' mit ' + (GAMES[nx.game] ? GAMES[nx.game].name : '')) : 'Siegerehrung';
     kids.push(h('div', 'nextbox', null, [h('span', 'lbl', 'Als Nächstes'), h('span', 'val', what), h('span', 'lbl', nx.t === 'end' ? 'Das war die letzte Runde' : left > 0 ? 'Noch ' + left + (left === 1 ? ' Runde' : ' Runden') + ' zu spielen' : 'Die letzte Runde läuft')]));
   } else if (S.ph === 'end') {
     const top = S.p.slice().sort((a, b) => b.sc - a.sc)[0];
@@ -855,7 +861,7 @@ function onPhase(S, p) {
   else if (S.ph === 'tres') { if (tp && tp.gain > 0) { sfx.jackpot(); fx.hype = 1; confettiRain(50); } else if (tp && tp.mu) sfx.coin(); else sfx.wrong(); }
   else if (S.ph === 'quiz') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'end') { confettiRain(140); fx.hype = 1; sfx.win(); }
-  else if (['bet', 'gbid', 'gintro', 'gtie', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'pbid', 'pq'].includes(S.ph)) sfx.go();
+  else if (['bet', 'bint', 'gbid', 'gintro', 'gtie', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'pbid', 'pq'].includes(S.ph)) sfx.go();
   else if (S.ph === 'pres') { if (S.pr && S.pr.ok) sfx.right(); else sfx.wrong(); }
   else if (S.ph === 'gdo') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'gres') { if (S.g && S.g.ok) sfx.right(); else sfx.wrong(); }
@@ -872,7 +878,7 @@ function whereAmI(S) {
   if (!S || S.mode !== 'coins' || S.ph === 'lobby' || S.ph === 'end') return null;
   const ph = S.ph, ex = S.du ? 'Extra · Duell' : S.cu ? 'Extra · Aufholwürfe' : S.pr ? 'Extra · Zweierrunde' : null;
   const part = ex || (S.g ? 'Teil 2 · Gemeinsame Runde' : 'Teil 1 · Fragerunde');
-  const step = ['bet', 'gbid', 'pbid', 'dask', 'cask'].includes(ph) ? 0 : ['quiz', 'reveal', 'gintro', 'gtie', 'gdo', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'pq', 'pres'].includes(ph) ? 1 : ['ready', 'throw', 'tres', 'gres', 'gpick'].includes(ph) ? 2 : 3;
+  const step = ['bet', 'gbid', 'pbid', 'dask', 'cask'].includes(ph) ? 0 : ['quiz', 'reveal', 'bint', 'gintro', 'gtie', 'gdo', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'pq', 'pres'].includes(ph) ? 1 : ['ready', 'throw', 'tres', 'gres', 'gpick'].includes(ph) ? 2 : 3;
   return { part, step };
 }
 let stepKey = '', doneMap = {}, doneKey = '', rosterKey = '', rosterDone = {};

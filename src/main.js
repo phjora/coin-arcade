@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261221-1341';
-import { NAME, GAME_IDS } from './config.js?v=261221-1341';
-import { VERSION } from './version.js?v=261221-1341';
-import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261221-1341';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1341';
-import { GAMES } from './games/index.js?v=261221-1341';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1341';
-import { recordThrow } from './stats.js?v=261221-1341';
-import { ui, bindUI } from './ui.js?v=261221-1341';
+import { $, store } from './util.js?v=261221-1349';
+import { NAME, GAME_IDS } from './config.js?v=261221-1349';
+import { VERSION } from './version.js?v=261221-1349';
+import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261221-1349';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1349';
+import { GAMES } from './games/index.js?v=261221-1349';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1349';
+import { recordThrow } from './stats.js?v=261221-1349';
+import { ui, bindUI } from './ui.js?v=261221-1349';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -23,7 +23,8 @@ function useGame(id) {
 const rollMenu = () => GAME_IDS[Math.floor(Math.random() * GAME_IDS.length)];
 let menuGame = rollMenu(), wasMenu = true;
 const wantGame = () => {
-  if (ses.mode === 'game' && ses.S && ses.S.game) { wasMenu = false; return ses.S.game; }
+  // Blindrunde: Beim Setzen ist das Minispiel verdeckt
+  if (ses.mode === 'game' && ses.S && ses.S.game) { wasMenu = false; return ses.S.bl && ses.S.ph === 'bet' ? 'blind' : ses.S.game; }
   if (ses.mode === 'practice') { wasMenu = false; return ses.pracGame; }
   if (!wasMenu) { wasMenu = true; menuGame = rollMenu(); }
   return menuGame;
