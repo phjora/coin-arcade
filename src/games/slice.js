@@ -1,16 +1,28 @@
 // Schnippeln: Eine Welle aus sechs Früchten und ein paar Bomben fliegt hoch. Durch die Früchte wischen, Bomben meiden.
 // Je mehr Früchte, desto besser. Eine Bombe beendet den Versuch sofort.
-import { clamp } from '../util.js?v=261221-1254';
-import { sfx, buzz } from '../audio.js?v=261221-1254';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1254';
+import { clamp } from '../util.js?v=261221-1306';
+import { sfx, buzz } from '../audio.js?v=261221-1306';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1306';
 
 const G = 150, Y0 = 172, N = 6;
-// Früchte als Pixelbilder in den Farben des Automaten: [Schale, Fruchtfleisch, Blatt]
-const KIND = [['#ff2e88', '#f4f1ff', '#2de2e6'], ['#ff7a1a', '#f9f871', '#2de2e6'], ['#f9f871', '#f4f1ff', '#2de2e6'], ['#2de2e6', '#f4f1ff', '#f9f871'], ['#f4f1ff', '#ff2e88', '#2de2e6'], ['#ff2e88', '#f9f871', '#f9f871']];
-// 9 x 9 Pixel: # = Schale, o = Glanzlicht, . = leer
-const SPR = ['..#####..', '.#######.', '##o######', '#oo######', '#########', '#########', '#########', '.#######.', '..#####..'];
-const OUT = ['..#######..', '.#########.', '###########', '###########', '###########', '###########', '###########', '###########', '###########', '.#########.', '..#######..'];
-function px(rows, u, x0, y0, col, hi) { for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const ch = rows[j][i]; if (ch === '.') continue; cx.fillStyle = ch === 'o' ? hi : col; cx.fillRect(x0 + i * u, y0 + j * u, u + 0.04, u + 0.04); } }
+// Früchte als Pixelbilder, 9 x 9: # = Schale, o = Glanzlicht oder Fruchtfleisch, x = Blatt oder Stiel, . = leer
+const ROUND = ['..#####..', '.#######.', '##o######', '#oo######', '#########', '#########', '#########', '.#######.', '..#####..'];
+const SPR = ROUND;
+// Rand: alle Kästchen, die an das Bild grenzen (11 x 11)
+const outline = spr => Array.from({ length: 11 }, (_, j) => Array.from({ length: 11 }, (_, i) => { for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const r = spr[j - 1 + b]; if (r && r[i - 1 + a] && r[i - 1 + a] !== '.') return '#'; } return '.'; }).join(''));
+const OUT = outline(ROUND);
+// Sorten: Farben [Schale, innen, Blatt], Bild, Größe und Trefferfläche im Verhältnis zur runden Frucht
+const mk = (c, spr, size, hit, stem) => ({ c, spr, out: outline(spr), size, hit, stem });
+const KINDS = [
+  mk(['#ff2e88', '#f4f1ff', '#2de2e6'], ROUND, 1, 1, true),                                                                                      // Apfel
+  mk(['#ff7a1a', '#f9f871', '#2de2e6'], ROUND, 1, 1, true),                                                                                      // Orange
+  mk(['#f9f871', '#f4f1ff', '#2de2e6'], ['.......x.', '......o#.', '.....o##.', '.....###.', '#...###..', '##.####..', '.######..', '..####...', '.........'], 1.15, 0.8),   // Banane
+  mk(['#2de2e6', '#ff2e88', '#f9f871'], ['.........', '#.......#', '##.....##', '#oo...oo#', '#ooooooo#', '##ooooo##', '.#######.', '..#####..', '.........'], 1.3, 1.05), // Melonenschnitz
+  mk(['#ff2e88', '#f4f1ff', '#2de2e6'], ['....x....', '...x.x...', '..x...x..', '.x.....x.', '.##...##.', '#o##.#o##', '####.####', '####.####', '.##...##.'], 0.9, 0.72),  // Kirschen
+  mk(['#ff2e88', '#f9f871', '#2de2e6'], ['...xxx...', '..xxxxx..', '.#######.', '.#o#o###.', '.###o#o#.', '..#o###..', '..#####..', '...###...', '....#....'], 0.82, 0.66)   // Erdbeere
+];
+const KIND = KINDS.map(k => k.c), GOLDC = ['#f9f871', '#f4f1ff', '#ff2e88'];
+function px(rows, u, x0, y0, col, hi, lf) { for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) { const ch = rows[j][i]; if (ch === '.') continue; cx.fillStyle = ch === 'o' ? hi : ch === 'x' ? lf || col : col; cx.fillRect(x0 + i * u, y0 + j * u, u + 0.04, u + 0.04); } }
 
 let emit = () => {};
 let lvl = 1, wave = null, armed = false, gold = false, armT = 0, hinted = false, last = null, trail = [], halves = [], replayQ = [], label = '', labelT = 0, demoT = 0;
@@ -19,7 +31,7 @@ function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>>
 // Dieselbe Zahl ergibt auf jedem Handy dieselbe Welle
 function make(seed, l, g, own, quiet) {
   const r = rng(seed), nB = l >= 5 ? 3 : l >= 3 ? 2 : 1, rad = Math.max(5.2, 7.8 - 0.4 * l), objs = [];
-  const add = (t0, bomb, type) => { const x0 = 14 + r() * 72, apex = 38 + r() * 48, vy = -Math.sqrt(2 * G * (Y0 - apex)), xt = 24 + r() * 52; objs.push({ x0, t0, vx: (xt - x0) / (-vy / G), vy, r: bomb ? rad * 0.92 : rad, bomb, type, cut: false, rot: r() * 6, sp: (r() - 0.5) * 5 }); };
+  const add = (t0, bomb, type) => { const x0 = 14 + r() * 72, apex = 38 + r() * 48, vy = -Math.sqrt(2 * G * (Y0 - apex)), xt = 24 + r() * 52; const K = KINDS[type]; objs.push({ x0, t0, vx: (xt - x0) / (-vy / G), vy, r: bomb ? rad * 0.92 : rad * K.size, hr: bomb ? rad * 0.92 : rad * K.hit, bomb, type, cut: false, rot: r() * 6, sp: (r() - 0.5) * 5 }); };
   for (let i = 0; i < N; i++) add(i * 0.34 + r() * 0.26, false, i % KIND.length);
   for (let i = 0; i < nB; i++) add(0.2 + r() * 1.9, true, 0);
   return { seed, objs, t: 0, own, quiet, g: !!g, st: 'run', at: 0, k: 0, end: Math.max(...objs.map(o => o.t0)) };
@@ -36,7 +48,7 @@ function cut(i, dx, dy) {
   }
   w.k++;
   const a = Math.atan2(dy, dx) || 0, c = KIND[o.type];
-  for (const s of [-1, 1]) halves.push({ x: p.x, y: p.y, vx: o.vx + Math.cos(a + Math.PI / 2) * 26 * s, vy: o.vy + G * p.q + Math.sin(a + Math.PI / 2) * 26 * s - 18, a: a + (s > 0 ? 0 : Math.PI), w: s * 5, r: o.r, c, l: 1.1 });
+  for (const s of [-1, 1]) halves.push({ x: p.x, y: p.y, vx: o.vx + Math.cos(a + Math.PI / 2) * 26 * s, vy: o.vy + G * p.q + Math.sin(a + Math.PI / 2) * 26 * s - 18, a: a + (s > 0 ? 0 : Math.PI), w: s * 5, r: o.r, c: w.g ? GOLDC : c, k: o.type, l: 1.1 });
   burst(p.x, p.y, 9, [c[1], c[0], '#f4f1ff'], { up: 16, v1: 46 });
   if (!w.quiet) { sfx.throw(); if (w.own) buzz(12); if (w.k >= 2) sfx.combo(w.k); }
 }
@@ -50,11 +62,11 @@ function finish(w, o) {
   }
   if (w.own && k > 0) emit('score', { pts, ok, mult });
 }
-function drawFruit(x, y, r, c) {
-  const u = 2 * r / 9, x0 = x - r, y0 = y - r;
-  px(OUT, u, x0 - u, y0 - u, '#0d0b1e');                      // dunkler Rand
-  px(SPR, u, x0, y0, c[0], c[1]);
-  cx.fillStyle = c[2]; cx.fillRect(x - u / 2, y0 - 2 * u, u, 2 * u); cx.fillRect(x + u / 2, y0 - 2 * u, 2 * u, u); // Stiel und Blatt
+function drawFruit(x, y, r, c, type) {
+  const K = KINDS[type || 0], u = 2 * r / 9, x0 = x - r, y0 = y - r;
+  px(K.out, u, x0 - u, y0 - u, '#0d0b1e');                    // dunkler Rand
+  px(K.spr, u, x0, y0, c[0], c[1], c[2]);
+  if (K.stem) { cx.fillStyle = c[2]; cx.fillRect(x - u / 2, y0 - 2 * u, u, 2 * u); cx.fillRect(x + u / 2, y0 - 2 * u, 2 * u, u); } // Stiel und Blatt
 }
 function drawBomb(x, y, r, rot) {
   const u = 2 * r / 9, x0 = x - r, y0 = y - r;
@@ -90,7 +102,7 @@ export const slice = {
       if (o.cut) return; const q = at(o, w.t); if (!q) return;
       // Abstand der Frucht zur Wischstrecke
       const u = clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / (len * len), 0, 1), d = Math.hypot(q.x - (a.x + dx * u), q.y - (a.y + dy * u));
-      if (d < o.r + 1.5) { cut(i, dx, dy); emit('layout', { sl: 1, i, dx, dy }); }
+      if (d < o.hr + 1.5) { cut(i, dx, dy); emit('layout', { sl: 1, i, dx, dy }); }
     });
   },
   up() { last = null; },
@@ -126,12 +138,13 @@ export const slice = {
   draw(o) {
     const w = wave;
     if (w) {
-      for (const q of w.objs) { if (q.cut) continue; const p = at(q, w.t); if (!p) continue; if (q.bomb) drawBomb(p.x, p.y, q.r, w.t + q.rot); else drawFruit(p.x, p.y, q.r, w.g ? ['#f9f871', '#f4f1ff', '#ff2e88'] : KIND[q.type]); }
+      for (const q of w.objs) { if (q.cut) continue; const p = at(q, w.t); if (!p) continue; if (q.bomb) drawBomb(p.x, p.y, q.r, w.t + q.rot); else drawFruit(p.x, p.y, q.r, w.g ? GOLDC : KIND[q.type], q.type); }
     }
     for (const hf of halves) { // halbe Frucht als Pixelbild: Fruchtfleisch innen, Schale außen
       const u = 2 * hf.r / 9, left = hf.w < 0;
       cx.save(); cx.globalAlpha = clamp(hf.l * 2, 0, 1); cx.translate(hf.x, hf.y); cx.rotate(Math.round(hf.a / (Math.PI / 8)) * Math.PI / 8);
-      for (let j = 0; j < 9; j++) for (let i = 0; i < 5; i++) { const col = left ? i : 8 - i; if (SPR[j][col] === '.') continue; const edge = i === 0 || j === 0 || j === 8 || SPR[j][left ? col - 1 : col + 1] === '.' || SPR[j - 1][col] === '.' || SPR[j + 1][col] === '.'; cx.fillStyle = edge ? hf.c[0] : hf.c[1]; cx.fillRect((left ? i - 5 : 4 - i) * u, (j - 4.5) * u, u + 0.04, u + 0.04); }
+      const SP = KINDS[hf.k || 0].spr, at2 = (jj, ii) => (SP[jj] && SP[jj][ii]) || '.';
+      for (let j = 0; j < 9; j++) for (let i = 0; i < 5; i++) { const col = left ? i : 8 - i, ch = at2(j, col); if (ch === '.') continue; const edge = i === 0 || at2(j, left ? col - 1 : col + 1) === '.' || at2(j - 1, col) === '.' || at2(j + 1, col) === '.'; cx.fillStyle = ch === 'x' ? hf.c[2] : edge ? hf.c[0] : hf.c[1]; cx.fillRect((left ? i - 5 : 4 - i) * u, (j - 4.5) * u, u + 0.04, u + 0.04); }
       cx.restore();
     }
     if (trail.length > 1) { // Wischspur
@@ -145,7 +158,7 @@ export const slice = {
       cx.fillText('WISCH DURCH DIE FRÜCHTE', 50, 96); cx.fillStyle = '#ff2e88'; cx.fillText('BOMBEN MEIDEN', 50, 104); cx.globalAlpha = 1;
     }
     const left = o.reserve | 0;
-    for (let i = 0; i < left; i++) drawFruit(8 + i * 8, 155, 3, o.reserveGold && i === left - 1 ? ['#f9f871', '#f4f1ff', '#ff2e88'] : KIND[i % KIND.length]);
+    for (let i = 0; i < left; i++) drawFruit(8 + i * 8, 155, 3, o.reserveGold && i === left - 1 ? GOLDC : KIND[i % KIND.length], i % KIND.length);
     if (labelT > 0 && label) { cx.font = '700 5.2px Rubik,system-ui,sans-serif'; const tw = cx.measureText(label + ' schnippelt').width + 6; cx.fillStyle = '#05040d'; cx.fillRect(50 - tw / 2, 60, tw, 8); cx.fillStyle = '#f4f1ff'; cx.fillText(label + ' schnippelt', 50, 65.8); }
   }
 };

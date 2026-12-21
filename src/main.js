@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261221-1254';
-import { NAME, GAME_IDS } from './config.js?v=261221-1254';
-import { VERSION } from './version.js?v=261221-1254';
-import { audio, sfx, toggleMute, buzz } from './audio.js?v=261221-1254';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1254';
-import { GAMES } from './games/index.js?v=261221-1254';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1254';
-import { recordThrow } from './stats.js?v=261221-1254';
-import { ui, bindUI } from './ui.js?v=261221-1254';
+import { $, store } from './util.js?v=261221-1306';
+import { NAME, GAME_IDS } from './config.js?v=261221-1306';
+import { VERSION } from './version.js?v=261221-1306';
+import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261221-1306';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1306';
+import { GAMES } from './games/index.js?v=261221-1306';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1306';
+import { recordThrow } from './stats.js?v=261221-1306';
+import { ui, bindUI } from './ui.js?v=261221-1306';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -19,9 +19,15 @@ function useGame(id) {
   if (game) game.reset();
   gameId = id; game = GAMES[id]; game.reset(); setBackdrop(game.backdrop);
 }
-// Im Menü läuft im Hintergrund ein Spiel, dessen Ziel oben über der Karte hängt (Korb oder Scheibe), nicht eines, das hinter ihr verschwindet
-const MENU_GAME = Math.random() < 0.5 ? 'basketball' : 'darts';
-const wantGame = () => ses.mode === 'game' && ses.S && ses.S.game ? ses.S.game : ses.mode === 'practice' ? ses.pracGame : MENU_GAME;
+// Im Menü läuft im Hintergrund irgendein Spiel, bei jeder Rückkehr ins Menü ein neu gewürfeltes
+const rollMenu = () => GAME_IDS[Math.floor(Math.random() * GAME_IDS.length)];
+let menuGame = rollMenu(), wasMenu = true;
+const wantGame = () => {
+  if (ses.mode === 'game' && ses.S && ses.S.game) { wasMenu = false; return ses.S.game; }
+  if (ses.mode === 'practice') { wasMenu = false; return ses.pracGame; }
+  if (!wasMenu) { wasMenu = true; menuGame = rollMenu(); }
+  return menuGame;
+};
 const streak = () => ses.mode === 'practice' ? prac.streak : ses.T ? ses.T.streak : 0;
 
 function onGame(type, d) {
@@ -74,6 +80,9 @@ cv.addEventListener('pointerdown', e => {
   audio(); if (ptr !== null && e.timeStamp - ptrAt < 1500) return;
   ptr = e.pointerId; ptrAt = e.timeStamp; game.down(toV(e)); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
 });
+// iPhone: Bei Spielen, die nur ein Tippen brauchen, liegt ein unsichtbarer Schalter über der Spielfläche, damit der Tipp spürbar tickt
+let tapx = null;
+if (IOS) { tapx = hxSwitch(); tapx.id = 'tapx'; tapx.className = ''; tapx.hidden = true; cv.after(tapx); tapx.addEventListener('pointerdown', e => { audio(); game.down(toV(e)); }); }
 cv.addEventListener('pointermove', e => { if (e.pointerId !== ptr) return; ptrAt = e.timeStamp; game.move(toV(e)); });
 cv.addEventListener('pointerup', e => { if (e.pointerId !== ptr) return; ptr = null; game.up(toV(e)); });
 cv.addEventListener('pointercancel', e => { if (e.pointerId !== ptr) return; ptr = null; game.cancel(); });
@@ -93,6 +102,7 @@ function frame(t) {
   const rk = inGame && S.ph === 'ready' && (S.tw || []).includes(me.id) ? S.m + ':' + S.r + ':' + S.tw.join() + ':' + S.game : '';
   if (rk && rk !== laySent && game.lay) { laySent = rk; sendShot(gameId, game.lay()); }
   const want = canThrow();
+  if (tapx) { const on = !!game.tap && game.armed(); if (tapx.hidden === on) tapx.hidden = !on; }
   if (want && !game.armed() && !game.busy()) game.arm(nextIsGold());
   else if (!want && game.armed()) game.disarm();
   const o = { moving: live || ready || idle, replays: (live || ready) && !throwing(), demo: idle, hot: streak() >= 3, quiet: idle, coins: !!inGame && S.mode === 'coins' };

@@ -1,5 +1,5 @@
 // Ton wird im Browser erzeugt, es gibt keine Dateien.
-import { store } from './util.js?v=261221-1254';
+import { store } from './util.js?v=261221-1306';
 
 let AC = null, muted = store('co-mute') === '1', nbuf = null;
 export const isMuted = () => muted;
@@ -49,17 +49,21 @@ export const sfx = {
   combo(n) { const f = 520 * Math.pow(1.12, Math.min(n, 10)); tone(f, 0.1, 'square', 0.05); tone(f * 1.5, 0.18, 'square', 0.05, 0, 0.08); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.5 : 0.14, 'square', 0.06, 0, i * 0.13)); }
 };
-// Haptik, unabhängig vom Ton. Android: Vibration. iPhones kennen die nicht; dort löst ein unsichtbarer Schalter
-// (ab iOS 17.4) ein kurzes Tippen aus, aber nur direkt bei einer Berührung, nicht zeitversetzt.
-function iosTick() {
-  try {
-    // Jedes Mal ein frischer, unsichtbarer Schalter: Sein Umschalten löst auf iPhones das Tippen aus
-    const l = document.createElement('label'); l.setAttribute('aria-hidden', 'true'); l.style.display = 'none';
-    const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.append(i);
-    document.head.append(l); l.click(); l.remove();
-  } catch (e) {}
+// Haptik, unabhängig vom Ton. Android: Vibration. iPhones kennen die nicht; dort tickt nur ein echter Schalter
+// (<input type=checkbox switch>), den der Finger wirklich antippt. Deshalb liegt auf iPhones über jedem Knopf ein unsichtbarer Schalter.
+export const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /[?&]hx=1/.test(location.search);
+export function hxSwitch() { const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.className = 'hx'; i.tabIndex = -1; i.setAttribute('aria-hidden', 'true'); return i; }
+if (IOS) {
+  const isHx = e => !!(e.target && e.target.classList && e.target.classList.contains('hx'));
+  // Knöpfe mit eigenem Ziehen (Coins, Sortieren) bleiben ohne Schalter, sonst ginge das Ziehen kaputt
+  const arm = () => document.querySelectorAll('button').forEach(el => { if (el.disabled || el.onpointerdown || el.classList.contains('coin') || el.querySelector(':scope > input.hx')) return; if (getComputedStyle(el).position === 'static') el.classList.add('hx-rel'); el.append(hxSwitch()); });
+  // Der Schalter muss wirklich umschalten dürfen, sonst tickt er nicht
+  document.addEventListener('click', e => { if (isHx(e)) e.preventDefault = () => {}; }, true);
+  document.addEventListener('change', e => { if (isHx(e)) e.stopImmediatePropagation(); }, true);
+  document.addEventListener('input', e => { if (isHx(e)) e.stopImmediatePropagation(); }, true);
+  const start = () => { new MutationObserver(arm).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden'] }); arm(); };
+  if (document.body) start(); else addEventListener('DOMContentLoaded', start);
 }
 export function buzz(ms) {
-  try { if (navigator.vibrate) { navigator.vibrate(ms); return; } } catch (e) {}
-  iosTick();
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
 }

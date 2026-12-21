@@ -1,15 +1,15 @@
 // Hau den Lukas: Eine Säule aus Leuchtblöcken füllt und leert sich wie ein Pegel. Im richtigen Moment tippen,
 // dann schlägt der Hammer zu und das Licht schießt so hoch, wie der Pegel gerade stand. Ganz oben läutet die Glocke.
-import { clamp } from '../util.js?v=261221-1254';
-import { sfx, buzz } from '../audio.js?v=261221-1254';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1254';
+import { clamp } from '../util.js?v=261221-1306';
+import { sfx, buzz } from '../audio.js?v=261221-1306';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1306';
 
 // Säule unten und oben, 25 Blöcke: die obersten drei läuten die Glocke, die drei darunter sind "knapp"
 const X = 54, YB = 136, YT = 44, N = 25, SH = (YB - YT) / N, BELL = 22 / N, NEAR = 19 / N;
 let emit = () => {};
 let lvl = 1, ph = 0, armed = false, gold = false, hinted = false, puck = null, replayQ = [], label = '', labelT = 0, demoT = 0, ring = 0, hit = 0;
 // Balken: Dreieckswelle von 0 bis 1, mit der Stufe schneller
-const period = () => Math.max(0.6, 1.05 - 0.08 * (lvl - 1));
+const period = () => Math.max(0.52, 0.88 - 0.07 * (lvl - 1));
 const mark = () => { const q = (ph / period()) % 1; return q < 0.5 ? q * 2 : 2 - q * 2; };
 const yOf = m => YB - (YB - YT) * m;
 function strike(m, g, own, quiet) { puck = { m, g: !!g, own, quiet, t: 0, st: 'up', at: 0 }; hit = 1; if (!quiet) { sfx.thunk(); fx.shake = 1.6; } }
@@ -25,7 +25,7 @@ function land(p, o) {
 }
 
 export const lukas = {
-  id: 'lukas', name: 'Hau den Lukas',
+  id: 'lukas', name: 'Hau den Lukas', tap: true,
   rules: 'Glocke 3 Punkte, knapp darunter 1.',
   goal: 'Tipp, wenn die Säule ganz voll ist.',
   coinGoal: 'Triffst du die gelben Blöcke, läutet die Glocke und dein Einsatz wird verdoppelt. Die pinken geben ihn zurück.',

@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js?v=261221-1254';
-import { sfx, buzz } from '../audio.js?v=261221-1254';
-import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261221-1254';
+import { clamp } from '../util.js?v=261221-1306';
+import { sfx, buzz } from '../audio.js?v=261221-1306';
+import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261221-1306';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 
@@ -95,9 +95,12 @@ function netStep(hx, b1, b2) {
 }
 function drawNet(hx) {
   if (!mesh) netStep(hx);
-  // Netz aus Kästchen: jede Masche als drei Punkte auf einem festen Raster
-  cx.fillStyle = '#2de2e6'; const q = 0.9, dot = (a, b) => { for (let t = 0; t < 3; t++) cx.fillRect(Math.round((a.x + (b.x - a.x) * t / 3) / q) * q, Math.round((a.y + (b.y - a.y) * t / 3) / q) * q, q, q); };
-  for (let i = 0; i < NS - 1; i++) for (let k = 0; k < NL - 1; k++) { dot(mesh[i * NL + k], mesh[(i + 1) * NL + k + 1]); dot(mesh[(i + 1) * NL + k], mesh[i * NL + k + 1]); }
+  // Netz aus Kästchen: jede Masche als durchgehende Treppenlinie auf einem festen Raster, oben am Ring eingehängt
+  cx.fillStyle = '#2de2e6'; const q = 0.8, sn = v => Math.round(v / q) * q;
+  const seg = (a, b) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / q)); for (let t = 0; t <= n; t++) cx.fillRect(sn(a.x + (b.x - a.x) * t / n), sn(a.y + (b.y - a.y) * t / n), q, q); };
+  // Nur jede zweite Schnur kreuzt: so bleiben offene Rauten statt eines dichten Musters. Dazu die beiden Außenkanten.
+  for (let i = 0; i + 2 < NS; i += 2) for (let k = 0; k < NL - 1; k++) { seg(mesh[i * NL + k], mesh[(i + 2) * NL + k + 1]); seg(mesh[(i + 2) * NL + k], mesh[i * NL + k + 1]); }
+  for (let k = 0; k < NL - 1; k++) { seg(mesh[k], mesh[k + 1]); seg(mesh[(NS - 1) * NL + k], mesh[(NS - 1) * NL + k + 1]); }
 }
 // Pixelball: 8 Kästchen breit, die Nähte wechseln beim Drehen zwischen zwei Bildern
 function drawBall(x, y, r, rot, g, alpha) {
@@ -206,7 +209,7 @@ export const basketball = {
     parc(hx, HY, RW, 3.3, '#a8a53f', 1.7, -1);
     if (lay === 2) drawFlying(b);
     drawNet(hx);
-    parc(hx, HY, RW, 3.3, '#0d0b1e', 3.3, 1); parc(hx, HY, RW, 3.3, glow > 0.5 ? '#ffffff' : '#f9f871', 2.2, 1);
+    parc(hx, HY, RW, 3.3, glow > 0.5 ? '#ffffff' : '#f9f871', 2.2, 1);
     if (glow > 0) { const k = 1 - glow; cx.globalAlpha = glow * 0.8; parc(hx, HY, RW * (1 + k * 1.4), 3.3 * (1 + k * 2.6), '#f9f871', 1.1, -1); parc(hx, HY, RW * (1 + k * 1.4), 3.3 * (1 + k * 2.6), '#f9f871', 1.1, 1); cx.globalAlpha = 1; }
     if (lay === 3) drawFlying(b);
     // Ball in der Hand und Ballvorrat

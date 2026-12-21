@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
-// ein Bogen im Wisch gibt dem Ball Drall. Drei Aufstellungen: ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
+// ein Bogen im Wisch gibt dem Ball Drall. Am leichtesten: zwei Pins dicht nebeneinander ohne Bande. Dazu drei schwerere: ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp } from '../util.js?v=261221-1254';
-import { sfx, buzz } from '../audio.js?v=261221-1254';
-import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1254';
+import { clamp } from '../util.js?v=261221-1306';
+import { sfx, buzz } from '../audio.js?v=261221-1306';
+import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1306';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;
@@ -18,11 +18,15 @@ let lvl = 1, x0 = 0, pins = [], block = null, kind = 'one', bph = 0;
 const blockX = () => block.mv ? block.mv[0] * Math.sin(bph) : block.x;
 let ball = null, armed = false, gold = false, drag = null, hinted = false, replayQ = [], label = '', labelT = 0, demoT = 0, ghost = false, nextLay = null, deckFx = 0;
 
+const easy = () => kind === 'one' || kind === 'pair';
 // Neue Aufstellung je nach Stufe
 function layout() {
-  const r = Math.random(), pick = lvl >= 5 ? (r < 0.34 ? 'one' : r < 0.67 ? 'bank' : 'split') : lvl >= 3 ? (r < 0.5 ? 'one' : 'bank') : 'one';
+  const r = Math.random(), pick = lvl >= 5 ? (r < 0.34 ? 'one' : r < 0.67 ? 'bank' : 'split') : lvl >= 3 ? (r < 0.4 ? 'pair' : r < 0.7 ? 'one' : 'bank') : 'pair';
   kind = pick; block = null;
-  if (pick === 'bank') {
+  if (pick === 'pair') {
+    // Leichteste Stufe: zwei Pins mit kleiner Lücke, keine Bande. Mitten durch räumt beide ab, oder einen außen anschneiden.
+    const c = (Math.random() * 2 - 1) * 5; pins = [{ x: c - 2.6, y: 95 }, { x: c + 2.6, y: 95 }]; x0 = Math.round((Math.random() * 2 - 1) * 6);
+  } else if (pick === 'bank') {
     // Pin hinter einer Bande, der Ball liegt seitlich versetzt: Die gerade Linie ist zu, es geht nur mit Drall
     const bx = (Math.random() * 2 - 1) * 3, side = Math.random() < 0.5 ? -1 : 1;
     block = { x: bx, y: 53 }; pins = [{ x: bx, y: 95 }]; x0 = clamp(bx + side * 5.5, -8, 8);
@@ -52,11 +56,11 @@ function finish(b, o) {
   const all = pins.every(p => p.down), any = pins.some(p => p.down);
   b.st = 'after'; b.at = 0; b.ok = all;
   if (all) {
-    const pts = (kind === 'one' ? 2 : 3) * (b.g ? 2 : 1);
+    const pts = (easy() ? 2 : 3) * (b.g ? 2 : 1);
     if (!b.quiet) {
-      if (b.g) sfx.gold(); else if (kind !== 'one') sfx.swish(); else sfx.score();
-      fx.hype = 1; if (b.own && (kind !== 'one' || b.g)) { fx.slow = 0.2; fx.flash = 1; fx.flashC = b.g ? '#f9f871' : '#2de2e6'; }
-      pop((b.g ? 'GOLD ' : kind === 'one' ? 'TREFFER ' : 'TRICKSCHUSS ') + (b.own ? (o.coins ? '×2' : '+' + pts) : ''), 50, 44, b.g ? '#f9f871' : kind === 'one' ? '#f4f1ff' : '#2de2e6', kind === 'one' ? 6 : 5.6);
+      if (b.g) sfx.gold(); else if (!easy()) sfx.swish(); else sfx.score();
+      fx.hype = 1; if (b.own && (!easy() || b.g)) { fx.slow = 0.2; fx.flash = 1; fx.flashC = b.g ? '#f9f871' : '#2de2e6'; }
+      pop((b.g ? 'GOLD ' : easy() ? 'TREFFER ' : 'TRICKSCHUSS ') + (b.own ? (o.coins ? '×2' : '+' + pts) : ''), 50, 44, b.g ? '#f9f871' : easy() ? '#f4f1ff' : '#2de2e6', easy() ? 6 : 5.6);
     }
     if (b.own) emit('score', { pts, ok: true, mult: 2 });
   } else if (!b.quiet) pop(b.why || (any ? 'Einer steht noch' : 'Daneben'), 50, 44, '#f4f1ff', 4.8, 1.1);

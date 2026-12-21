@@ -1,23 +1,23 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-1254';
-import { connect, netKind } from './transport.js?v=261221-1254';
-import { RULES, GAME_IDS } from './config.js?v=261221-1254';
-import { FRAGEN } from '../data/fragen.js?v=261221-1254';
-import { EMOJI } from '../data/emoji.js?v=261221-1254';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-1254';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-1254';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1254';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1254';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1254';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1254';
-import { MARKEN } from '../data/marken.js?v=261221-1254';
-import { OBJ, sizePair } from './sketch.js?v=261221-1254';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-1254';
-import { WOERTER } from '../data/woerter.js?v=261221-1254';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-1254';
-import { ORTE } from '../data/orte.js?v=261221-1254';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1254';
+import { store, tab, clamp } from './util.js?v=261221-1306';
+import { connect, netKind } from './transport.js?v=261221-1306';
+import { RULES, GAME_IDS } from './config.js?v=261221-1306';
+import { FRAGEN } from '../data/fragen.js?v=261221-1306';
+import { EMOJI } from '../data/emoji.js?v=261221-1306';
+import { ANSAGEN } from '../data/ansagen.js?v=261221-1306';
+import { WORTKETTE } from '../data/wortkette.js?v=261221-1306';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1306';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1306';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1306';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1306';
+import { MARKEN } from '../data/marken.js?v=261221-1306';
+import { OBJ, sizePair } from './sketch.js?v=261221-1306';
+import { AUSSAGEN } from '../data/aussagen.js?v=261221-1306';
+import { WOERTER } from '../data/woerter.js?v=261221-1306';
+import { FLAGGEN } from '../data/flaggen.js?v=261221-1306';
+import { ORTE } from '../data/orte.js?v=261221-1306';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1306';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
