@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js?v=261221-1322';
-import { sfx, buzz } from '../audio.js?v=261221-1322';
-import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261221-1322';
+import { clamp } from '../util.js?v=261221-1330';
+import { sfx, buzz } from '../audio.js?v=261221-1330';
+import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261221-1330';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 

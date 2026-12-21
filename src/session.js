@@ -1,23 +1,23 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-1322';
-import { connect, netKind } from './transport.js?v=261221-1322';
-import { RULES, GAME_IDS } from './config.js?v=261221-1322';
-import { FRAGEN } from '../data/fragen.js?v=261221-1322';
-import { EMOJI } from '../data/emoji.js?v=261221-1322';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-1322';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-1322';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1322';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1322';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1322';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1322';
-import { MARKEN } from '../data/marken.js?v=261221-1322';
-import { OBJ, sizePair } from './sketch.js?v=261221-1322';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-1322';
-import { WOERTER } from '../data/woerter.js?v=261221-1322';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-1322';
-import { ORTE } from '../data/orte.js?v=261221-1322';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1322';
+import { store, tab, clamp } from './util.js?v=261221-1330';
+import { connect, netKind } from './transport.js?v=261221-1330';
+import { RULES, GAME_IDS } from './config.js?v=261221-1330';
+import { FRAGEN } from '../data/fragen.js?v=261221-1330';
+import { EMOJI } from '../data/emoji.js?v=261221-1330';
+import { ANSAGEN } from '../data/ansagen.js?v=261221-1330';
+import { WORTKETTE } from '../data/wortkette.js?v=261221-1330';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1330';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1330';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1330';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1330';
+import { MARKEN } from '../data/marken.js?v=261221-1330';
+import { OBJ, sizePair } from './sketch.js?v=261221-1330';
+import { AUSSAGEN } from '../data/aussagen.js?v=261221-1330';
+import { WOERTER } from '../data/woerter.js?v=261221-1330';
+import { FLAGGEN } from '../data/flaggen.js?v=261221-1330';
+import { ORTE } from '../data/orte.js?v=261221-1330';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1330';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -244,7 +244,7 @@ const refund = () => ses.S.p.forEach(p => { p.sc += p.bet || 0; p.bet = 0; });
 function ensureBag() {
   const H = ses.H; if (H.gbag && H.gbag.length) return;
   try { H.gbag = JSON.parse(store('co-gbag') || '[]'); } catch (e) { H.gbag = []; }
-  if (!Array.isArray(H.gbag) || !H.gbag.length) { do { H.gbag = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size', 'bet', 'map'].sort(() => Math.random() - 0.5); } while (H.gbag[0] === H.gkind); }
+  if (!Array.isArray(H.gbag) || !H.gbag.length) { do { H.gbag = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size', 'bet', 'map', 'count', 'seq'].sort(() => Math.random() - 0.5); } while (H.gbag[0] === H.gkind); }
 }
 const gameFor = r => GAME_IDS.includes(ses.S.disc) ? ses.S.disc : GAME_IDS[(r - 1) % GAME_IDS.length];
 // Was nach dem Zwischenstand kommt, damit es alle schon dort lesen können
@@ -281,6 +281,8 @@ function startGroup() {
   else if (kind === 'stop') S.g.topic = 'Stoppuhr';
   else if (kind === 'size') S.g.topic = 'Größenvergleich';
   else if (kind === 'map') S.g.topic = 'Wo liegt das?';
+  else if (kind === 'count') S.g.topic = 'Blitzzählen';
+  else if (kind === 'seq') S.g.topic = 'Lichtfolge';
   else if (kind === 'bet') {
     // Wettduell: Zwei werden ausgelost und spielen ein ausgelostes Spiel. Die anderen tippen auf den Sieger.
     const two = alive.slice().sort(() => Math.random() - 0.5);
@@ -487,6 +489,17 @@ function hostTick() {
         S.g.pz.perm = o; H.pzWin = null; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gpuz', 120000);
       }
       else if (S.g.kind === 'bet') { S.tw = [S.g.a, S.g.b].filter(id => byId(id)); S.tw.forEach(id => { byId(id).ok = true; }); S.turn = null; setPhase('ready', 4000); }
+      else if (S.g.kind === 'count') {
+        // Blitzzählen: Ein Bild mit Coins und ein paar Störern blitzt kurz auf, dann schätzen alle die Zahl der Coins
+        const n = 9 + Math.floor(Math.random() * 14); H.estQ = { f: 'Wie viele Coins waren zu sehen?', a: n, u: 'Coins' };
+        S.g.q = H.estQ.f; S.g.u = 'Coins'; S.g.fl = { seed: Math.floor(Math.random() * 1e9), n, x: 4 + Math.floor(Math.random() * 5) };
+        H.est = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gest', 30000);
+      }
+      else if (S.g.kind === 'seq') {
+        // Lichtfolge: Acht Lichter blinken einmal vor, dann tippen alle nach. Wer am weitesten kommt, gewinnt.
+        let last = -1; S.g.sq = Array.from({ length: 8 }, () => { let v; do { v = Math.floor(Math.random() * 4); } while (v === last); last = v; return v; });
+        H.st = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gstop', 26000);
+      }
       else if (S.g.kind === 'map') {
         // Wo liegt das? Alle tippen auf die Karte, der kleinste Abstand gewinnt
         H.mapQ = draw(ORTE, 'map'); S.g.q = H.mapQ.f; H.mp = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gsz', 30000);
@@ -527,6 +540,15 @@ function hostTick() {
       const off = p => Math.abs(Math.log(H.sz[p.id].u / H.szR)), c = alive.filter(p => H.sz[p.id]).sort((a, b) => off(a) - off(b) || H.sz[a.id].at - H.sz[b.id].at);
       S.g.ans = H.szR; S.p.forEach(p => { p.call = H.sz[p.id] ? H.sz[p.id].u : null; });
       if (c.length) { S.g.who = c[0].id; S.g.ok = true; S.turn = c[0].id; setPhase('gres', 8000); }
+      else { S.g.who = null; S.g.ok = false; S.turn = null; setPhase('gres', 4500); }
+    }
+  } else if (S.ph === 'gstop' && S.g.kind === 'seq') {
+    const alive = S.p.filter(p => !p.out);
+    if (over || alive.every(p => p.gv)) {
+      // Die meisten richtigen Lichter gewinnen, bei Gleichstand der Schnellere. Wer keines schafft, gewinnt nicht.
+      const c = alive.filter(p => H.st[p.id] && H.st[p.id].e > 0).sort((a, b) => H.st[b.id].e - H.st[a.id].e || H.st[a.id].at - H.st[b.id].at);
+      S.p.forEach(p => { p.call = H.st[p.id] ? clamp(H.st[p.id].e, 0, S.g.sq.length) : null; });
+      if (c.length) { S.g.who = c[0].id; S.g.ok = true; S.turn = c[0].id; setPhase('gres', 7000); }
       else { S.g.who = null; S.g.ok = false; S.turn = null; setPhase('gres', 4500); }
     }
   } else if (S.ph === 'gstop') {
