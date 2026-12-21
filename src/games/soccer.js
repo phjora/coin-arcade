@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Von Mauer, Torwart, Pfosten und Latte prallt der Ball zurück. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp } from '../util.js?v=261221-1705';
-import { sfx, buzz } from '../audio.js?v=261221-1705';
-import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1705';
+import { clamp, seeded } from '../util.js?v=261221-1735';
+import { sfx, buzz } from '../audio.js?v=261221-1735';
+import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1735';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
@@ -25,18 +25,20 @@ const Xof = (b, t) => b.x0 + b.a * t + 0.5 * b.c * t * t;
 const Hof = (b, t) => Math.max(0, b.v * t - 0.5 * G * t * t);
 
 // Neue Aufstellung: Freistoßpunkt links, mittig oder rechts, dazu Mauer und Torwart.
+// Zufall für die Aufstellung: normalerweise echter Zufall, im Duell für alle derselbe (seed)
+let rnd = Math.random;
 function layout() {
   // Stufe 1 bis 6: weiter weg, größere Mauer, Torwart mit mehr Reichweite. Der Abstand schwankt zusätzlich von Schuss zu Schuss.
   const diff = clamp((lvl - 1) / 5, 0, 1);
-  dist = clamp(Math.random() * 0.45 + diff * 0.55, 0, 1); dq = 2.2 / (1 - 0.3 * dist) - 1;
+  dist = clamp(rnd() * 0.45 + diff * 0.55, 0, 1); dq = 2.2 / (1 - 0.3 * dist) - 1;
   wallN = 3 + Math.round(diff * 2); kw = 10 + diff * 4;
-  x0 = Math.round((Math.random() * 2 - 1) * 11);
+  x0 = Math.round((rnd() * 2 - 1) * 11);
   // Die Mauer steht in der geraden Schusslinie (leicht versetzt). Wer treffen will, muss drüber oder mit Effet vorbei.
-  const P = clamp(x0 * (1 + dq) + (Math.random() * 2 - 1) * 5, -30, 30);
+  const P = clamp(x0 * (1 + dq) + (rnd() * 2 - 1) * 5, -30, 30);
   const bsx = sx(x0, 0), f = (BY0 - gy(WT)) / (BY0 - GY), wsx = bsx + (sx(P, 1) - bsx) * f;
   wallX = (wsx - 50) / kf(WT);
   // Der Torwart steht auf der Seite, die die Mauer nicht deckt
-  gkX = clamp((P > 0 ? -1 : 1) * (5 + Math.random() * 13), -24, 24);
+  gkX = clamp((P > 0 ? -1 : 1) * (5 + rnd() * 13), -24, 24);
 }
 function setLay(L) { dist = L.d; dq = 2.2 / (1 - 0.3 * dist) - 1; kw = L.kw; x0 = L.x0; wallX = L.wx; wallN = L.wn; gkX = L.gx; ghost = true; gold = L.g; }
 function result(b, ok, text, color) {
@@ -139,6 +141,8 @@ export const soccer = {
     for (let i = 0; i < 5; i++) { const a = gy(1 - i * 0.2), b = gy(1 - i * 0.2 - 0.1); g.fillStyle = 'rgba(45,226,230,.07)'; g.fillRect(B.X0, a, B.W, b - a); }
     g.strokeStyle = '#2de2e6'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(B.X0, GY); g.lineTo(B.X1, GY); g.stroke();
   },
+  // n = Startwert für gleiche Aufstellungen bei allen, null = wieder echter Zufall
+  seed(n) { rnd = n == null ? Math.random : seeded(n); if (!ball && !armed) layout(); },
   reset() { ghost = false; nextLay = null; ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
   resetPhase() { nextLay = null; },

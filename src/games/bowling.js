@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
 // ein Bogen im Wisch gibt dem Ball Drall. Die Pins stehen im klassischen Dreieck und stoßen sich gegenseitig um. Am leichtesten: zwei Pins dicht beieinander. Dann drei Pins, Splits und ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp } from '../util.js?v=261221-1705';
-import { sfx, buzz } from '../audio.js?v=261221-1705';
-import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1705';
+import { clamp, seeded } from '../util.js?v=261221-1735';
+import { sfx, buzz } from '../audio.js?v=261221-1735';
+import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1735';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;
@@ -28,20 +28,22 @@ const SETS = {
   split: [[5, 7], [5, 10], [2, 6], [3, 4], [4, 9], [6, 8], [4, 6]]                                           // Splits: der erste muss in den zweiten fliegen
 };
 // Neue Aufstellung je nach Stufe
+// Zufall für die Aufstellung: normalerweise echter Zufall, im Duell für alle derselbe (seed)
+let rnd = Math.random;
 function layout() {
-  const r = Math.random(), pick = lvl >= 5 ? (r < 0.3 ? 'one' : r < 0.6 ? 'bank' : 'split') : lvl >= 3 ? (r < 0.45 ? 'rack' : r < 0.75 ? 'one' : 'bank') : 'pair';
+  const r = rnd(), pick = lvl >= 5 ? (r < 0.3 ? 'one' : r < 0.6 ? 'bank' : 'split') : lvl >= 3 ? (r < 0.45 ? 'rack' : r < 0.75 ? 'one' : 'bank') : 'pair';
   kind = pick; block = null;
   if (SETS[pick]) {
     // Pins aus dem klassischen Dreieck, keine Bande
-    const set = SETS[pick][Math.floor(Math.random() * SETS[pick].length)];
-    pins = set.map(n => ({ x: RACK[n][0], y: RACK[n][1] })); x0 = Math.round((Math.random() * 2 - 1) * 6);
+    const set = SETS[pick][Math.floor(rnd() * SETS[pick].length)];
+    pins = set.map(n => ({ x: RACK[n][0], y: RACK[n][1] })); x0 = Math.round((rnd() * 2 - 1) * 6);
   } else if (pick === 'bank') {
     // Pin hinter einer Bande, der Ball liegt seitlich versetzt: Die gerade Linie ist zu, es geht nur mit Drall
-    const bx = (Math.random() * 2 - 1) * 3, side = Math.random() < 0.5 ? -1 : 1;
+    const bx = (rnd() * 2 - 1) * 3, side = rnd() < 0.5 ? -1 : 1;
     block = { x: bx, y: 53 }; pins = [{ x: bx, y: 95 }]; x0 = clamp(bx + side * 5.5, -8, 8);
   } else {
     // Ein Pin, davor pendelt die Bande: Man muss die Lücke abpassen. Mit der Stufe pendelt sie schneller.
-    pins = [{ x: (Math.random() * 2 - 1) * 6.5, y: 95 }]; x0 = Math.round((Math.random() * 2 - 1) * 6);
+    pins = [{ x: (rnd() * 2 - 1) * 6.5, y: 95 }]; x0 = Math.round((rnd() * 2 - 1) * 6);
     block = { x: 0, y: 53, mv: [4.2, 0.6 + 0.15 * (lvl - 1)] };
   }
   pins.forEach(p => { p.down = false; p.fall = 0; p.dir = 0; p.nx = 0; p.ny = 0; });
@@ -131,12 +133,16 @@ export const bowling = {
     g.strokeStyle = '#ff2e88'; g.lineWidth = 0.9; g.strokeRect(a[0], a[1] - 22, b[0] - a[0], 22);
     g.fillStyle = '#f9f871'; g.font = '400 2.6px ' + DISP; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TRICK SHOT', 50, a[1] - 18.6);
   },
+  // n = Startwert für gleiche Aufstellungen bei allen, null = wieder echter Zufall
+  seed(n) { rnd = n == null ? Math.random : seeded(n); if (!ball && !armed) layout(); },
   reset() { ghost = false; nextLay = null; ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
   resetPhase() { nextLay = null; },
-  lay() { return layData(); },
+  // Nach der Wiederholung eines fremden Wurfs liegen die Pins noch. Wer selbst dran ist, bekommt immer eine frische Aufstellung,
+  // sonst zählte jeder Wurf als abgeräumt.
+  lay() { if (!ball && !armed && (!pins.length || pins.some(p => p.down))) layout(); return layData(); },
   // Was beim Countdown zu sehen ist, wird auch gespielt. Eine neue Aufstellung gibt es erst nach dem eigenen Wurf.
-  arm(g) { armed = true; gold = !!g; ghost = false; emit('layout', layData()); },
+  arm(g) { if (!pins.length || pins.some(p => p.down)) layout(); armed = true; gold = !!g; ghost = false; emit('layout', layData()); },
   disarm() { armed = false; drag = null; },
   armed: () => armed,
   busy: () => !!ball,

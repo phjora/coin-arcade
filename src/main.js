@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261221-1705';
-import { NAME, GAME_IDS } from './config.js?v=261221-1705';
-import { VERSION } from './version.js?v=261221-1705';
-import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261221-1705';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1705';
-import { GAMES } from './games/index.js?v=261221-1705';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1705';
-import { recordThrow } from './stats.js?v=261221-1705';
-import { ui, bindUI } from './ui.js?v=261221-1705';
+import { $, store, hashStr } from './util.js?v=261221-1735';
+import { NAME, GAME_IDS } from './config.js?v=261221-1735';
+import { VERSION } from './version.js?v=261221-1735';
+import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261221-1735';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1735';
+import { GAMES } from './games/index.js?v=261221-1735';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1735';
+import { recordThrow } from './stats.js?v=261221-1735';
+import { ui, bindUI } from './ui.js?v=261221-1735';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -17,7 +17,7 @@ function useGame(id) {
   if (!GAMES[id]) id = GAME_IDS[0];
   if (id === gameId) return;
   if (game) game.reset();
-  gameId = id; game = GAMES[id]; game.reset(); setBackdrop(game.backdrop);
+  gameId = id; game = GAMES[id]; if (game.seed) game.seed(null); seedKey = ''; game.reset(); setBackdrop(game.backdrop);
 }
 // Im Menü läuft im Hintergrund irgendein Spiel, bei jeder Rückkehr ins Menü ein neu gewürfeltes
 const rollMenu = () => GAME_IDS[Math.floor(Math.random() * GAME_IDS.length)];
@@ -89,7 +89,7 @@ cv.addEventListener('pointerup', e => { if (e.pointerId !== ptr) return; ptr = n
 cv.addEventListener('pointercancel', e => { if (e.pointerId !== ptr) return; ptr = null; game.cancel(); });
 
 /* ---------- Bildschleife ---------- */
-let lastT = 0, acc = 0, laySent = '', layAt = 0;
+let lastT = 0, acc = 0, laySent = '', layAt = 0, seedKey = '';
 function frame(t) {
   const dt = Math.min(0.1, (t - lastT) / 1000 || 0); lastT = t;
   acc += dt * (fx.slow > 0 ? 0.3 : 1); fx.slow = Math.max(0, fx.slow - dt);
@@ -104,6 +104,12 @@ function frame(t) {
   if (rk && rk !== laySent && game.lay) { laySent = rk; layAt = performance.now(); sendShot(gameId, game.lay()); }
   // Eine einzelne Nachricht kann verloren gehen oder beim Zuschauer zu früh ankommen. Deshalb bis zum Wurf alle 1,2 s wiederholen.
   if (game.lay && inGame && (rk || (S.ph === 'throw' && throwing() && game.armed())) && performance.now() - layAt > 1200) { layAt = performance.now(); sendShot(gameId, game.lay()); }
+  // Werfen mehrere zugleich (Duell, Wettduell), bekommen alle dieselben Aufstellungen: aus Partie, Runde und Wurfnummer gewürfelt
+  if (game.seed && !game.armed() && !game.busy()) {
+    const multi = inGame && (ready || live) && (S.tw || []).length > 1 && S.tw.includes(me.id), T = ses.T;
+    const sk = multi ? [S.c, S.m, S.r, S.game, S.g ? 'g' : S.du ? 'd' : 'x', throwing() && T ? T.thr : 0].join(':') : '';
+    if (sk !== seedKey) { seedKey = sk; game.seed(sk ? hashStr(sk) : null); }
+  }
   const want = canThrow();
   if (tapx) { const on = !!game.tap && game.armed(); if (tapx.hidden === on) tapx.hidden = !on; }
   if (want && !game.armed() && !game.busy()) game.arm(nextIsGold());

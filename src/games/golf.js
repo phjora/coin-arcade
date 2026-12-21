@@ -1,9 +1,9 @@
 // Minigolf von oben: ein Schlag, der Ball muss ins Loch. Am Ball nach hinten ziehen: Die Richtung des Zugs bestimmt
 // die Schussrichtung, die Länge die Stärke. Ein Pfeil zeigt beides an. Loch und Abschlag liegen jedes Mal anders weit
 // auseinander, mit der Stufe kommen feste Hindernisse dazu (wandernde waren leichter als feste und sind wieder raus).
-import { clamp } from '../util.js?v=261221-1705';
-import { sfx, buzz } from '../audio.js?v=261221-1705';
-import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1705';
+import { clamp, seeded } from '../util.js?v=261221-1735';
+import { sfx, buzz } from '../audio.js?v=261221-1735';
+import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1735';
 
 // Bahn (innen) und Ballradius. Abschlag (x0, sy) und Loch (hx, hy) liegen jedes Mal woanders.
 const L = 12, R = 88, T = 24, B = 147, BR = 2.2;
@@ -25,14 +25,16 @@ function bankFree(side, bx, w, my) {
   let xm = x0 + (mh - x0) * k; if (side < 0 ? xm < wall : xm > wall) xm = 2 * wall - xm;
   return Math.abs(xm - bx) > w / 2 + BR + 2.5;
 }
+// Zufall für die Aufstellung: normalerweise echter Zufall, im Duell für alle derselbe (seed)
+let rnd = Math.random;
 function layout() {
-  const r = Math.random();
+  const r = rnd();
   hr = Math.max(3.3, 4.3 - 0.2 * (lvl - 1));
-  x0 = 50 + Math.round((Math.random() * 2 - 1) * 28); hx = 50 + Math.round((Math.random() * 2 - 1) * 29); sy = 116 + Math.round(Math.random() * 22);
+  x0 = 50 + Math.round((rnd() * 2 - 1) * 28); hx = 50 + Math.round((rnd() * 2 - 1) * 29); sy = 116 + Math.round(rnd() * 22);
   blocks = [];
   kind = lvl < 3 ? 'open' : r < 0.5 ? 'gate' : 'bank';
   // Entfernung wechselt von Schlag zu Schlag: nah, mittel oder weit. Mit Hindernis braucht es etwas Platz.
-  hy = Math.round(kind === 'open' ? 38 + Math.random() * (sy - 38 - 36) : 38 + Math.random() * Math.max(4, sy - 38 - 62));
+  hy = Math.round(kind === 'open' ? 38 + rnd() * (sy - 38 - 36) : 38 + rnd() * Math.max(4, sy - 38 - 62));
   const my = (sy + hy) / 2, lx = x0 + (hx - x0) * 0.5;
   if (kind === 'bank') {
     // Balken auf der direkten Linie: Der Ball muss über die Bande
@@ -96,6 +98,8 @@ export const golf = {
   odds: 'Loch ×2 · Ring ×1',
   init(e) { emit = e; },
   backdrop() {},
+  // n = Startwert für gleiche Aufstellungen bei allen, null = wieder echter Zufall
+  seed(n) { rnd = n == null ? Math.random : seeded(n); if (!ball && !armed) layout(); },
   reset() { nextLay = null; ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
   resetPhase() { nextLay = null; },
