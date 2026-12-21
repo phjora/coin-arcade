@@ -1,7 +1,7 @@
 // Darts. Wischen nach oben: Das Tempo bestimmt die Höhe, die Richtung die Seite. Die Scheibe pendelt.
-import { clamp } from '../util.js?v=261221-1554';
-import { sfx, buzz } from '../audio.js?v=261221-1554';
-import { cx, pdots, fx, pop, burst, drawHint, pell, DT, DISP } from '../stage.js?v=261221-1554';
+import { clamp } from '../util.js?v=261221-1622';
+import { sfx, buzz } from '../audio.js?v=261221-1622';
+import { cx, pdots, fx, pop, burst, drawHint, pell, DT, DISP } from '../stage.js?v=261221-1622';
 
 const CX = 50, CY = 42, RB = 27, R_OK = 17, R_Y = 9, R_BULL = 4, HX = 50, HY = 132, DUR = 0.42;
 
@@ -39,8 +39,8 @@ function drawDart(x, y, s, g, rot, alpha) {
   R(-2.2, -6.2, 4.4, 9.4, D); R(-1.5, -5.5, 3, 8, g ? '#f9f871' : '#ff7a1a'); // Griff mit Rand
   R(-1.5, -5.5, 1, 8, g ? '#ffffff' : '#ffb070'); R(-1.5, -3, 3, 0.8, D); R(-1.5, -0.8, 3, 0.8, D);
   R(-0.5, 2.5, 1, 4, '#2de2e6');                                              // Schaft
-  for (let i = 0; i < 4; i++) { R(-1.7 - i, 5.1 + i * 1.3, 3.4 + 2 * i, 1.9, D); }       // Flügel: Treppe mit Rand
-  for (let i = 0; i < 4; i++) { R(-1 - i, 5.5 + i * 1.3, 2 + 2 * i, 1.3, '#ff2e88'); }
+  const tri = (w0, y0, w1, y1, c) => { cx.fillStyle = c; cx.beginPath(); cx.moveTo(-w0, y0); cx.lineTo(w0, y0); cx.lineTo(w1, y1); cx.lineTo(-w1, y1); cx.closePath(); cx.fill(); };
+  tri(1.7, 5.1, 5, 11, D); tri(1, 5.5, 4.1, 10.5, '#ff2e88');                  // Flügel
   R(-0.5, 5.5, 1, 5.2, '#ff8fc0');
   cx.restore();
 }
@@ -52,17 +52,13 @@ function drawStuck(x, y, g, alpha) {
   cx.fillStyle = g ? '#f9f871' : '#ff7a1a'; cx.fillRect(x - 0.9, y - 0.9, 1.8, 1.8);
   cx.globalAlpha = 1;
 }
-// Scheibe als Pixelbild: einmal in Zeilenstücke zerlegt, die Ringe in zwölf Feldern abwechselnd hell und dunkel
-const U = 0.4, BOARD = (() => {
-  const runs = [], n = Math.ceil((RB + 3) / U);
-  const colAt = (x, y) => {
-    const r = Math.hypot(x, y); if (r >= RB + 1.6) return null; if (r >= RB) return '#2de2e6';
-    const w = Math.floor((Math.atan2(y, x) + Math.PI / 2 + Math.PI / 12 + 4 * Math.PI) / (Math.PI / 6)) & 1;
-    return r < R_BULL ? '#2de2e6' : r < R_Y ? (w ? '#ecea62' : '#f9f871') : r < R_OK ? (w ? '#e02677' : '#ff2e88') : (w ? '#1c1642' : '#151033');
-  };
-  for (let j = -n; j < n; j++) { let c0 = null, i0 = 0; for (let i = -n; i <= n; i++) { const c = i < n ? colAt((i + 0.5) * U, (j + 0.5) * U) : null; if (c !== c0) { if (c0) runs.push([i0 * U, j * U, (i - i0) * U, c0]); c0 = c; i0 = i; } } }
-  return runs;
-})();
+// Scheibe: Ringe in zwölf Feldern, abwechselnd etwas heller und dunkler
+function drawBoard() {
+  const a0 = -Math.PI / 2 - Math.PI / 12, ring = (r, cA, cB) => { for (let i = 0; i < 12; i++) { cx.fillStyle = i & 1 ? cA : cB; cx.beginPath(); cx.moveTo(0, 0); cx.arc(0, 0, r, a0 + i * Math.PI / 6, a0 + (i + 1) * Math.PI / 6 + 0.01); cx.fill(); } };
+  cx.fillStyle = '#2de2e6'; cx.beginPath(); cx.arc(0, 0, RB + 1.6, 0, Math.PI * 2); cx.fill();
+  ring(RB, '#1c1642', '#151033'); ring(R_OK, '#e02677', '#ff2e88'); ring(R_Y, '#ecea62', '#f9f871');
+  cx.fillStyle = '#2de2e6'; cx.beginPath(); cx.arc(0, 0, R_BULL, 0, Math.PI * 2); cx.fill();
+}
 
 export const darts = {
   id: 'darts', name: 'Darts',
@@ -116,7 +112,7 @@ export const darts = {
     // Aufhängung und Scheibe
     cx.fillStyle = '#2de2e6'; cx.fillRect(x - 9.5, -60, 1, CY - RB + 62); cx.fillRect(x + 8.5, -60, 1, CY - RB + 62);
     cx.save(); cx.translate(x, CY); cx.scale(k, k);
-    for (const r of BOARD) { cx.fillStyle = r[3]; cx.fillRect(r[0], r[1], r[2] + 0.04, U + 0.04); }
+    drawBoard();
     if (o.coins) { // Faktoren auf der Scheibe
       cx.textAlign = 'center'; cx.textBaseline = 'middle';
       cx.font = '400 2.2px ' + DISP; cx.fillStyle = '#0d0b1e'; cx.fillText('×2', 0.2, 0.3); cx.fillText('×1,5', 0.2, -6.4);

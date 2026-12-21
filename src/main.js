@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261221-1554';
-import { NAME, GAME_IDS } from './config.js?v=261221-1554';
-import { VERSION } from './version.js?v=261221-1554';
-import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261221-1554';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1554';
-import { GAMES } from './games/index.js?v=261221-1554';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1554';
-import { recordThrow } from './stats.js?v=261221-1554';
-import { ui, bindUI } from './ui.js?v=261221-1554';
+import { $, store } from './util.js?v=261221-1622';
+import { NAME, GAME_IDS } from './config.js?v=261221-1622';
+import { VERSION } from './version.js?v=261221-1622';
+import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261221-1622';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1622';
+import { GAMES } from './games/index.js?v=261221-1622';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1622';
+import { recordThrow } from './stats.js?v=261221-1622';
+import { ui, bindUI } from './ui.js?v=261221-1622';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -121,6 +121,8 @@ function frame(t) {
 /* ---------- Startseite ---------- */
 document.title = NAME; $('title').textContent = NAME;
 if (!GAME_IDS.includes(ses.pracGame)) ses.pracGame = GAME_IDS[0];
+// Den Browser bitten, die gespeicherten Daten (Statistik, Rekorde) nicht von sich aus zu löschen. Ob er das zusagt, entscheidet er selbst.
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
 function readName() { me.name = ($('name').value || '').trim().slice(0, 14); store('co-name', me.name); return me.name; }
 function awake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} }
 $('name').value = me.name;

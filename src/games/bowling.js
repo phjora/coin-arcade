@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
 // ein Bogen im Wisch gibt dem Ball Drall. Die Pins stehen im klassischen Dreieck und stoßen sich gegenseitig um. Am leichtesten: zwei Pins dicht beieinander. Dann drei Pins, Splits und ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp } from '../util.js?v=261221-1554';
-import { sfx, buzz } from '../audio.js?v=261221-1554';
-import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1554';
+import { clamp } from '../util.js?v=261221-1622';
+import { sfx, buzz } from '../audio.js?v=261221-1622';
+import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1622';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;
@@ -82,16 +82,15 @@ function finish(b, o) {
     if (b.own) emit('score', { pts, ok: true, mult: 2 });
   } else if (!b.quiet) pop(b.why || (any ? 'Einer steht noch' : 'Daneben'), 50, 44, '#f4f1ff', 4.8, 1.1);
 }
-// Pixelkugel: 8 Kästchen breit, die drei Löcher wandern in Achtelschritten
+// Kugel mit drei Löchern, dreht sich stufenlos
 function drawBall(x, y, r, rot, g, alpha) {
-  const u = r / 4, q = Math.round(rot / (Math.PI / 4)) * Math.PI / 4, co = Math.cos(q), si = Math.sin(q);
+  const u = r / 4, co = Math.cos(rot || 0), si = Math.sin(rot || 0);
   cx.save(); cx.globalAlpha = alpha == null ? 1 : alpha;
-  pdisc(x, y, r + u * 0.45, '#0d0b1e', r / 14); pdisc(x, y, r, g ? '#f9f871' : '#ff2e88', r / 14);
-  cx.fillStyle = '#0d0b1e';
-  for (const [a, b] of [[-1.1, -1.7], [1.1, -1.7], [0, 0.2]]) { const i = Math.round(a * co - b * si - 0.5), j = Math.round(a * si + b * co - 0.5); cx.fillRect(x + i * u, y + j * u, u + 0.04, u + 0.04); }
+  pdisc(x, y, r * 1.1, '#0d0b1e'); pdisc(x, y, r, g ? '#f9f871' : '#ff2e88');
+  for (const [a, b] of [[-1.1, -1.5], [1.1, -1.5], [0, 0.4]]) pdisc(x + (a * co - b * si) * u, y + (a * si + b * co) * u, r * 0.14, '#0d0b1e');
   cx.restore();
 }
-// Pixel-Pin aus Rechtecken: Fuß, Bauch, Hals mit zwei Ringen, Kopf
+// Pin: Bauch, Hals mit zwei Ringen, Kopf
 function drawPin(p) {
   // Umgestoßene Pins rutschen ein Stück in Stoßrichtung
   const sl = p.down ? 5 * (1 - Math.exp(-p.fall * 6)) : 0, wx = p.x + (p.nx || 0) * sl, wy = p.y + (p.ny || 0) * sl;
@@ -99,11 +98,12 @@ function drawPin(p) {
   cx.save(); cx.translate(x, y);
   if (p.down) { cx.rotate(p.dir * Math.min(1, p.fall * 4) * 1.45); cx.globalAlpha = clamp(1.6 - p.fall * 1.4, 0, 1); }
   else { cx.fillStyle = 'rgba(0,0,0,.45)'; pell(0, 0, 3 * u, 0.8 * u); }
-  const R = (a, b, w, hh, c) => { cx.fillStyle = c; cx.fillRect(a * u, -b * u, w * u, hh * u); };
-  R(-2, 1, 4, 1, '#f4f1ff'); R(-3, 7, 6, 6, '#f4f1ff'); R(-2, 9, 4, 2, '#f4f1ff');     // Fuß, Bauch, Schulter
-  R(-1, 12, 2, 3, '#f4f1ff'); R(-2, 15, 4, 3, '#f4f1ff'); R(-1, 16, 2, 1, '#f4f1ff'); // Hals, Kopf
-  R(-1, 10, 2, 0.7, '#ff2e88'); R(-1, 11.4, 2, 0.7, '#ff2e88');                        // zwei Ringe
-  R(1.6, 7, 1.4, 6, '#c9c5e6'); R(0.8, 15, 1.2, 3, '#c9c5e6');                         // Schattenkante
+  // Pin aus runden Formen: Bauch, Hals, Kopf, zwei Ringe
+  cx.fillStyle = '#f4f1ff';
+  cx.beginPath(); cx.ellipse(0, -4.6 * u, 3 * u, 4.6 * u, 0, 0, Math.PI * 2); cx.fill();
+  cx.fillRect(-1.2 * u, -13 * u, 2.4 * u, 6 * u);
+  cx.beginPath(); cx.arc(0, -14.6 * u, 2 * u, 0, Math.PI * 2); cx.fill();
+  cx.fillStyle = '#ff2e88'; cx.fillRect(-1.2 * u, -11.9 * u, 2.4 * u, 0.7 * u); cx.fillRect(-1.2 * u, -10.6 * u, 2.4 * u, 0.7 * u);
   cx.restore();
 }
 

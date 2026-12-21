@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js?v=261221-1554';
-import { sfx, buzz } from '../audio.js?v=261221-1554';
-import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261221-1554';
+import { clamp } from '../util.js?v=261221-1622';
+import { sfx, buzz } from '../audio.js?v=261221-1622';
+import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261221-1622';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 
@@ -95,21 +95,22 @@ function netStep(hx, b1, b2) {
 }
 function drawNet(hx) {
   if (!mesh) netStep(hx);
-  // Netz aus Kästchen: jede Masche als durchgehende Treppenlinie auf einem festen Raster, oben am Ring eingehängt
-  cx.fillStyle = '#2de2e6'; const q = 0.5, sn = v => Math.round(v / q) * q;
-  const seg = (a, b) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) / q)); for (let t = 0; t <= n; t++) cx.fillRect(sn(a.x + (b.x - a.x) * t / n), sn(a.y + (b.y - a.y) * t / n), q, q); };
-  // Nur jede zweite Schnur kreuzt: so bleiben offene Rauten statt eines dichten Musters. Dazu die beiden Außenkanten.
+  // Netz aus Linien: nur jede zweite Schnur kreuzt, so bleiben offene Rauten. Dazu die beiden Außenkanten.
+  cx.strokeStyle = '#2de2e6'; cx.lineWidth = 0.45; cx.beginPath();
+  const seg = (a, b) => { cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); };
   for (let i = 0; i + 2 < NS; i += 2) for (let k = 0; k < NL - 1; k++) { seg(mesh[i * NL + k], mesh[(i + 2) * NL + k + 1]); seg(mesh[(i + 2) * NL + k], mesh[i * NL + k + 1]); }
   for (let k = 0; k < NL - 1; k++) { seg(mesh[k], mesh[k + 1]); seg(mesh[(NS - 1) * NL + k], mesh[(NS - 1) * NL + k + 1]); }
+  cx.stroke();
 }
-// Pixelball: Rand in feinen Stufen (grobe 8 Kästchen waren zu hart), die Nähte wechseln beim Drehen zwischen zwei Bildern
+// Ball mit Nähten, dreht sich stufenlos
 function drawBall(x, y, r, rot, g, alpha) {
-  const u = r / 4, D = '#0d0b1e', h = u * 0.5;
+  const D = '#0d0b1e';
   cx.save(); cx.globalAlpha = alpha == null ? 1 : alpha;
-  pdisc(x, y, r + u * 0.45, D, r / 14); pdisc(x, y, r, g ? '#f9f871' : '#ff7a1a', r / 14);
-  cx.fillStyle = D; cx.fillRect(x - r, y - h / 2, 2 * r, h);
-  if (Math.floor(rot / 0.7) & 1) { cx.fillRect(x - 2 * u - h / 2, y - 3 * u, h, 6 * u); cx.fillRect(x + 2 * u - h / 2, y - 3 * u, h, 6 * u); } else cx.fillRect(x - h / 2, y - r, h, 2 * r);
-  cx.restore();
+  pdisc(x, y, r * 1.1, D); pdisc(x, y, r, g ? '#f9f871' : '#ff7a1a');
+  cx.translate(x, y); cx.rotate(rot || 0); cx.strokeStyle = D; cx.lineWidth = r * 0.11; cx.beginPath();
+  cx.moveTo(-r, 0); cx.lineTo(r, 0); cx.moveTo(0, -r); cx.lineTo(0, r);
+  cx.moveTo(-r * 0.72, -r * 0.69); cx.quadraticCurveTo(-r * 0.2, 0, -r * 0.72, r * 0.69); cx.moveTo(r * 0.72, -r * 0.69); cx.quadraticCurveTo(r * 0.2, 0, r * 0.72, r * 0.69);
+  cx.stroke(); cx.restore();
 }
 function layerOf(b, hx) {
   if (b.z > ZB + 0.03) return 0; const w = (b.z - 1) / RZ, u = (b.x - hx) / RW;

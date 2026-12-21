@@ -1,13 +1,13 @@
-import { cx, DISP } from '../stage.js?v=261221-1554';
+import { cx, DISP } from '../stage.js?v=261221-1622';
 // Jedes Minispiel bietet dieselbe Schnittstelle (siehe basketball.js) und meldet dem Rahmenspiel nur:
 // 'launch' (Wurfdaten), 'score' ({pts, ok}) und 'end' ({ok}).
-import { basketball } from './basketball.js?v=261221-1554';
-import { darts } from './darts.js?v=261221-1554';
-import { soccer } from './soccer.js?v=261221-1554';
-import { bowling } from './bowling.js?v=261221-1554';
-import { slice } from './slice.js?v=261221-1554';
-import { lukas } from './lukas.js?v=261221-1554';
-import { golf } from './golf.js?v=261221-1554';
+import { basketball } from './basketball.js?v=261221-1622';
+import { darts } from './darts.js?v=261221-1622';
+import { soccer } from './soccer.js?v=261221-1622';
+import { bowling } from './bowling.js?v=261221-1622';
+import { slice } from './slice.js?v=261221-1622';
+import { lukas } from './lukas.js?v=261221-1622';
+import { golf } from './golf.js?v=261221-1622';
 
 // Blindrunde: Solange gesetzt wird, steht statt des Minispiels nur ein großes Fragezeichen da
 const blind = {

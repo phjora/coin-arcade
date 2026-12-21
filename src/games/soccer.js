@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Von Mauer, Torwart, Pfosten und Latte prallt der Ball zurück. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp } from '../util.js?v=261221-1554';
-import { sfx, buzz } from '../audio.js?v=261221-1554';
-import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1554';
+import { clamp } from '../util.js?v=261221-1622';
+import { sfx, buzz } from '../audio.js?v=261221-1622';
+import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1622';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
@@ -79,13 +79,14 @@ function atGoal(b, o) {
 }
 function kick(shot, g, own, quiet) { ball = { x0: shot.x0, a: shot.a, c: shot.c, v: shot.v, g: !!g, own, quiet, t: 0, st: 'fly', at: 0, rot: 0 }; if (!quiet) sfx.throw(); }
 
-// Pixelball: 8 Kästchen breit, zwei Bilder für die Drehung
+// Ball mit Flecken, dreht sich stufenlos
 function drawBall(x, y, r, rot, g, alpha) {
-  const u = r / 4, D = '#0d0b1e', c = (i, j, w, h) => cx.fillRect(x + i * u, y + j * u, (w || 1) * u + 0.04, (h || 1) * u + 0.04);
+  const D = '#0d0b1e';
   cx.save(); cx.globalAlpha = alpha == null ? 1 : alpha;
-  pdisc(x, y, r + u * 0.45, D, r / 14); pdisc(x, y, r, g ? '#f9f871' : '#f4f1ff', r / 14);
-  cx.fillStyle = D; c(-1, -1, 2, 2);
-  if (Math.floor(rot / 0.7) & 1) { c(-3, -3); c(2, -3); c(-3, 2); c(2, 2); } else { c(-1, -4, 2); c(-1, 3, 2); c(-4, -1, 1, 2); c(3, -1, 1, 2); }
+  pdisc(x, y, r * 1.1, D); pdisc(x, y, r, g ? '#f9f871' : '#f4f1ff');
+  cx.beginPath(); cx.arc(x, y, r, 0, Math.PI * 2); cx.clip();
+  pdisc(x, y, r * 0.32, D);
+  for (let i = 0; i < 5; i++) { const a = (rot || 0) + i * Math.PI * 2 / 5; pdisc(x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95, r * 0.3, D); }
   cx.restore();
 }
 // Pixelfigur von vorn: Füße unten Mitte bei (x,y), Gesamthöhe hh. reach > 0 = Torwart mit ausgebreiteten Armen.
