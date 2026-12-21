@@ -1,16 +1,16 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-2210';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-2210';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-2210';
-import { RULES, GAME_IDS } from './config.js?v=261221-2210';
-import { GAMES, SOON } from './games/index.js?v=261221-2210';
-import { OBJ, drawObj } from './sketch.js?v=261221-2210';
-import { PUZZLE } from '../data/puzzle.js?v=261221-2210';
-import { GRENZE } from '../data/orte.js?v=261221-2210';
-import { EUROPA } from '../data/europa.js?v=261221-2210';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-2210';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-2210';
-import { confettiRain, fx } from './stage.js?v=261221-2210';
+import { $, h, clamp, store } from './util.js?v=261221-2228';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-2228';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-2228';
+import { RULES, GAME_IDS } from './config.js?v=261221-2228';
+import { GAMES, SOON } from './games/index.js?v=261221-2228';
+import { OBJ, drawObj } from './sketch.js?v=261221-2228';
+import { PUZZLE } from '../data/puzzle.js?v=261221-2228';
+import { GRENZE } from '../data/orte.js?v=261221-2228';
+import { EUROPA } from '../data/europa.js?v=261221-2228';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-2228';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-2228';
+import { confettiRain, fx } from './stage.js?v=261221-2228';
 
 let prac = null;
 let ctx = {};
@@ -317,7 +317,7 @@ const INTRO = {
   count: 'Ein Bild blitzt kurz auf. Zähl nur die gelben Coins.',
   order: 'Bring vier Dinge in die richtige Reihenfolge. Der Schnellste gewinnt.',
   stop: 'Ein Countdown läuft, du siehst nur die ersten drei Zahlen. Stopp blind bei null.',
-  seq: 'Acht Lichter blinken vor. Tipp sie in derselben Reihenfolge nach.',
+  seq: 'Sechs Lichter blinken vor. Tipp sie in derselben Reihenfolge nach. Schaffen es mehrere, kommt ein Licht dazu.',
   puzzle: 'Setz das Bild zusammen. Wer zuerst fertig ist, gewinnt.',
   size: 'Zieh ein Objekt auf die richtige Größe. Wer am nächsten dran ist, gewinnt.',
   map: 'Tipp auf der Karte, wo die Stadt oder das Land liegt. Wer am nächsten dran ist, gewinnt.'
@@ -501,8 +501,11 @@ function buildGroup(kids, p) {
     const sq = g.sq || [];
     kids.push(simBar('Lichtfolge'));
     if (!p || p.out) { kids.push(h('p', null, 'Du schaust zu.')); return; }
+    const more = g.sqr > 0, inIt = !g.in || g.in.includes(me.id);
+    if (more) kids.push(h('div', 'starter', null, [h('span', 'st1', 'Verlängerung · mehrere fehlerfrei'), h('span', 'st2', sq.length + ' Lichter')]));
+    if (!inIt) { kids.push(h('p', null, 'Du bist raus. ' + (g.in || []).map(id => { const x = S.p.find(y => y.id === id); return x ? x.n : '?'; }).join(' und ') + ' spielen um den Sieg.')); return; }
     if (ses.my.stop != null || p.gv) { kids.push(h('h2', null, ses.my.stop != null ? ses.my.stop + ' von ' + sq.length + ' richtig' : 'Abgegeben'), h('p', null, 'Warte auf die anderen …')); return; }
-    if (sqKey !== ses.my.k) { sqKey = ses.my.k; sqT0 = performance.now() + 1000; sqN = 0; }
+    if (sqKey !== ses.my.k) { sqKey = ses.my.k; sqT0 = performance.now() + (more ? 2600 : 1000); sqN = 0; }
     const STEP = 600, endShow = sqT0 + sq.length * STEP, info = h('h2', null, 'Merk dir die Folge'), pads = [0, 1, 2, 3].map(i => { const b = h('button', 'pad p' + i); b.type = 'button'; b.setAttribute('aria-label', 'Licht ' + (i + 1)); return b; });
     const lit = (i, ms) => { pads[i].classList.add('on'); sfx.pad(i); setTimeout(() => pads[i].classList.remove('on'), ms); };
     // Vorspielen: jedes Licht 380 ms an, alle 600 ms das nächste
@@ -539,7 +542,7 @@ function buildGroup(kids, p) {
       list.forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am schnellsten' : '')), h('span', 'pt', x.call === 1 ? 'richtig' : x.call === 0 ? 'falsch' : '–')])));
     } else if (g.kind === 'seq') {
       kids.push(h('h2', null, 'Die Folge'), h('div', 'sqrow', null, (g.sq || []).map(v => h('b', 'p' + v))));
-      list.sort((a, b) => (b.call == null ? -1 : b.call) - (a.call == null ? -1 : a.call)).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am weitesten' : '')), h('span', 'pt', x.call == null ? '–' : x.call + ' von ' + (g.sq || []).length)])));
+      list.sort((a, b) => (b.call == null ? -1 : b.call) - (a.call == null ? -1 : a.call)).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am weitesten' : '')), h('span', 'pt', x.call == null ? (g.in ? 'vorher raus' : '–') : x.call + ' von ' + (g.sq || []).length)])));
     } else if (g.kind === 'map') {
       const nameOf = id => { const x = S.p.find(y => y.id === id); return x ? x.n : '?'; };
       kids.push(h('h3', 'q', g.q || ''), mapCanvas({ map: g.mp, ans: g.ans, pins: (g.pins || []).map(q => ({ lo: q.lo, la: q.la, n: nameOf(q.id), me: q.id === me.id, win: q.id === g.who })) }));

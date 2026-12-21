@@ -1,24 +1,24 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-2210';
-import { connect, netKind } from './transport.js?v=261221-2210';
-import { RULES, GAME_IDS } from './config.js?v=261221-2210';
-import { FRAGEN } from '../data/fragen.js?v=261221-2210';
-import { EMOJI } from '../data/emoji.js?v=261221-2210';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-2210';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-2210';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-2210';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-2210';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-2210';
-import { PUZZLE } from '../data/puzzle.js?v=261221-2210';
-import { MARKEN } from '../data/marken.js?v=261221-2210';
-import { OBJ, sizePair } from './sketch.js?v=261221-2210';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-2210';
-import { WOERTER } from '../data/woerter.js?v=261221-2210';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-2210';
-import { ORTE } from '../data/orte.js?v=261221-2210';
-import { LAENDER } from '../data/europa.js?v=261221-2210';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-2210';
+import { store, tab, clamp } from './util.js?v=261221-2228';
+import { connect, netKind } from './transport.js?v=261221-2228';
+import { RULES, GAME_IDS } from './config.js?v=261221-2228';
+import { FRAGEN } from '../data/fragen.js?v=261221-2228';
+import { EMOJI } from '../data/emoji.js?v=261221-2228';
+import { ANSAGEN } from '../data/ansagen.js?v=261221-2228';
+import { WORTKETTE } from '../data/wortkette.js?v=261221-2228';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261221-2228';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-2228';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-2228';
+import { PUZZLE } from '../data/puzzle.js?v=261221-2228';
+import { MARKEN } from '../data/marken.js?v=261221-2228';
+import { OBJ, sizePair } from './sketch.js?v=261221-2228';
+import { AUSSAGEN } from '../data/aussagen.js?v=261221-2228';
+import { WOERTER } from '../data/woerter.js?v=261221-2228';
+import { FLAGGEN } from '../data/flaggen.js?v=261221-2228';
+import { ORTE } from '../data/orte.js?v=261221-2228';
+import { LAENDER } from '../data/europa.js?v=261221-2228';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261221-2228';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -398,6 +398,7 @@ function memoColors() {
   }
   return ['#4a90d9', '#4a9bd0', '#5a86dd', '#5c9ee6'];
 }
+function seqMake(n) { let last = -1; return Array.from({ length: n }, () => { let v; do { v = Math.floor(Math.random() * 4); } while (v === last); last = v; return v; }); }
 function pickKind() {
   const kinds = Object.keys(RULES.mix); let x = Math.random() * kinds.reduce((t, k) => t + RULES.mix[k], 0);
   for (const k of kinds) { x -= RULES.mix[k]; if (x < 0) return k; }
@@ -531,8 +532,9 @@ function hostTick() {
         H.est = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gest', 30000);
       }
       else if (S.g.kind === 'seq') {
-        // Lichtfolge: Acht Lichter blinken einmal vor, dann tippen alle nach. Wer am weitesten kommt, gewinnt.
-        let last = -1; S.g.sq = Array.from({ length: 8 }, () => { let v; do { v = Math.floor(Math.random() * 4); } while (v === last); last = v; return v; });
+        // Lichtfolge: Sechs Lichter blinken einmal vor, dann tippen alle nach. Wer am weitesten kommt, gewinnt.
+        // Schaffen mehrere die ganze Folge, geht es für sie mit einem Licht mehr weiter (höchstens zehn).
+        S.g.sq = seqMake(6); S.g.sqr = 0; S.g.in = null;
         H.st = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gstop', 50000);
       }
       else if (S.g.kind === 'map') {
@@ -582,7 +584,14 @@ function hostTick() {
     const alive = S.p.filter(p => !p.out);
     if (over || alive.every(p => p.gv)) {
       // Die meisten richtigen Lichter gewinnen, bei Gleichstand der Schnellere. Wer keines schafft, gewinnt nicht.
-      const c = alive.filter(p => H.st[p.id] && H.st[p.id].e > 0).sort((a, b) => H.st[b.id].e - H.st[a.id].e || H.st[a.id].at - H.st[b.id].at);
+      const inn = S.g.in ? alive.filter(p => S.g.in.includes(p.id)) : alive, n = S.g.sq.length;
+      const perfect = inn.filter(p => H.st[p.id] && H.st[p.id].e >= n);
+      if (perfect.length > 1 && n < 10) {
+        // Verlängerung: nur die Fehlerfreien spielen weiter, mit einem Licht mehr
+        S.g.in = perfect.map(p => p.id); S.g.sqr = (S.g.sqr || 0) + 1; S.g.sq = seqMake(n + 1);
+        H.st = {}; S.p.forEach(p => { p.gv = !S.g.in.includes(p.id); p.call = null; }); setPhase('gstop', 50000); return;
+      }
+      const c = inn.filter(p => H.st[p.id] && H.st[p.id].e > 0).sort((a, b) => H.st[b.id].e - H.st[a.id].e || H.st[a.id].at - H.st[b.id].at);
       S.p.forEach(p => { p.call = H.st[p.id] ? clamp(H.st[p.id].e, 0, S.g.sq.length) : null; });
       if (c.length) { S.g.who = c[0].id; S.g.ok = true; S.turn = c[0].id; setPhase('gres', 7000); }
       else { S.g.who = null; S.g.ok = false; S.turn = null; setPhase('gres', 4500); }
@@ -751,7 +760,7 @@ export function quit() {
 // Nach jedem neuen Zustand: eigenen Rundenstand anlegen
 export function sync() {
   const S = ses.S, p = mine(); if (!S) return;
-  const tk = tkey(); let k = (ses.code || '') + ':' + S.m + ':' + S.r + (S.g ? ':g' : S.pr ? ':p' : ''); // mit Raumcode: sonst gilt in einem neuen Raum der Einsatz aus Runde 1 des alten
+  const tk = tkey(); let k = (ses.code || '') + ':' + S.m + ':' + S.r + (S.g ? ':g' : S.pr ? ':p' : '') + (S.g && S.g.sqr ? ':s' + S.g.sqr : ''); // mit Raumcode: sonst gilt in einem neuen Raum der Einsatz aus Runde 1 des alten
   if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null, est: null, ord: null, stop: null, pz: null, sz: null };
   if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== tk)) {
     const sits = coins() && !(S.tw || []).includes(me.id); k = tk;
