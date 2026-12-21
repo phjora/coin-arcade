@@ -1,16 +1,16 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-1735';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1735';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1735';
-import { RULES, GAME_IDS } from './config.js?v=261221-1735';
-import { GAMES, SOON } from './games/index.js?v=261221-1735';
-import { OBJ, drawObj } from './sketch.js?v=261221-1735';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1735';
-import { GRENZE } from '../data/orte.js?v=261221-1735';
-import { EUROPA } from '../data/europa.js?v=261221-1735';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1735';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-1735';
-import { confettiRain, fx } from './stage.js?v=261221-1735';
+import { $, h, clamp, store } from './util.js?v=261221-2037';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-2037';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-2037';
+import { RULES, GAME_IDS } from './config.js?v=261221-2037';
+import { GAMES, SOON } from './games/index.js?v=261221-2037';
+import { OBJ, drawObj } from './sketch.js?v=261221-2037';
+import { PUZZLE } from '../data/puzzle.js?v=261221-2037';
+import { GRENZE } from '../data/orte.js?v=261221-2037';
+import { EUROPA } from '../data/europa.js?v=261221-2037';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-2037';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-2037';
+import { confettiRain, fx } from './stage.js?v=261221-2037';
 
 let prac = null;
 let ctx = {};
@@ -508,7 +508,7 @@ function buildGroup(kids, p) {
       if (sq[sqN] === i) { sqN++; lit(i, 160); info.textContent = 'Jetzt du: ' + sqN + ' von ' + sq.length; if (sqN >= sq.length) { sfx.right(); sendStop(sqN); } }
       else { sfx.wrong(); buzz(60); sendStop(sqN); }
     }; });
-    kids.push(info, h('div', 'pads', null, pads), h('p', 'small', 'Ein falsches Licht beendet deinen Versuch. Bei Gleichstand gewinnt, wer schneller war.'));
+    kids.push(info, h('div', 'pads', null, pads), h('p', 'small', 'Ein falsches Licht beendet deinen Versuch. Du hast Zeit, bis die Uhr oben abläuft. Bei Gleichstand gewinnt, wer schneller war.'));
     betBuilt = ses.my.k;
     return;
   }
@@ -1013,8 +1013,9 @@ export function ui() {
   if (S) watchDone(S);
   $('hround').textContent = S && S.r ? (isCoins() ? 'R ' : 'Runde ') + Math.min(S.r, S.n) + '/' + S.n : (p ? p.n : '');
   hc.hidden = !(S && isCoins() && p && S.ph !== 'lobby'); if (!hc.hidden) hc.textContent = C(p.sc);
-  const timed = S && ['throw', 'ready', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gpuz', 'gsz', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq'].includes(S.ph), sec = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
-  $('htime').textContent = S && ['throw', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gpuz', 'gsz', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq'].includes(S.ph) ? String(sec) : '';
+  const seqPh = !!S && S.ph === 'gstop' && !!S.g && S.g.kind === 'seq'; // Lichtfolge zeigt ihre Zeit, die Stoppuhr natürlich nicht
+  const timed = seqPh || S && ['throw', 'ready', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gpuz', 'gsz', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq'].includes(S.ph), sec = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
+  $('htime').textContent = seqPh || S && ['throw', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gpuz', 'gsz', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq'].includes(S.ph) ? String(sec) : '';
   if (timed && sec !== lastSec) { lastSec = sec; if (S.ph === 'ready' && sec > 0) sfx.beep(); else if (sec <= 3 && sec > 0) sfx.beep(); }
   const thr = !!S && S.ph === 'throw';
   // Coin-Partie: Reihenfolge der Spieler, der Aktive ist gelb hinterlegt

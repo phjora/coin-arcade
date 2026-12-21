@@ -1,24 +1,24 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-1735';
-import { connect, netKind } from './transport.js?v=261221-1735';
-import { RULES, GAME_IDS } from './config.js?v=261221-1735';
-import { FRAGEN } from '../data/fragen.js?v=261221-1735';
-import { EMOJI } from '../data/emoji.js?v=261221-1735';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-1735';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-1735';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1735';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1735';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1735';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1735';
-import { MARKEN } from '../data/marken.js?v=261221-1735';
-import { OBJ, sizePair } from './sketch.js?v=261221-1735';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-1735';
-import { WOERTER } from '../data/woerter.js?v=261221-1735';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-1735';
-import { ORTE } from '../data/orte.js?v=261221-1735';
-import { LAENDER } from '../data/europa.js?v=261221-1735';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1735';
+import { store, tab, clamp } from './util.js?v=261221-2037';
+import { connect, netKind } from './transport.js?v=261221-2037';
+import { RULES, GAME_IDS } from './config.js?v=261221-2037';
+import { FRAGEN } from '../data/fragen.js?v=261221-2037';
+import { EMOJI } from '../data/emoji.js?v=261221-2037';
+import { ANSAGEN } from '../data/ansagen.js?v=261221-2037';
+import { WORTKETTE } from '../data/wortkette.js?v=261221-2037';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261221-2037';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-2037';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-2037';
+import { PUZZLE } from '../data/puzzle.js?v=261221-2037';
+import { MARKEN } from '../data/marken.js?v=261221-2037';
+import { OBJ, sizePair } from './sketch.js?v=261221-2037';
+import { AUSSAGEN } from '../data/aussagen.js?v=261221-2037';
+import { WOERTER } from '../data/woerter.js?v=261221-2037';
+import { FLAGGEN } from '../data/flaggen.js?v=261221-2037';
+import { ORTE } from '../data/orte.js?v=261221-2037';
+import { LAENDER } from '../data/europa.js?v=261221-2037';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261221-2037';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -533,7 +533,7 @@ function hostTick() {
       else if (S.g.kind === 'seq') {
         // Lichtfolge: Acht Lichter blinken einmal vor, dann tippen alle nach. Wer am weitesten kommt, gewinnt.
         let last = -1; S.g.sq = Array.from({ length: 8 }, () => { let v; do { v = Math.floor(Math.random() * 4); } while (v === last); last = v; return v; });
-        H.st = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gstop', 26000);
+        H.st = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gstop', 50000);
       }
       else if (S.g.kind === 'map') {
         // Wo liegt das? Alle tippen auf die Karte, der kleinste Abstand gewinnt
@@ -746,12 +746,12 @@ export function quit() {
   if (ses.mode === 'game' && !ses.isHost) send('act', { t: 'leave', id: me.id });
   if (ses.room) { ses.room.leave(); ses.room = null; }
   tab('co-host', null); tab('co-join', null);
-  ses.mode = 'home'; ses.code = null; ses.isHost = false; ses.S = null; ses.H = null; ses.T = null; hooks.ui();
+  ses.mode = 'home'; ses.code = null; ses.isHost = false; ses.S = null; ses.H = null; ses.T = null; ses.my = { k: '', bet: null, ans: null, arr: null, call: null, vote: null }; hooks.ui();
 }
 // Nach jedem neuen Zustand: eigenen Rundenstand anlegen
 export function sync() {
   const S = ses.S, p = mine(); if (!S) return;
-  const tk = tkey(); let k = S.m + ':' + S.r + (S.g ? ':g' : S.pr ? ':p' : '');
+  const tk = tkey(); let k = (ses.code || '') + ':' + S.m + ':' + S.r + (S.g ? ':g' : S.pr ? ':p' : ''); // mit Raumcode: sonst gilt in einem neuen Raum der Einsatz aus Runde 1 des alten
   if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null, est: null, ord: null, stop: null, pz: null, sz: null };
   if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== tk)) {
     const sits = coins() && !(S.tw || []).includes(me.id); k = tk;
