@@ -1,16 +1,16 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-2124';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-2124';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-2124';
-import { RULES, GAME_IDS } from './config.js?v=261221-2124';
-import { GAMES, SOON } from './games/index.js?v=261221-2124';
-import { OBJ, drawObj } from './sketch.js?v=261221-2124';
-import { PUZZLE } from '../data/puzzle.js?v=261221-2124';
-import { GRENZE } from '../data/orte.js?v=261221-2124';
-import { EUROPA } from '../data/europa.js?v=261221-2124';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-2124';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-2124';
-import { confettiRain, fx } from './stage.js?v=261221-2124';
+import { $, h, clamp, store } from './util.js?v=261221-2156';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-2156';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-2156';
+import { RULES, GAME_IDS } from './config.js?v=261221-2156';
+import { GAMES, SOON } from './games/index.js?v=261221-2156';
+import { OBJ, drawObj } from './sketch.js?v=261221-2156';
+import { PUZZLE } from '../data/puzzle.js?v=261221-2156';
+import { GRENZE } from '../data/orte.js?v=261221-2156';
+import { EUROPA } from '../data/europa.js?v=261221-2156';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-2156';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-2156';
+import { confettiRain, fx } from './stage.js?v=261221-2156';
 
 let prac = null;
 let ctx = {};
@@ -98,7 +98,12 @@ function buildBlind(kids) {
   kids.push(h('div', 'turnbar all', S.bl ? 'Blindrunde aufgedeckt' : 'Die Einsätze'));
   if (S.bl) kids.push(h('h2', 'gname', g.name), h('p', null, g.coinGoal), h('p', 'small', g.odds));
   else kids.push(h('p', 'small', 'Runde ' + S.r + ' von ' + S.n + ' · ' + g.name + ' · ' + g.odds));
-  kids.push(h('h3', 'q', 'So viel steht auf dem Spiel'), betList(x => x.bet || 0), h('p', 'small', 'Gleich geht es nacheinander: Frage beantworten, bei richtiger Antwort ein Wurf.'));
+  // Wer anfängt, steht groß da; darunter alle in der Reihenfolge, in der sie drankommen, mit ihrem Einsatz
+  const ord = (S.order || []).map(id => S.p.find(x => x.id === id)).filter(Boolean), first = ord[0];
+  if (first) kids.push(h('div', 'starter' + (first.id === me.id ? ' me' : ''), null, [h('span', 'st1', 'Es beginnt'), h('span', 'st2', first.id === me.id ? 'Du' : first.n)]));
+  const ol = h('ol', 'plist tight bets order');
+  ord.forEach((x, i) => ol.append(h('li', (x.id === me.id ? 'me' : '') + (i === 0 ? ' first' : ''), null, [h('span', 'no', String(i + 1)), h('span', 'nm', x.id === me.id ? 'Du' : x.n), h('span', 'pt', 'setzt ' + C(x.bet || 0))])));
+  kids.push(ol, h('p', 'small', 'Nacheinander in dieser Reihenfolge: Frage beantworten, bei richtiger Antwort ein Wurf.'));
 }
 function buildBet(kids, p) {
   const S = ses.S;
@@ -926,6 +931,12 @@ function onPhase(S, p) {
 }
 
 let lastKey = '', lastTick = '', lastSec = -1, lastPh = '', alRang = false;
+let splashKey = '';
+function splash(mine, txt, sub) {
+  document.querySelectorAll('.splash').forEach(e => e.remove());
+  const el = h('div', 'splash' + (mine ? ' mine' : ''), null, [h('span', 'sp1', sub ? 'Spieler ' + sub : 'Jetzt'), h('span', 'sp2', txt)]);
+  document.body.append(el); setTimeout(() => el.remove(), 1700);
+}
 // Wo sind wir gerade? Jede Runde hat zwei Teile (Fragerunde, gemeinsame Runde), dazu kommen Extras. Jeder Teil läuft in
 // denselben vier Schritten: Setzen, Aufgabe, Wurf, Stand.
 function whereAmI(S) {
@@ -1016,6 +1027,11 @@ export function ui() {
   sync();
   const S = ses.S, T = ses.T, p = mine();
   const phKey = S ? S.m + ':' + S.r + ':' + S.ph + ':' + (S.turn || '') : '';
+  // Wechsel des Spielers: kurz und groß einblenden, wer jetzt dran ist
+  if (S && S.ph === 'quiz' && S.turn && isCoins()) {
+    const sk = S.m + ':' + S.r + ':' + S.turn;
+    if (sk !== splashKey) { splashKey = sk; const tp = S.p.find(x => x.id === S.turn), i = (S.order || []).indexOf(S.turn), n = (S.order || []).length; if (tp) splash(tp.id === me.id, tp.id === me.id ? 'Du bist dran' : tp.n + ' ist dran', i >= 0 && n > 1 ? (i + 1) + ' von ' + n : ''); }
+  }
   if (phKey !== lastPh) { lastPh = phKey; betBuilt = ''; if (S) onPhase(S, p); } // neue Phase: Die Karte darf wieder neu gebaut werden, auch wenn jemand die Setzzeit hat ablaufen lassen
   $('hcode').textContent = ses.code.toUpperCase();
   // Phasenanzeige unter der Leiste
