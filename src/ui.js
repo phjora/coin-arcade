@@ -1,16 +1,16 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-2037';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-2037';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-2037';
-import { RULES, GAME_IDS } from './config.js?v=261221-2037';
-import { GAMES, SOON } from './games/index.js?v=261221-2037';
-import { OBJ, drawObj } from './sketch.js?v=261221-2037';
-import { PUZZLE } from '../data/puzzle.js?v=261221-2037';
-import { GRENZE } from '../data/orte.js?v=261221-2037';
-import { EUROPA } from '../data/europa.js?v=261221-2037';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-2037';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-2037';
-import { confettiRain, fx } from './stage.js?v=261221-2037';
+import { $, h, clamp, store } from './util.js?v=261221-2041';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-2041';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-2041';
+import { RULES, GAME_IDS } from './config.js?v=261221-2041';
+import { GAMES, SOON } from './games/index.js?v=261221-2041';
+import { OBJ, drawObj } from './sketch.js?v=261221-2041';
+import { PUZZLE } from '../data/puzzle.js?v=261221-2041';
+import { GRENZE } from '../data/orte.js?v=261221-2041';
+import { EUROPA } from '../data/europa.js?v=261221-2041';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-2041';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-2041';
+import { confettiRain, fx } from './stage.js?v=261221-2041';
 
 let prac = null;
 let ctx = {};
@@ -801,6 +801,17 @@ function buildQuiz(kids, p, reveal) {
   else if (q.t === 'size') buildSizeQ(kids, q, reveal, mineNow);
   else if (q.t === 'tf') buildTf(kids, q, reveal, mineNow);
   else if (q.t === 'memo' && !reveal && memoHold(S, q, kids)) return;
+  else if (q.t === 'gone') {
+    // Zur Wahl stehen die Bilder selbst, nicht ihre Namen: Man erkennt das Bild wieder, statt das Wort dafür zu suchen
+    kids.push(h('div', 'picopts', null, q.ids.map((id, i) => {
+      const b = h('button', 'opt pic' + (pick === i ? ' sel' : '') + (reveal && i === S.qa ? ' good' : '') + (reveal && pick === i && i !== S.qa ? ' wrong' : ''));
+      const cv = document.createElement('canvas'), D = 2; cv.width = 120 * D; cv.height = 78 * D; const g = cv.getContext('2d'); g.setTransform(D, 0, 0, D, 0, 0);
+      drawObj(g, id, 60, 72, Math.min(58, 78 / Math.max(0.3, OBJ[id].w)), reveal && i === S.qa ? '#0d0b1e' : '#2de2e6', 2.5);
+      b.append(cv); b.type = 'button'; b.setAttribute('aria-label', q.a[i]); b.disabled = reveal || !mineNow || pick != null;
+      b.onclick = () => { audio(); sfx.beep(); answer(i); };
+      return b;
+    })));
+  }
   else if (q.t !== 'cups') q.a.forEach((t, i) => {
     const b = h('button', 'opt' + (pick === i ? ' sel' : '') + (reveal && i === S.qa ? ' good' : '') + (reveal && pick === i && i !== S.qa ? ' wrong' : ''), t);
     if (q.t === 'memo') { b.textContent = reveal && i === S.qa ? '✓' : reveal && pick === i ? '✕' : ''; b.style.background = t; b.classList.add('sw'); }
