@@ -26,7 +26,8 @@ button,input,select{font:inherit;color:inherit}
 #sub{align-self:center;background:var(--wall2);border:2px solid var(--pink);padding:7px 10px;font-family:var(--display);font-size:9px;line-height:1.5;color:var(--go);text-align:center;max-width:100%;text-transform:uppercase}
 
 /* Karten */
-.card{position:absolute;left:12px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-height:calc(100% - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;background:var(--ink);border:3px solid var(--pink);padding:16px 14px 14px;display:flex;flex-direction:column;gap:12px;box-shadow:5px 5px 0 var(--cyan);animation:cardin .18s steps(4) both}
+.card{position:absolute;left:12px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-height:calc(100% - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;background:var(--ink);border:3px solid var(--pink);padding:16px 14px 14px;display:flex;flex-direction:column;gap:12px;box-shadow:5px 5px 0 var(--cyan);animation:cardup .12s steps(3) both}
+@keyframes cardup{from{transform:translateY(12px)}to{transform:none}}
 @keyframes cardin{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
 .card h1{font-family:var(--display);font-weight:400;font-size:24px;line-height:1.2;margin:0;color:var(--go);text-shadow:3px 3px 0 var(--pink);text-transform:uppercase}
 .card h2{font-family:var(--display);font-weight:400;font-size:14px;line-height:1.5;margin:0;text-wrap:balance;text-transform:uppercase;color:var(--cyan)}

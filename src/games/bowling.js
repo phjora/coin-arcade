@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
 // ein Bogen im Wisch gibt dem Ball Drall. Drei Aufstellungen: ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp } from '../util.js?v=261221-1219';
-import { sfx, buzz } from '../audio.js?v=261221-1219';
-import { cx, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1219';
+import { clamp } from '../util.js?v=261221-1254';
+import { sfx, buzz } from '../audio.js?v=261221-1254';
+import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1254';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;
@@ -183,19 +183,19 @@ export const bowling = {
     };
     if (ball && block && ballT * 100 > block.y + 3) drawB();
     if (block) { // Bande: Absperrung mit Warnstreifen auf zwei Füßen
-      const k = ku(block.y / 100), a = sx(blockX() - 2.2, block.y), b = sx(blockX() + 2.2, block.y), y = sy(block.y), w = b - a, u = w / 12;
+      const k = ku(block.y / 100), a = sx(blockX() - 2.2, block.y), b = sx(blockX() + 2.2, block.y), y = sy(block.y), w = b - a, u = w / 8, D = '#0d0b1e';
       cx.fillStyle = 'rgba(0,0,0,.45)'; pell((a + b) / 2, y, w * 0.6, 1.1 * k);
-      cx.fillStyle = '#8f8ab8'; cx.fillRect(a + u, y - 3 * u, u, 3 * u); cx.fillRect(b - 2 * u, y - 3 * u, u, 3 * u);   // Füße
-      cx.fillRect(a, y - u * 0.8, 3 * u, u * 0.8); cx.fillRect(b - 3 * u, y - u * 0.8, 3 * u, u * 0.8);
-      for (let i = 0; i < 12; i++) { cx.fillStyle = (i >> 1) % 2 ? '#ff2e88' : '#f9f871'; cx.fillRect(a + i * u, y - 6 * u, u + 0.05, 3 * u); } // Warnbalken
-      cx.fillStyle = '#0d0b1e'; cx.fillRect(a, y - 6.5 * u, w, 0.5 * u); cx.fillRect(a, y - 3 * u, w, 0.5 * u);
+      cx.fillStyle = D; cx.fillRect(a + 0.5 * u, y - 2.5 * u, 2 * u, 2.5 * u); cx.fillRect(b - 2.5 * u, y - 2.5 * u, 2 * u, 2.5 * u);       // Füße mit Rand
+      cx.fillStyle = '#8f8ab8'; cx.fillRect(a + u, y - 2.5 * u, u, 2 * u); cx.fillRect(b - 2 * u, y - 2.5 * u, u, 2 * u);
+      cx.fillStyle = D; cx.fillRect(a - 0.5 * u, y - 5 * u, w + u, 3 * u);                                                              // Warnbalken: acht Kästchen im Schachbrett
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) { cx.fillStyle = (i + j) % 2 ? '#ff2e88' : '#f9f871'; cx.fillRect(a + i * u, y - 4.5 * u + j * u, u + 0.05, u + 0.05); }
     }
     if (ball && !(block && ballT * 100 > block.y + 3)) drawB();
     const still = (armed || ghost) && !ball;
     if (still) {
       const r = RB * ku(0.02), bob = armed && !drag ? Math.sin(performance.now() / 320) * 0.5 : 0;
       cx.fillStyle = 'rgba(0,0,0,.5)'; pell(bx0, by0, r, r * 0.3);
-      if (gold) { cx.strokeStyle = '#f9f871'; cx.lineWidth = 0.6; cx.setLineDash([1.5, 1.5]); cx.beginPath(); cx.arc(bx0, by0 - r + bob, r + 2.4, 0, 7); cx.stroke(); cx.setLineDash([]); }
+      if (gold) { pdots(bx0, by0 - r + bob, r + 2.4, '#f9f871'); }
       drawBall(bx0, by0 - r + bob, r, 0, gold);
     }
     if (armed && !ball) {

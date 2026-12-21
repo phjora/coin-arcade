@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp } from '../util.js?v=261221-1219';
-import { sfx, buzz } from '../audio.js?v=261221-1219';
-import { cx, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1219';
+import { clamp } from '../util.js?v=261221-1254';
+import { sfx, buzz } from '../audio.js?v=261221-1254';
+import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1254';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
@@ -215,9 +215,9 @@ export const soccer = {
     // Ball am Freistoßpunkt, Wischspur zeigt den Bogen
     if (armed && !ball) {
       const bx = sx(x0, 0), bob = drag ? 0 : Math.sin(performance.now() / 320) * 0.6;
-      cx.strokeStyle = '#2de2e6'; cx.lineWidth = 0.6; cx.setLineDash([2, 2]); cx.beginPath(); cx.ellipse(bx, BY0, 12, 3.2, 0, 0, 7); cx.stroke(); cx.setLineDash([]);
+      pdots(bx, BY0, 12, '#2de2e6', 16, 3.2);
       cx.fillStyle = 'rgba(0,0,0,.5)'; pell(bx, BY0 + 0.3, 6.6, 1.8);
-      if (gold) { cx.strokeStyle = '#f9f871'; cx.lineWidth = 0.6; cx.setLineDash([1.5, 1.5]); cx.beginPath(); cx.arc(bx, BY0 - 6.5 + bob, 9, 0, 7); cx.stroke(); cx.setLineDash([]); }
+      if (gold) { pdots(bx, BY0 - 6.5 + bob, 9, '#f9f871'); }
       drawBall(bx, BY0 - 6.5 + bob, 6.5, 0, gold);
       cx.fillStyle = '#f4f1ff'; cx.font = '400 2.6px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText(Math.round(18 + 14 * dist) + ' M', bx, BY0 + 8); // Entfernung zum Tor
       if (drag && drag.length > 1) {

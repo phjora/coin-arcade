@@ -1,8 +1,8 @@
 // Hau den Lukas: Eine Säule aus Leuchtblöcken füllt und leert sich wie ein Pegel. Im richtigen Moment tippen,
 // dann schlägt der Hammer zu und das Licht schießt so hoch, wie der Pegel gerade stand. Ganz oben läutet die Glocke.
-import { clamp } from '../util.js?v=261221-1219';
-import { sfx, buzz } from '../audio.js?v=261221-1219';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1219';
+import { clamp } from '../util.js?v=261221-1254';
+import { sfx, buzz } from '../audio.js?v=261221-1254';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1254';
 
 // Säule unten und oben, 25 Blöcke: die obersten drei läuten die Glocke, die drei darunter sind "knapp"
 const X = 54, YB = 136, YT = 44, N = 25, SH = (YB - YT) / N, BELL = 22 / N, NEAR = 19 / N;
@@ -86,9 +86,16 @@ export const lukas = {
     if (ring > 0) { cx.globalAlpha = ring; const d = 13 + (1 - ring) * 12; for (let a = 0; a < 8; a++) R(X + Math.cos(a * Math.PI / 4) * d - 1, by + Math.sin(a * Math.PI / 4) * d - 1, 2, 2, a % 2 ? '#f9f871' : '#f4f1ff'); cx.globalAlpha = 1; }
     // Hammer und Schlagfläche links
     R(18, YB + 7, 16, 3, '#ff2e88');
-    const hc = p && p.g || run && gold ? '#f9f871' : '#ff7a1a', hb = hc === '#f9f871' ? '#ffffff' : '#f9f871';
-    if (hit > 0.45) { R(4, YB - 0.5, 15, 2.5, '#8f8ab8'); R(19, YB - 5, 8, 12, hc); R(19, YB - 5, 8, 2, hb); R(19, YB + 5, 8, 2, hb); }
-    else { const b = run ? Math.round(Math.sin(performance.now() / 300)) : 0; R(22.7, YB - 18 + b, 2.5, 25 - b, '#8f8ab8'); R(17, YB - 26 + b, 14, 8, hc); R(17, YB - 26 + b, 2, 8, hb); R(29, YB - 26 + b, 2, 8, hb); }
+    const au = p && p.g || run && gold, hc = au ? '#f9f871' : '#ff7a1a', hl = au ? '#ffffff' : '#ffb070', hd = au ? '#a8a53f' : '#c2500a', D = '#0d0b1e';
+    if (hit > 0.45) { // zugeschlagen: Stiel waagerecht, Kopf auf der Schlagfläche
+      R(3, YB - 1.3, 17, 4.1, D); R(4, YB - 0.5, 15, 2.5, '#8f8ab8'); R(4, YB - 0.5, 15, 0.9, '#c9c5e8'); R(5.5, YB - 0.5, 1.4, 2.5, '#ff2e88'); R(8.3, YB - 0.5, 1.4, 2.5, '#ff2e88');
+      R(18, YB - 6, 10, 14, D); R(19, YB - 5, 8, 12, hc); R(19, YB - 5, 1.4, 12, hl); R(25.6, YB - 5, 1.4, 12, hd); R(19, YB - 5, 8, 2, '#f4f1ff'); R(19, YB + 5, 8, 2, '#f4f1ff');
+      R(29, YB + 2, 2, 2, '#f9f871'); R(31, YB - 1, 2, 2, '#f4f1ff'); R(15, YB + 3, 2, 2, '#f9f871'); // Funken
+    } else { // erhoben
+      const b = run ? Math.round(Math.sin(performance.now() / 300)) : 0;
+      R(21.9, YB - 18 + b, 4.1, 25.8 - b, D); R(22.7, YB - 18 + b, 2.5, 25 - b, '#8f8ab8'); R(22.7, YB - 18 + b, 0.9, 25 - b, '#c9c5e8'); R(22.7, YB + 1, 2.5, 1.4, '#ff2e88'); R(22.7, YB + 3.8, 2.5, 1.4, '#ff2e88');
+      R(16, YB - 27 + b, 16, 10, D); R(17, YB - 26 + b, 14, 8, hc); R(17, YB - 26 + b, 14, 1.4, hl); R(17, YB - 19.4 + b, 14, 1.4, hd); R(17, YB - 26 + b, 2, 8, '#f4f1ff'); R(29, YB - 26 + b, 2, 8, '#f4f1ff');
+    }
     if (run && !hinted) { const a = 0.6 + 0.4 * Math.sin(performance.now() / 250); cx.globalAlpha = a; cx.fillStyle = '#2de2e6'; cx.font = '400 3.2px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText('TIPP, WENN DIE SÄULE', 50, 152); cx.fillText('GANZ VOLL IST', 50, 157.5); cx.globalAlpha = 1; }
     const left = o.reserve | 0;
     for (let i = 0; i < left; i++) { cx.fillStyle = o.reserveGold && i === left - 1 ? '#f9f871' : '#ff7a1a'; cx.fillRect(8 + i * 7, 153, 5, 3); }

@@ -1,6 +1,6 @@
 // Bühne: Leinwand, fester virtueller Platz 100 x 160, gemeinsame Kulisse und Effekte für alle Minispiele.
-import { $, clamp } from './util.js?v=261221-1219';
-import { NAME } from './config.js?v=261221-1219';
+import { $, clamp } from './util.js?v=261221-1254';
+import { NAME } from './config.js?v=261221-1254';
 
 export const VW = 100, VH = 160, DT = 1 / 120;
 export const DISP = '"Press Start 2P","Courier New",monospace';
@@ -56,6 +56,13 @@ export function pdisc(x, y, r, c, u) {
 }
 // Pixelellipse in drei Stufen (für Schatten), nimmt die gesetzte Füllfarbe
 export function pell(x, y, rx, ry, g) { g = g || cx; const h = ry * 2 / 3; g.fillRect(x - rx * 0.62, y - ry, rx * 1.24, h); g.fillRect(x - rx, y - ry + h, rx * 2, h); g.fillRect(x - rx * 0.62, y - ry + 2 * h, rx * 1.24, h); }
+// Halber Pixelbogen aus Kästchen: sign -1 = obere, 1 = untere Hälfte einer Ellipse. u = Kästchenhöhe
+export function parc(x, y, rx, ry, c, u, sign, g) {
+  g = g || cx; g.fillStyle = c; const n = Math.max(2, Math.round(rx / u)), w = rx / n;
+  for (let i = -n; i < n; i++) { const xm = (i + 0.5) / n, q = Math.round(ry * Math.sqrt(1 - xm * xm) / u) * u * sign; g.fillRect(x + i * w, y + q - u / 2, w + 0.04, u); }
+}
+// Ring aus einzelnen Kästchen (Goldmarkierung, Zielkreis)
+export function pdots(x, y, rx, c, n, ry) { cx.fillStyle = c; n = n || 12; ry = ry == null ? rx : ry; for (let i = 0; i < n; i++) { const a = i * Math.PI * 2 / n; cx.fillRect(x + Math.cos(a) * rx - 0.5, y + Math.sin(a) * ry - 0.5, 1, 1); } }
 
 // Zeiger -> virtuelle Koordinaten
 export function toV(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - view.ox) / view.sc, y: (e.clientY - r.top - view.oy) / view.sc, t: e.timeStamp }; }
@@ -106,8 +113,7 @@ export function end() {
 // Wischhinweis über dem Wurfobjekt
 export function drawHint(y, noText) {
   const a = 0.6 + 0.4 * Math.sin(performance.now() / 250), yy = y - 19 - (performance.now() / 40 % 8);
-  cx.globalAlpha = a; cx.strokeStyle = '#2de2e6'; cx.lineWidth = 1.6; cx.lineCap = 'square';
-  cx.beginPath(); cx.moveTo(50, yy + 9); cx.lineTo(50, yy); cx.moveTo(46, yy + 4); cx.lineTo(50, yy); cx.lineTo(54, yy + 4); cx.stroke(); cx.globalAlpha = 1;
+  cx.globalAlpha = a; cx.fillStyle = '#2de2e6'; cx.fillRect(49.2, yy, 1.6, 9); cx.fillRect(47.6, yy + 1.6, 4.8, 1.6); cx.fillRect(46, yy + 3.2, 8, 1.6); cx.globalAlpha = 1;
   if (noText) return;
   cx.fillStyle = '#2de2e6'; cx.font = '400 3.4px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.fillText('NACH OBEN WISCHEN', 50, y - 33);
 }

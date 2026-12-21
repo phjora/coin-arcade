@@ -1,5 +1,5 @@
 // Ton wird im Browser erzeugt, es gibt keine Dateien.
-import { store } from './util.js?v=261221-1219';
+import { store } from './util.js?v=261221-1254';
 
 let AC = null, muted = store('co-mute') === '1', nbuf = null;
 export const isMuted = () => muted;
@@ -51,14 +51,12 @@ export const sfx = {
 };
 // Haptik, unabhängig vom Ton. Android: Vibration. iPhones kennen die nicht; dort löst ein unsichtbarer Schalter
 // (ab iOS 17.4) ein kurzes Tippen aus, aber nur direkt bei einer Berührung, nicht zeitversetzt.
-let hapEl = null;
 function iosTick() {
   try {
-    if (!hapEl) {
-      hapEl = document.createElement('label'); hapEl.setAttribute('aria-hidden', 'true'); hapEl.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
-      const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); i.tabIndex = -1; hapEl.append(i); document.body.append(hapEl);
-    }
-    hapEl.click();
+    // Jedes Mal ein frischer, unsichtbarer Schalter: Sein Umschalten löst auf iPhones das Tippen aus
+    const l = document.createElement('label'); l.setAttribute('aria-hidden', 'true'); l.style.display = 'none';
+    const i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.append(i);
+    document.head.append(l); l.click(); l.remove();
   } catch (e) {}
 }
 export function buzz(ms) {

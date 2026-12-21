@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js?v=261221-1219';
-import { sfx, buzz } from '../audio.js?v=261221-1219';
-import { cx, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261221-1219';
+import { clamp } from '../util.js?v=261221-1254';
+import { sfx, buzz } from '../audio.js?v=261221-1254';
+import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261221-1254';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 
@@ -95,9 +95,9 @@ function netStep(hx, b1, b2) {
 }
 function drawNet(hx) {
   if (!mesh) netStep(hx);
-  cx.strokeStyle = '#2de2e6'; cx.lineWidth = 0.5; cx.lineJoin = 'round'; cx.setLineDash([1.1, 1]); cx.beginPath();
-  for (let i = 0; i < NS - 1; i++) for (let k = 0; k < NL - 1; k++) { const a = mesh[i * NL + k], b = mesh[(i + 1) * NL + k + 1], c = mesh[(i + 1) * NL + k], d = mesh[i * NL + k + 1]; cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.moveTo(c.x, c.y); cx.lineTo(d.x, d.y); }
-  cx.stroke(); cx.setLineDash([]);
+  // Netz aus Kästchen: jede Masche als drei Punkte auf einem festen Raster
+  cx.fillStyle = '#2de2e6'; const q = 0.9, dot = (a, b) => { for (let t = 0; t < 3; t++) cx.fillRect(Math.round((a.x + (b.x - a.x) * t / 3) / q) * q, Math.round((a.y + (b.y - a.y) * t / 3) / q) * q, q, q); };
+  for (let i = 0; i < NS - 1; i++) for (let k = 0; k < NL - 1; k++) { dot(mesh[i * NL + k], mesh[(i + 1) * NL + k + 1]); dot(mesh[(i + 1) * NL + k], mesh[i * NL + k + 1]); }
 }
 // Pixelball: 8 Kästchen breit, die Nähte wechseln beim Drehen zwischen zwei Bildern
 function drawBall(x, y, r, rot, g, alpha) {
@@ -128,7 +128,7 @@ export const basketball = {
   backdrop(g, B) {
     // Deckenschiene, an der der Korb hängt, und Wurfkreis am Boden
     g.fillStyle = '#2de2e6'; g.fillRect(B.X0, 5, B.W, 0.7);
-    g.strokeStyle = '#2de2e6'; g.lineWidth = 0.7; g.setLineDash([2.5, 2.5]); g.beginPath(); g.ellipse(50, 150, 30, 8, 0, Math.PI, 0); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#2de2e6'; for (let i = -14; i <= 14; i += 2) { const xm = i / 15; g.fillRect(50 + i * 2 - 0.8, 150 - Math.round(8 * Math.sqrt(1 - xm * xm) / 0.8) * 0.8, 1.6, 0.8); }
   },
   reset() { ball = null; replay = null; replayQ = []; hoopPh = 0; armed = false; drag = null; dragOff.x = dragOff.y = 0; },
   // Stufe 0 = Korb steht, ab 1 wandert er, mit jeder Stufe weiter und schneller
@@ -195,7 +195,7 @@ export const basketball = {
     if (b) drawShadow(b);
     if (lay === 0) drawFlying(b);
     // Aufhängung und Brett
-    cx.fillStyle = '#2de2e6'; cx.fillRect(hx - 5, 3.8, 10, 3); cx.strokeStyle = '#2de2e6'; cx.lineWidth = 0.8; cx.beginPath(); cx.moveTo(hx - 9, 7); cx.lineTo(hx - 12, 12); cx.moveTo(hx + 9, 7); cx.lineTo(hx + 12, 12); cx.stroke();
+    cx.fillStyle = '#2de2e6'; cx.fillRect(hx - 5, 3.8, 10, 3); cx.fillRect(hx - 11, 6.8, 1.2, 5.2); cx.fillRect(hx + 9.8, 6.8, 1.2, 5.2);
     cx.fillStyle = '#151033'; cx.fillRect(hx - 27, 12, 54, 38);
     if (boardFx > 0) { cx.fillStyle = 'rgba(45,226,230,' + boardFx * 0.35 + ')'; cx.fillRect(hx - 27, 12, 54, 38); }
     cx.strokeStyle = '#2de2e6'; cx.lineWidth = 1.5; cx.strokeRect(hx - 27, 12, 54, 38);
@@ -203,17 +203,17 @@ export const basketball = {
     cx.fillStyle = '#ff2e88'; cx.fillRect(hx - 3, 44, 6, 3.4);
     // hintere Ringhälfte, Ball, Netz, vordere Ringhälfte
     if (lay === 1) drawFlying(b);
-    cx.strokeStyle = '#a8a53f'; cx.lineWidth = 1.7; cx.beginPath(); cx.ellipse(hx, HY, RW, 3.3, 0, Math.PI, 0); cx.stroke();
+    parc(hx, HY, RW, 3.3, '#a8a53f', 1.7, -1);
     if (lay === 2) drawFlying(b);
     drawNet(hx);
-    cx.strokeStyle = glow > 0.5 ? '#ffffff' : '#f9f871'; cx.lineWidth = 2.3 + glow * 1.5; cx.beginPath(); cx.ellipse(hx, HY, RW, 3.3, 0, 0, Math.PI); cx.stroke();
-    if (glow > 0) { const k = 1 - glow; cx.globalAlpha = glow * 0.8; cx.strokeStyle = '#f9f871'; cx.lineWidth = 0.9; cx.beginPath(); cx.ellipse(hx, HY, RW * (1 + k * 1.4), 3.3 * (1 + k * 2.6), 0, 0, 7); cx.stroke(); cx.globalAlpha = 1; }
+    parc(hx, HY, RW, 3.3, '#0d0b1e', 3.3, 1); parc(hx, HY, RW, 3.3, glow > 0.5 ? '#ffffff' : '#f9f871', 2.2, 1);
+    if (glow > 0) { const k = 1 - glow; cx.globalAlpha = glow * 0.8; parc(hx, HY, RW * (1 + k * 1.4), 3.3 * (1 + k * 2.6), '#f9f871', 1.1, -1); parc(hx, HY, RW * (1 + k * 1.4), 3.3 * (1 + k * 2.6), '#f9f871', 1.1, 1); cx.globalAlpha = 1; }
     if (lay === 3) drawFlying(b);
     // Ball in der Hand und Ballvorrat
     if (armed && !ball) {
       const bob = drag ? 0 : Math.sin(performance.now() / 320) * 1.1;
       cx.fillStyle = 'rgba(0,0,0,.5)'; pell(BX + dragOff.x, 143, R0 * 1.02, R0 * 0.27);
-      if (gold) { cx.strokeStyle = '#f9f871'; cx.lineWidth = 0.6; cx.setLineDash([1.5, 1.5]); cx.beginPath(); cx.arc(BX + dragOff.x, BY + bob + dragOff.y, R0 + 2.5, 0, 7); cx.stroke(); cx.setLineDash([]); }
+      if (gold) { pdots(BX + dragOff.x, BY + bob + dragOff.y, R0 + 2.5, '#f9f871'); }
       drawBall(BX + dragOff.x, BY + bob + dragOff.y, R0, dragOff.x * 0.05, gold);
       if (!hinted) drawHint(BY);
     }

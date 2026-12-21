@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261221-1219';
-import { NAME, GAME_IDS } from './config.js?v=261221-1219';
-import { VERSION } from './version.js?v=261221-1219';
-import { audio, sfx, toggleMute, buzz } from './audio.js?v=261221-1219';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1219';
-import { GAMES } from './games/index.js?v=261221-1219';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1219';
-import { recordThrow } from './stats.js?v=261221-1219';
-import { ui, bindUI } from './ui.js?v=261221-1219';
+import { $, store } from './util.js?v=261221-1254';
+import { NAME, GAME_IDS } from './config.js?v=261221-1254';
+import { VERSION } from './version.js?v=261221-1254';
+import { audio, sfx, toggleMute, buzz } from './audio.js?v=261221-1254';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1254';
+import { GAMES } from './games/index.js?v=261221-1254';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1254';
+import { recordThrow } from './stats.js?v=261221-1254';
+import { ui, bindUI } from './ui.js?v=261221-1254';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -19,7 +19,9 @@ function useGame(id) {
   if (game) game.reset();
   gameId = id; game = GAMES[id]; game.reset(); setBackdrop(game.backdrop);
 }
-const wantGame = () => ses.mode === 'game' && ses.S && ses.S.game ? ses.S.game : ses.pracGame;
+// Im Menü läuft im Hintergrund ein Spiel, dessen Ziel oben über der Karte hängt (Korb oder Scheibe), nicht eines, das hinter ihr verschwindet
+const MENU_GAME = Math.random() < 0.5 ? 'basketball' : 'darts';
+const wantGame = () => ses.mode === 'game' && ses.S && ses.S.game ? ses.S.game : ses.mode === 'practice' ? ses.pracGame : MENU_GAME;
 const streak = () => ses.mode === 'practice' ? prac.streak : ses.T ? ses.T.streak : 0;
 
 function onGame(type, d) {
