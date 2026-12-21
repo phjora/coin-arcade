@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp } from '../util.js?v=261221-1526';
-import { sfx, buzz } from '../audio.js?v=261221-1526';
-import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1526';
+import { clamp } from '../util.js?v=261221-1545';
+import { sfx, buzz } from '../audio.js?v=261221-1545';
+import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1545';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
@@ -78,7 +78,7 @@ function kick(shot, g, own, quiet) { ball = { x0: shot.x0, a: shot.a, c: shot.c,
 function drawBall(x, y, r, rot, g, alpha) {
   const u = r / 4, D = '#0d0b1e', c = (i, j, w, h) => cx.fillRect(x + i * u, y + j * u, (w || 1) * u + 0.04, (h || 1) * u + 0.04);
   cx.save(); cx.globalAlpha = alpha == null ? 1 : alpha;
-  pdisc(x, y, r + u * 0.6, D, r / 8); pdisc(x, y, r, g ? '#f9f871' : '#f4f1ff', r / 8);
+  pdisc(x, y, r + u * 0.45, D, r / 14); pdisc(x, y, r, g ? '#f9f871' : '#f4f1ff', r / 14);
   cx.fillStyle = D; c(-1, -1, 2, 2);
   if (Math.floor(rot / 0.7) & 1) { c(-3, -3); c(2, -3); c(-3, 2); c(2, 2); } else { c(-1, -4, 2); c(-1, 3, 2); c(-4, -1, 1, 2); c(3, -1, 1, 2); }
   cx.restore();

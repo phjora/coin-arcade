@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
 // ein Bogen im Wisch gibt dem Ball Drall. Die Pins stehen im klassischen Dreieck und stoßen sich gegenseitig um. Am leichtesten: zwei Pins dicht beieinander. Dann drei Pins, Splits und ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp } from '../util.js?v=261221-1526';
-import { sfx, buzz } from '../audio.js?v=261221-1526';
-import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1526';
+import { clamp } from '../util.js?v=261221-1545';
+import { sfx, buzz } from '../audio.js?v=261221-1545';
+import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1545';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;
@@ -86,7 +86,7 @@ function finish(b, o) {
 function drawBall(x, y, r, rot, g, alpha) {
   const u = r / 4, q = Math.round(rot / (Math.PI / 4)) * Math.PI / 4, co = Math.cos(q), si = Math.sin(q);
   cx.save(); cx.globalAlpha = alpha == null ? 1 : alpha;
-  pdisc(x, y, r + u * 0.6, '#0d0b1e', r / 8); pdisc(x, y, r, g ? '#f9f871' : '#ff2e88', r / 8);
+  pdisc(x, y, r + u * 0.45, '#0d0b1e', r / 14); pdisc(x, y, r, g ? '#f9f871' : '#ff2e88', r / 14);
   cx.fillStyle = '#0d0b1e';
   for (const [a, b] of [[-1.1, -1.7], [1.1, -1.7], [0, 0.2]]) { const i = Math.round(a * co - b * si - 0.5), j = Math.round(a * si + b * co - 0.5); cx.fillRect(x + i * u, y + j * u, u + 0.04, u + 0.04); }
   cx.restore();

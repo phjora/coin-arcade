@@ -1,7 +1,7 @@
 // Darts. Wischen nach oben: Das Tempo bestimmt die Höhe, die Richtung die Seite. Die Scheibe pendelt.
-import { clamp } from '../util.js?v=261221-1526';
-import { sfx, buzz } from '../audio.js?v=261221-1526';
-import { cx, pdots, fx, pop, burst, drawHint, pell, DT, DISP } from '../stage.js?v=261221-1526';
+import { clamp } from '../util.js?v=261221-1545';
+import { sfx, buzz } from '../audio.js?v=261221-1545';
+import { cx, pdots, fx, pop, burst, drawHint, pell, DT, DISP } from '../stage.js?v=261221-1545';
 
 const CX = 50, CY = 42, RB = 27, R_OK = 17, R_Y = 9, R_BULL = 4, HX = 50, HY = 132, DUR = 0.42;
 
@@ -53,7 +53,7 @@ function drawStuck(x, y, g, alpha) {
   cx.globalAlpha = 1;
 }
 // Scheibe als Pixelbild: einmal in Zeilenstücke zerlegt, die Ringe in zwölf Feldern abwechselnd hell und dunkel
-const U = 0.75, BOARD = (() => {
+const U = 0.4, BOARD = (() => {
   const runs = [], n = Math.ceil((RB + 3) / U);
   const colAt = (x, y) => {
     const r = Math.hypot(x, y); if (r >= RB + 1.6) return null; if (r >= RB) return '#2de2e6';
