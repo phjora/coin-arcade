@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store } from './util.js?v=261221-1306';
-import { NAME, GAME_IDS } from './config.js?v=261221-1306';
-import { VERSION } from './version.js?v=261221-1306';
-import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261221-1306';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1306';
-import { GAMES } from './games/index.js?v=261221-1306';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1306';
-import { recordThrow } from './stats.js?v=261221-1306';
-import { ui, bindUI } from './ui.js?v=261221-1306';
+import { $, store } from './util.js?v=261221-1322';
+import { NAME, GAME_IDS } from './config.js?v=261221-1322';
+import { VERSION } from './version.js?v=261221-1322';
+import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261221-1322';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261221-1322';
+import { GAMES } from './games/index.js?v=261221-1322';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261221-1322';
+import { recordThrow } from './stats.js?v=261221-1322';
+import { ui, bindUI } from './ui.js?v=261221-1322';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -154,3 +154,20 @@ else { // letzter Spielcode der vergangenen 30 Minuten, falls das Handy die Seit
 useGame(wantGame());
 setInterval(() => { tick(); ui(); }, 250);
 resize(); resume(); ui(); requestAnimationFrame(frame);
+
+/* ---------- Aktualisierung ---------- */
+// Beim Öffnen und bei jeder Rückkehr zur Seite nachsehen, ob es eine neuere Version gibt, und dann selbst neu laden.
+// Nie mitten in einer Partie oder im Training. Die neue Adresse trägt die Version, damit keine alte Seite aus dem Zwischenspeicher kommt.
+let upAt = 0;
+async function checkUpdate() {
+  if (ses.mode === 'game' || ses.mode === 'practice' || Date.now() - upAt < 20000) return; upAt = Date.now();
+  try {
+    const t = await (await fetch('src/version.js?t=' + Date.now(), { cache: 'no-store' })).text(), m = /VERSION = '([\d-]+)'/.exec(t);
+    if (!m || m[1] <= VERSION || ses.mode === 'game' || ses.mode === 'practice') return;
+    const u = new URL(location.href); if (u.searchParams.get('v') === m[1]) return;
+    u.searchParams.set('v', m[1]); location.replace(u.href);
+  } catch (e) {}
+}
+checkUpdate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+addEventListener('pageshow', checkUpdate);

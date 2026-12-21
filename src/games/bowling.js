@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
-// ein Bogen im Wisch gibt dem Ball Drall. Am leichtesten: zwei Pins dicht nebeneinander ohne Bande. Dazu drei schwerere: ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
+// ein Bogen im Wisch gibt dem Ball Drall. Die Pins stehen im klassischen Dreieck und stoßen sich gegenseitig um. Am leichtesten: zwei Pins dicht beieinander. Dann drei Pins, Splits und ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp } from '../util.js?v=261221-1306';
-import { sfx, buzz } from '../audio.js?v=261221-1306';
-import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1306';
+import { clamp } from '../util.js?v=261221-1322';
+import { sfx, buzz } from '../audio.js?v=261221-1322';
+import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1322';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;
@@ -19,37 +19,54 @@ const blockX = () => block.mv ? block.mv[0] * Math.sin(bph) : block.x;
 let ball = null, armed = false, gold = false, drag = null, hinted = false, replayQ = [], label = '', labelT = 0, demoT = 0, ghost = false, nextLay = null, deckFx = 0;
 
 const easy = () => kind === 'one' || kind === 'pair';
+// Klassisches Pin-Dreieck: Pin 1 vorn, dahinter 2-3, 4-5-6, 7 bis 10. S = Abstand in der Reihe, RD = Abstand der Reihen.
+const S = 5.2, RD = 3.7, RACK = {};
+{ let n = 1; for (let r = 0; r < 4; r++) for (let i = 0; i <= r; i++) RACK[n++] = [(i - r / 2) * S, 88 + r * RD]; }
+const SETS = {
+  pair: [[2, 3], [4, 5], [5, 6], [1, 4], [1, 6], [8, 9], [1, 8], [1, 9]],                                    // zwei Pins dicht beieinander
+  rack: [[2, 3, 5], [4, 5, 6], [1, 4, 6], [2, 3, 4], [2, 3, 6], [1, 2, 6], [1, 3, 4], [2, 3, 7], [2, 3, 10], [1, 8, 9]], // drei Pins: Kette oder Dreieck
+  split: [[5, 7], [5, 10], [2, 6], [3, 4], [4, 9], [6, 8], [4, 6]]                                           // Splits: der erste muss in den zweiten fliegen
+};
 // Neue Aufstellung je nach Stufe
 function layout() {
-  const r = Math.random(), pick = lvl >= 5 ? (r < 0.34 ? 'one' : r < 0.67 ? 'bank' : 'split') : lvl >= 3 ? (r < 0.4 ? 'pair' : r < 0.7 ? 'one' : 'bank') : 'pair';
+  const r = Math.random(), pick = lvl >= 5 ? (r < 0.3 ? 'one' : r < 0.6 ? 'bank' : 'split') : lvl >= 3 ? (r < 0.45 ? 'rack' : r < 0.75 ? 'one' : 'bank') : 'pair';
   kind = pick; block = null;
-  if (pick === 'pair') {
-    // Leichteste Stufe: zwei Pins mit kleiner Lücke, keine Bande. Mitten durch räumt beide ab, oder einen außen anschneiden.
-    const c = (Math.random() * 2 - 1) * 5; pins = [{ x: c - 2.6, y: 95 }, { x: c + 2.6, y: 95 }]; x0 = Math.round((Math.random() * 2 - 1) * 6);
+  if (SETS[pick]) {
+    // Pins aus dem klassischen Dreieck, keine Bande
+    const set = SETS[pick][Math.floor(Math.random() * SETS[pick].length)];
+    pins = set.map(n => ({ x: RACK[n][0], y: RACK[n][1] })); x0 = Math.round((Math.random() * 2 - 1) * 6);
   } else if (pick === 'bank') {
     // Pin hinter einer Bande, der Ball liegt seitlich versetzt: Die gerade Linie ist zu, es geht nur mit Drall
     const bx = (Math.random() * 2 - 1) * 3, side = Math.random() < 0.5 ? -1 : 1;
     block = { x: bx, y: 53 }; pins = [{ x: bx, y: 95 }]; x0 = clamp(bx + side * 5.5, -8, 8);
-  } else if (pick === 'split') {
-    // Zwei Pins nebeneinander: einen außen anschneiden, damit er in den anderen fliegt
-    const c = (Math.random() * 2 - 1) * 3; pins = [{ x: c - 3, y: 95 }, { x: c + 3, y: 95 }]; x0 = Math.round((Math.random() * 2 - 1) * 5);
   } else {
     // Ein Pin, davor pendelt die Bande: Man muss die Lücke abpassen. Mit der Stufe pendelt sie schneller.
     pins = [{ x: (Math.random() * 2 - 1) * 6.5, y: 95 }]; x0 = Math.round((Math.random() * 2 - 1) * 6);
     block = { x: 0, y: 53, mv: [4.2, 0.6 + 0.15 * (lvl - 1)] };
   }
-  pins.forEach(p => { p.down = false; p.fall = 0; p.dir = 0; });
+  pins.forEach(p => { p.down = false; p.fall = 0; p.dir = 0; p.nx = 0; p.ny = 0; });
 }
 const layData = () => ({ lay: 1, x0, k: kind, pins: pins.map(p => [p.x, p.y]), bl: block ? block.x : null, mv: block && block.mv ? block.mv : null, bph, g: gold });
-function setLay(L) { x0 = L.x0; kind = L.k; pins = L.pins.map(q => ({ x: q[0], y: q[1], down: false, fall: 0, dir: 0 })); block = L.bl == null ? null : { x: L.bl, y: 53, mv: L.mv }; bph = L.bph; gold = L.g; ghost = true; }
+function setLay(L) { x0 = L.x0; kind = L.k; pins = L.pins.map(q => ({ x: q[0], y: q[1], down: false, fall: 0, dir: 0, nx: 0, ny: 0 })); block = L.bl == null ? null : { x: L.bl, y: 53, mv: L.mv }; bph = L.bph; gold = L.g; ghost = true; }
 function cleanLay(d) {
   if (!Array.isArray(d.pins) || !d.pins.length || d.pins.length > 3) return null;
-  return { x0: clamp(+d.x0 || 0, -8, 8), k: String(d.k || 'one'), pins: d.pins.map(q => [clamp(+q[0] || 0, -9, 9), clamp(+q[1] || 95, 80, 99)]), bl: d.bl == null ? null : clamp(+d.bl, -9, 9), mv: Array.isArray(d.mv) ? [clamp(+d.mv[0] || 0, 0, 7), clamp(+d.mv[1] || 0, 0, 4)] : null, bph: +d.bph || 0, g: !!d.g };
+  return { x0: clamp(+d.x0 || 0, -8, 8), k: String(d.k || 'one'), pins: d.pins.map(q => [clamp(+q[0] || 0, -9, 9), clamp(+q[1] || 95, 80, 100)]), bl: d.bl == null ? null : clamp(+d.bl, -9, 9), mv: Array.isArray(d.mv) ? [clamp(+d.mv[0] || 0, 0, 7), clamp(+d.mv[1] || 0, 0, 4)] : null, bph: +d.bph || 0, g: !!d.g };
 }
 function knock(p, dir, b) {
-  if (p.down) return; p.down = true; p.dir = dir; deckFx = 1;
+  if (p.down) return; p.down = true; p.dir = dir; p.fall = 0; deckFx = 1;
   if (!b.quiet) { sfx.thunk(); fx.shake = Math.max(fx.shake, 1.6); if (b.own) buzz(25); }
   burst(sx(p.x, p.y), sy(p.y) - 6 * ku(p.y / 100), 8, ['#f4f1ff', '#ff2e88', '#2de2e6'], { up: 20, v1: 40 });
+}
+// Ein getroffener Pin fliegt in Stoßrichtung (nx, ny) und reißt mit, was auf seiner Bahn steht. Der gibt den Stoß weiter.
+const FLY = 12, SWEEP = 3.4;
+function fly(p, nx, ny, b, depth) {
+  if (p.down) return; knock(p, nx >= 0 ? 1 : -1, b); p.nx = nx; p.ny = ny;
+  if (depth > 5) return;
+  for (const q of pins) {
+    if (q.down) continue; const rx = q.x - p.x, ry = q.y - p.y, f = rx * nx + ry * ny;
+    if (f <= 0 || f > FLY || Math.abs(rx * ny - ry * nx) > SWEEP) continue;
+    const l = Math.hypot(rx, ry) || 1; fly(q, rx / l, ry / l, b, depth + 1);
+  }
 }
 function kick(shot, g, own, quiet) { ball = { x0: shot.x0, a: shot.a, c: shot.c, p: shot.p, g: !!g, own, quiet, s: 0, st: 'roll', at: 0, rot: 0, x: shot.x0, gut: 0 }; if (!quiet) sfx.throw(); }
 function finish(b, o) {
@@ -76,7 +93,9 @@ function drawBall(x, y, r, rot, g, alpha) {
 }
 // Pixel-Pin aus Rechtecken: Fuß, Bauch, Hals mit zwei Ringen, Kopf
 function drawPin(p) {
-  const k = ku(p.y / 100), x = sx(p.x, p.y), y = sy(p.y), u = 12 * k / 16;
+  // Umgestoßene Pins rutschen ein Stück in Stoßrichtung
+  const sl = p.down ? 5 * (1 - Math.exp(-p.fall * 6)) : 0, wx = p.x + (p.nx || 0) * sl, wy = p.y + (p.ny || 0) * sl;
+  const k = ku(wy / 100), x = sx(wx, wy), y = sy(wy), u = 12 * k / 16;
   cx.save(); cx.translate(x, y);
   if (p.down) { cx.rotate(p.dir * Math.min(1, p.fall * 4) * 1.45); cx.globalAlpha = clamp(1.6 - p.fall * 1.4, 0, 1); }
   else { cx.fillStyle = 'rgba(0,0,0,.45)'; pell(0, 0, 3 * u, 0.8 * u); }
@@ -162,13 +181,8 @@ export const bowling = {
       if (b.gut) b.x = b.gut * (HW + 1.5);
       else {
         if (block && Math.abs(y - (block.y + 3)) < 3 + RB * 0.8 && Math.abs(b.x - blockX()) < 1.9 + RB * 0.7) { b.why = 'Bande'; if (!b.quiet) { sfx.board(); fx.shake = 2; if (b.own) buzz(25); } finish(b, o); return; }
-        for (const p of pins) {
-          if (p.down || Math.hypot(b.x - p.x, y - p.y) > HIT) continue;
-          const d = b.x - p.x, dir = d > 0 ? -1 : 1; knock(p, dir, b);
-          // Der getroffene Pin fliegt zur Seite. Je dünner angeschnitten, desto weiter. Was in Reichweite steht, fällt mit.
-          const reachX = Math.abs(d) / HIT * 9 + RP;
-          for (const q of pins) if (!q.down && Math.sign(q.x - p.x) === dir && Math.abs(q.x - p.x) <= reachX && Math.abs(q.y - p.y) < 6) knock(q, dir, b);
-        }
+        // Der Ball stößt den Pin von sich weg: voll getroffen fliegt er nach hinten, dünn angeschnitten zur Seite
+        for (const p of pins) { if (p.down) continue; const dx = p.x - b.x, dy = p.y - y, l = Math.hypot(dx, dy); if (l <= HIT) fly(p, dx / (l || 1), dy / (l || 1), b, 0); }
       }
       if (b.s >= reach) { if (reach < 1) b.why = 'Zu lasch'; finish(b, o); }
     } else {
@@ -179,7 +193,7 @@ export const bowling = {
   draw(o) {
     const bx0 = sx(x0, 2), by0 = sy(2);
     if (deckFx > 0) { const a = sx(-13, 104), b = sx(13, 104), y = sy(104); cx.fillStyle = 'rgba(249,248,113,' + deckFx * 0.25 + ')'; cx.fillRect(a, y - 22, b - a, 22); }
-    for (const p of pins) drawPin(p);
+    for (const p of [...pins].sort((a, b) => b.y - a.y)) drawPin(p); // hintere zuerst
     const ballT = ball ? clamp(ball.s, 0, 1.04) : 0, drawB = () => {
       const y = ballT * 100, k = ku(ballT), X = sx(ball.x, y), Y = sy(y), r = RB * k, fade = ball.st === 'after' ? clamp(1 - (ball.at - 0.3) / 0.5, 0, 1) : 1;
       cx.fillStyle = 'rgba(0,0,0,' + 0.45 * fade + ')'; pell(X, Y, r, r * 0.3);
