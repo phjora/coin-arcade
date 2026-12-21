@@ -1,14 +1,15 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-1622';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1622';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1622';
-import { RULES, GAME_IDS } from './config.js?v=261221-1622';
-import { GAMES, SOON } from './games/index.js?v=261221-1622';
-import { OBJ, drawObj } from './sketch.js?v=261221-1622';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1622';
-import { GRENZE } from '../data/orte.js?v=261221-1622';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1622';
-import { confettiRain, fx } from './stage.js?v=261221-1622';
+import { $, h, clamp, store } from './util.js?v=261221-1647';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1647';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1647';
+import { RULES, GAME_IDS } from './config.js?v=261221-1647';
+import { GAMES, SOON } from './games/index.js?v=261221-1647';
+import { OBJ, drawObj } from './sketch.js?v=261221-1647';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1647';
+import { GRENZE } from '../data/orte.js?v=261221-1647';
+import { EUROPA } from '../data/europa.js?v=261221-1647';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1647';
+import { confettiRain, fx } from './stage.js?v=261221-1647';
 
 let prac = null;
 let ctx = {};
@@ -167,20 +168,23 @@ const secs = ms => (ms >= 0 ? '+' : '−') + (Math.abs(ms) / 1000).toFixed(2).re
 // u = Höhe rechts geteilt durch Höhe links. truth = echtes Verhältnis (nur bei der Auflösung).
 let szVal = 1, szKey = '', szSent = 0;
 const meters = h_ => (h_ < 10 ? String(h_).replace('.', ',') : Math.round(h_)) + ' m';
-// Deutschlandkarte in Pixeln. o.pin: eigener Tipp, o.onPin: Karte ist antippbar, o.ans: Lösung, o.pins: alle Tipps mit Namen
-const MAP = { lo0: 5.5, la0: 55.2, kx: 0.63, cols: 40, rows: 52, cell: 0 };
-MAP.w = (15.4 - MAP.lo0) * MAP.kx; MAP.h = MAP.la0 - 47.0;
-let mapGrid = null, mapVal = null, mapKey = '';
-function landGrid() {
-  if (mapGrid) return mapGrid;
-  const inside = (lo, la) => { let c = false; for (let i = 0, j = GRENZE.length - 1; i < GRENZE.length; j = i++) { const [x1, y1] = GRENZE[i], [x2, y2] = GRENZE[j]; if ((y1 > la) !== (y2 > la) && lo < (x2 - x1) * (la - y1) / (y2 - y1) + x1) c = !c; } return c; };
-  mapGrid = [];
-  for (let r = 0; r < MAP.rows; r++) { const row = []; for (let c = 0; c < MAP.cols; c++) row.push(inside(MAP.lo0 + (c + 0.5) / MAP.cols * MAP.w / MAP.kx, MAP.la0 - (r + 0.5) / MAP.rows * MAP.h)); mapGrid.push(row); }
-  return mapGrid;
+// Karten in Pixeln: Deutschland (Städte) und Europa (Länder). o.map: welche Karte, o.pin: eigener Tipp, o.onPin: Karte ist antippbar,
+// o.ans: Lösung, o.pins: alle Tipps mit Namen
+const mk = (lo0, lo1, la1, la0, kx, cols, polys) => { const w = (lo1 - lo0) * kx, h = la0 - la1; return { lo0, la0, kx, cols, rows: Math.round(cols * h / w), w, h, polys, grid: null }; };
+const MAPS = { de: mk(5.5, 15.4, 47.0, 55.2, 0.63, 40, [GRENZE]), eu: mk(-11.5, 42.5, 34.2, 71.6, 0.6, 96, EUROPA) };
+let mapVal = null, mapKey = '';
+function landGrid(MAP) {
+  if (MAP.grid) return MAP.grid;
+  const hit = (P, lo, la) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [x1, y1] = P[i], [x2, y2] = P[j]; if ((y1 > la) !== (y2 > la) && lo < (x2 - x1) * (la - y1) / (y2 - y1) + x1) c = !c; } return c; };
+  const inside = (lo, la) => MAP.polys.some(P => hit(P, lo, la));
+  MAP.grid = [];
+  for (let r = 0; r < MAP.rows; r++) { const row = []; for (let c = 0; c < MAP.cols; c++) row.push(inside(MAP.lo0 + (c + 0.5) / MAP.cols * MAP.w / MAP.kx, MAP.la0 - (r + 0.5) / MAP.rows * MAP.h)); MAP.grid.push(row); }
+  return MAP.grid;
 }
 function mapCanvas(o) {
-  const cv = document.createElement('canvas'), CS = 12, W = MAP.cols * CS, H = MAP.rows * CS; cv.width = W; cv.height = H; cv.className = 'mapcv' + (o.onPin ? ' live' : '') + (o.ans ? ' res' : '');
-  const g = cv.getContext('2d'), grid = landGrid(), X = lo => (lo - MAP.lo0) * MAP.kx / MAP.w * W, Y = la => (MAP.la0 - la) / MAP.h * H;
+  const MAP = MAPS[o.map] || MAPS.de;
+  const cv = document.createElement('canvas'), CS = MAP.cols > 60 ? 7 : 12, W = MAP.cols * CS, H = MAP.rows * CS; cv.width = W; cv.height = H; cv.className = 'mapcv' + (o.onPin ? ' live' : '') + (o.ans ? ' res' : '');
+  const g = cv.getContext('2d'), grid = landGrid(MAP), X = lo => (lo - MAP.lo0) * MAP.kx / MAP.w * W, Y = la => (MAP.la0 - la) / MAP.h * H;
   const dot = (lo, la, fill, edge, r) => { const x = Math.round(X(lo)), y = Math.round(Y(la)); g.fillStyle = edge; g.fillRect(x - r - 3, y - r - 3, 2 * r + 6, 2 * r + 6); g.fillStyle = fill; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
   const paint = pin => {
     g.clearRect(0, 0, W, H);
@@ -292,7 +296,7 @@ const INTRO = {
   seq: 'Acht Lichter blinken vor. Tipp sie in derselben Reihenfolge nach.',
   puzzle: 'Setz das Bild zusammen. Wer zuerst fertig ist, gewinnt.',
   size: 'Zieh ein Objekt auf die richtige Größe. Wer am nächsten dran ist, gewinnt.',
-  map: 'Tipp auf der Deutschlandkarte, wo der Ort liegt. Wer am nächsten dran ist, gewinnt.'
+  map: 'Tipp auf der Karte, wo die Stadt oder das Land liegt. Wer am nächsten dran ist, gewinnt.'
 };
 function buildGIntro(kids) {
   const S = ses.S, g = S.g, st = g.kind === 'chain' ? S.p.find(x => x.id === g.start) : null;
@@ -359,7 +363,16 @@ function buildGroup(kids, p) {
     kids.push(h('p', 'small', ses.my.vote ? 'Deine Stimme zählt. Du kannst sie noch ändern.' : 'Wenn nur noch einer übrig ist: Wer hat gewonnen? Du darfst auch für dich selbst stimmen.'));
     if (g.tied) kids.push(h('p', 'bad', 'Gleichstand. Einigt euch und stimmt neu ab, vorher geht es nicht weiter.'));
     S.p.filter(x => !x.out).forEach(x => kids.push(btn(x.n + (cnt[x.id] ? ' · ' + cnt[x.id] : ''), ses.my.vote === x.id ? '' : 'ghost', () => voteWinner(x.id))));
-    kids.push(h('p', 'small', 'Kein Zeitlimit: Die Runde endet erst, wenn die Mehrheit einen Sieger gewählt hat.'));
+    // Wecker: Braucht jemand zu lange, können die anderen 10 Sekunden einschalten
+    const alive = S.p.filter(x => !x.out), need = Math.max(1, alive.length - 1), alv = g.alv || [], want = alv.includes(me.id);
+    clearInterval(stopIv); if (g.al !== 2) alRang = false;
+    if (g.al === 1) {
+      const num = h('span', 'alnum', ''), show = () => { const t = String(Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000))); if (t !== num.textContent) { if (num.textContent) sfx.beep(); num.textContent = t; } };
+      show(); stopIv = setInterval(show, 100);
+      kids.push(h('div', 'alarm run', null, [h('span', 'alico', '⏰'), num, h('span', 'altxt', 'Wort oder raus!')]), btn('Wort kam – Wecker aus', 'alt', () => alarm(false, true)));
+    } else if (g.al === 2) { if (!alRang) { alRang = true; sfx.wrong(); buzz([200, 100, 200]); } kids.push(h('div', 'alarm rang', null, [h('span', 'alico', '⏰'), h('span', 'altxt', 'Zeit um! Wer dran war, ist raus.')])); }
+    else kids.push(btn(want ? '⏰ Wecker verlangt (' + alv.length + ' von ' + need + ') – zurücknehmen' : '⏰ Zu langsam? Wecker verlangen' + (alv.length ? ' (' + alv.length + ' von ' + need + ')' : ''), want ? '' : 'ghost', () => alarm(!want)));
+    kids.push(h('p', 'small', 'Kein Zeitlimit, solange kein Wecker läuft. Er startet, wenn ' + (need === 1 ? 'einer ihn verlangt' : need + ' Spieler ihn verlangen') + ', und gibt 10 Sekunden.'));
     if (ses.isHost) kids.push(btn('Runde abbrechen (Einsätze zurück)', 'ghost', cancelGroup));
     return;
   }
@@ -441,11 +454,11 @@ function buildGroup(kids, p) {
   }
   if (S.ph === 'gsz' && g.kind === 'map') {
     kids.push(h('div', 'turnbar all', 'Wo liegt das?'), h('h3', 'q', g.q || ''));
-    if (!p || p.out) { kids.push(mapCanvas({}), h('p', null, 'Du schaust zu.')); return; }
-    if (ses.my.sz != null || p.gv) { kids.push(mapCanvas({ pin: typeof ses.my.sz === 'object' ? ses.my.sz : null }), h('p', null, 'Abgegeben. Warte auf die anderen …')); return; }
+    if (!p || p.out) { kids.push(mapCanvas({ map: g.mp }), h('p', null, 'Du schaust zu.')); return; }
+    if (ses.my.sz != null || p.gv) { kids.push(mapCanvas({ map: g.mp, pin: typeof ses.my.sz === 'object' ? ses.my.sz : null }), h('p', null, 'Abgegeben. Warte auf die anderen …')); return; }
     if (mapKey !== ses.my.k) { mapKey = ses.my.k; mapVal = null; }
     const done = btn('Fertig', '', () => { if (!mapVal) return; sfx.go(); sendPin(mapVal.lo, mapVal.la); }); done.disabled = !mapVal;
-    kids.push(mapCanvas({ pin: mapVal, onPin: (lo, la) => { mapVal = { lo, la }; done.disabled = false; } }), h('p', 'small', 'Tipp auf die Karte. Du kannst den Punkt noch verschieben.'), done);
+    kids.push(mapCanvas({ map: g.mp, pin: mapVal, onPin: (lo, la) => { mapVal = { lo, la }; done.disabled = false; } }), h('p', 'small', 'Tipp auf die Karte. Du kannst den Punkt noch verschieben.'), done);
     betBuilt = ses.my.k;
     return;
   }
@@ -504,7 +517,7 @@ function buildGroup(kids, p) {
       list.sort((a, b) => (b.call == null ? -1 : b.call) - (a.call == null ? -1 : a.call)).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am weitesten' : '')), h('span', 'pt', x.call == null ? '–' : x.call + ' von ' + (g.sq || []).length)])));
     } else if (g.kind === 'map') {
       const nameOf = id => { const x = S.p.find(y => y.id === id); return x ? x.n : '?'; };
-      kids.push(h('h3', 'q', g.q || ''), mapCanvas({ ans: g.ans, pins: (g.pins || []).map(q => ({ lo: q.lo, la: q.la, n: nameOf(q.id), me: q.id === me.id, win: q.id === g.who })) }));
+      kids.push(h('h3', 'q', g.q || ''), mapCanvas({ map: g.mp, ans: g.ans, pins: (g.pins || []).map(q => ({ lo: q.lo, la: q.la, n: nameOf(q.id), me: q.id === me.id, win: q.id === g.who })) }));
       list.sort((a, b) => (a.call == null ? 1e9 : a.call) - (b.call == null ? 1e9 : b.call)).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am nächsten' : '')), h('span', 'pt', x.call == null ? '–' : x.call + ' km')])));
     } else if (g.kind === 'size') {
       const off = x => x.call == null ? 1e9 : Math.abs(Math.log(x.call / g.ans)), pct = x => { const d = Math.round((x.call / g.ans - 1) * 100); return (d >= 0 ? '+' : '−') + Math.abs(d) + ' %'; };
@@ -871,7 +884,7 @@ function onPhase(S, p) {
   else if (S.ph === 'cres') { if (tp && tp.gain > 0) { sfx.jackpot(); confettiRain(40); } else if (tp && tp.gain < 0) sfx.wrong(); else sfx.coin(); }
 }
 
-let lastKey = '', lastTick = '', lastSec = -1, lastPh = '';
+let lastKey = '', lastTick = '', lastSec = -1, lastPh = '', alRang = false;
 // Wo sind wir gerade? Jede Runde hat zwei Teile (Fragerunde, gemeinsame Runde), dazu kommen Extras. Jeder Teil läuft in
 // denselben vier Schritten: Setzen, Aufgabe, Wurf, Stand.
 function whereAmI(S) {

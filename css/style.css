@@ -276,3 +276,12 @@ select.field{font-size:15px;padding:11px 8px}
 .sqrow{flex:0 0 auto;display:flex;gap:6px;justify-content:center}
 .sqrow b{width:22px;height:22px;background:currentColor}
 .gname{font-size:20px;line-height:1.5;color:var(--go);text-align:center}
+
+/* Wortkette: Wecker */
+.alarm{display:flex;align-items:center;gap:10px;padding:10px 12px;border:2px solid var(--pink);background:#05040d}
+.alarm .alico{font-size:26px;line-height:1}
+.alarm .alnum{font-family:var(--display);font-size:26px;color:var(--go);min-width:1.6em;text-align:center}
+.alarm .altxt{font-weight:700}
+.alarm.run .alico{animation:alshake .35s linear infinite}
+.alarm.rang{background:var(--pink);color:#0d0b1e}
+@keyframes alshake{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}

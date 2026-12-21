@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Von Mauer, Torwart, Pfosten und Latte prallt der Ball zurück. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp } from '../util.js?v=261221-1622';
-import { sfx, buzz } from '../audio.js?v=261221-1622';
-import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1622';
+import { clamp } from '../util.js?v=261221-1647';
+import { sfx, buzz } from '../audio.js?v=261221-1647';
+import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1647';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
@@ -58,7 +58,8 @@ function atWall(b) {
 function atGoal(b, o) {
   const X = Xof(b, 1), H = Hof(b, 1), inX = Math.abs(X) < GW - BR * 0.5, inH = H < GH - BR * 0.5;
   b.fx = X; b.fh = H; b.ft = 1;
-  if (Math.abs(X - gkX) < kw + BR * 0.6 && H < KH) {
+  // Torwart: Die Arme reichen nur auf Schulterhöhe ganz nach außen, weiter unten deckt er weniger ab
+  if (Math.abs(X - gkX) < (H > KH * 0.5 ? kw + BR * 0.2 : kw * 0.75) && H < KH - 1) {
     gkFx = 1; if (!b.quiet) { sfx.thunk(); fx.shake = 1.4; if (b.own) buzz(25); }
     rebound(b, -0.28, (X >= gkX ? 1 : -1) * 22, 14);
     result(b, false, 'Gehalten');

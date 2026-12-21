@@ -1,23 +1,24 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-1622';
-import { connect, netKind } from './transport.js?v=261221-1622';
-import { RULES, GAME_IDS } from './config.js?v=261221-1622';
-import { FRAGEN } from '../data/fragen.js?v=261221-1622';
-import { EMOJI } from '../data/emoji.js?v=261221-1622';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-1622';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-1622';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1622';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1622';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1622';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1622';
-import { MARKEN } from '../data/marken.js?v=261221-1622';
-import { OBJ, sizePair } from './sketch.js?v=261221-1622';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-1622';
-import { WOERTER } from '../data/woerter.js?v=261221-1622';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-1622';
-import { ORTE } from '../data/orte.js?v=261221-1622';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1622';
+import { store, tab, clamp } from './util.js?v=261221-1647';
+import { connect, netKind } from './transport.js?v=261221-1647';
+import { RULES, GAME_IDS } from './config.js?v=261221-1647';
+import { FRAGEN } from '../data/fragen.js?v=261221-1647';
+import { EMOJI } from '../data/emoji.js?v=261221-1647';
+import { ANSAGEN } from '../data/ansagen.js?v=261221-1647';
+import { WORTKETTE } from '../data/wortkette.js?v=261221-1647';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1647';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1647';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1647';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1647';
+import { MARKEN } from '../data/marken.js?v=261221-1647';
+import { OBJ, sizePair } from './sketch.js?v=261221-1647';
+import { AUSSAGEN } from '../data/aussagen.js?v=261221-1647';
+import { WOERTER } from '../data/woerter.js?v=261221-1647';
+import { FLAGGEN } from '../data/flaggen.js?v=261221-1647';
+import { ORTE } from '../data/orte.js?v=261221-1647';
+import { LAENDER } from '../data/europa.js?v=261221-1647';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1647';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -117,6 +118,14 @@ function hostAct(d) {
   else if (d.t === 'gtie') { if (S.ph === 'gtie' && d.r === S.r && S.g && S.g.tie && S.g.tie.includes(p.id) && !p.gt && d.k === S.g.tr) { H.tie[p.id] = { n: clamp(d.call | 0, S.g.tn, 999), at: H.cseq++ }; p.gt = true; } }
   // Wortkette: Stimme für den Sieger. Schätzfrage: eigene Zahl.
   else if (d.t === 'gwv') { const w = byId(d.w); if (S.ph === 'gwin' && d.r === S.r && w && !w.out) { H.wv[p.id] = w.id; p.gv = true; } }
+  // Wortkette: Wecker verlangen (y), wieder zurücknehmen oder den laufenden Wecker stoppen (x)
+  else if (d.t === 'gal') {
+    if (S.ph === 'gwin' && d.r === S.r && S.g && !p.out) {
+      if (d.x) { if (S.g.al) { S.g.al = 0; S.g.alv = []; H.end = Date.now() + 86400000; } }
+      else if (!S.g.al) { const v = (S.g.alv || []).filter(id => id !== p.id); if (d.y) v.push(p.id); S.g.alv = v; }
+      dirty = true;
+    }
+  }
   else if (d.t === 'gest') { if (S.ph === 'gest' && d.r === S.r && !p.out && !p.gv && isFinite(+d.n)) { H.est[p.id] = { n: Math.round(clamp(+d.n, 0, 1e9)), at: H.cseq++ }; p.gv = true; } }
   else if (d.t === 'gord') {
     const o = d.o;
@@ -125,7 +134,7 @@ function hostAct(d) {
     }
   }
   else if (d.t === 'gpz') { const a = d.a; if (S.ph === 'gpuz' && d.r === S.r && !p.out && !H.pzWin && S.g.pz && Array.isArray(a) && a.length === S.g.pz.c * S.g.pz.r && a.every((k, j) => k === j)) { H.pzWin = p.id; p.gv = true; } }
-  else if (d.t === 'gsz' && S.g && S.g.kind === 'map') { if (S.ph === 'gsz' && d.r === S.r && !p.out && !p.gv && isFinite(+d.lo) && isFinite(+d.la)) { H.mp[p.id] = { lo: clamp(+d.lo, 4, 17), la: clamp(+d.la, 46, 56), at: H.cseq++ }; p.gv = true; } }
+  else if (d.t === 'gsz' && S.g && S.g.kind === 'map') { if (S.ph === 'gsz' && d.r === S.r && !p.out && !p.gv && isFinite(+d.lo) && isFinite(+d.la)) { H.mp[p.id] = { lo: clamp(+d.lo, -13, 44), la: clamp(+d.la, 33, 73), at: H.cseq++ }; p.gv = true; } }
   else if (d.t === 'gsz') { if (S.ph === 'gsz' && d.r === S.r && !p.out && !p.gv && isFinite(+d.u)) { H.sz[p.id] = { u: clamp(+d.u, 0.05, 5), at: H.cseq++ }; p.gv = true; } }
   else if (d.t === 'gstp') { if (S.ph === 'gstop' && d.r === S.r && !p.out && !p.gv && isFinite(+d.e)) { H.st[p.id] = { e: Math.round(clamp(+d.e, -60000, 60000)), at: H.cseq++ }; p.gv = true; } }
   // Zweierrunde: Einsatz der beiden, dann Wahl (die befragte Person sagt die Wahrheit, die beiden raten)
@@ -248,7 +257,14 @@ function ensureBag() {
   try { H.gbag = JSON.parse(store('co-gbag') || '[]'); } catch (e) { H.gbag = []; }
   if (!Array.isArray(H.gbag) || !H.gbag.length) { do { H.gbag = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size', 'bet', 'map', 'count', 'seq'].sort(() => Math.random() - 0.5); } while (H.gbag[0] === H.gkind); }
 }
-const gameFor = r => GAME_IDS.includes(ses.S.disc) ? ses.S.disc : GAME_IDS[(r - 1) % GAME_IDS.length];
+// Gemischt: Die Reihenfolge der Minispiele wird für jede Partie neu gewürfelt. Erst wenn alle dran waren, kommt eines wieder,
+// und nie dasselbe zweimal hintereinander.
+function gameFor(r) {
+  const S = ses.S, H = ses.H; if (GAME_IDS.includes(S.disc)) return S.disc;
+  if (H.gsm !== S.m || !Array.isArray(H.gseq)) { H.gsm = S.m; H.gseq = []; }
+  while (H.gseq.length < r) { let bag; do { bag = GAME_IDS.slice().sort(() => Math.random() - 0.5); } while (H.gseq.length && bag[0] === H.gseq[H.gseq.length - 1]); H.gseq.push(...bag); }
+  return H.gseq[r - 1];
+}
 // Blindrunde: einmal je Runde ausgelost und gemerkt, damit Vorschau und Runde dasselbe sagen
 function isBlind(r) {
   const H = ses.H;
@@ -519,7 +535,8 @@ function hostTick() {
       }
       else if (S.g.kind === 'map') {
         // Wo liegt das? Alle tippen auf die Karte, der kleinste Abstand gewinnt
-        H.mapQ = draw(ORTE, 'map'); S.g.q = H.mapQ.f; H.mp = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gsz', 30000);
+        // Mal Städte auf der Deutschlandkarte, mal Länder auf der Europakarte
+        S.g.mp = Math.random() < 0.5 ? 'eu' : 'de'; H.mapQ = S.g.mp === 'eu' ? draw(LAENDER, 'mapeu') : draw(ORTE, 'map'); S.g.q = H.mapQ.f; H.mp = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gsz', 30000);
       }
       else if (S.g.kind === 'size') {
         const z = sizePair(); H.szR = z.r; S.g.sz = { a: z.a, b: z.b }; S.g.q = 'Zieh ' + OBJ[z.b].akk + ' auf die richtige Größe.'; H.sz = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gsz', 30000);
@@ -581,6 +598,11 @@ function hostTick() {
     const cnt = {}; S.p.forEach(p => { const v = H.wv[p.id]; if (v) cnt[v] = (cnt[v] || 0) + 1; });
     const ranked = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]), votes = ranked.reduce((t, k) => t + cnt[k], 0);
     if (JSON.stringify(S.g.cnt || {}) !== JSON.stringify(cnt)) { S.g.cnt = cnt; dirty = true; }
+    // Wecker: Verlangen ihn alle bis auf einen (der gerade überlegt), laufen 10 Sekunden. Danach klingelt er kurz und ist wieder aus.
+    const aliveN = S.p.filter(p => !p.out).length, need = Math.max(1, aliveN - 1);
+    if (!S.g.al && (S.g.alv || []).length >= need) { S.g.al = 1; S.g.alv = []; H.end = now + 10000; dirty = true; }
+    else if (S.g.al === 1 && now >= H.end) { S.g.al = 2; H.end = now + 3500; dirty = true; }
+    else if (S.g.al === 2 && now >= H.end) { S.g.al = 0; H.end = now + 86400000; dirty = true; }
     let w = null;
     // Kein Zeitlimit: Die Runde endet nur durch die Abstimmung (oder wenn der Spielleiter sie abbricht)
     // Sieger ist, wer die Mehrheit aller Stimmen hat, oder nach vollständiger Abstimmung allein vorn liegt.
@@ -764,6 +786,7 @@ export function pairBet(v) { const S = ses.S, p = mine(); if (!S || !p || S.ph !
 export function pairPick(i) { const S = ses.S; if (!S || S.ph !== 'pq' || ses.my.ans != null) return; ses.my.ans = i; act({ t: 'ppk', r: S.r, i }); hooks.ui(); }
 export function sendOrder(o) { const S = ses.S; if (!S || S.ph !== 'gord' || ses.my.ord != null) return; ses.my.ord = o.slice(); act({ t: 'gord', r: S.r, o: ses.my.ord }); hooks.ui(); }
 export function sendStop(e) { const S = ses.S; if (!S || S.ph !== 'gstop' || ses.my.stop != null) return; ses.my.stop = Math.round(e); act({ t: 'gstp', r: S.r, e: ses.my.stop }); hooks.ui(); }
+export function alarm(y, x) { const S = ses.S; if (!S || S.ph !== 'gwin') return; act({ t: 'gal', r: S.r, y: !!y, x: !!x }); hooks.ui(); }
 export function cancelGroup() { const S = ses.S; if (!S || !ses.isHost) return; act({ t: 'gx', r: S.r }); hooks.ui(); }
 export function sendPuzzle(a) { const S = ses.S; if (!S || S.ph !== 'gpuz' || ses.my.pz != null) return; ses.my.pz = a.slice(); act({ t: 'gpz', r: S.r, a: ses.my.pz }); hooks.ui(); }
 // Größenvergleich: Zwischenstand für die Zuschauer (ohne die eigene Karte neu aufzubauen) und Abgabe in der gemeinsamen Runde

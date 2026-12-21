@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
 // ein Bogen im Wisch gibt dem Ball Drall. Die Pins stehen im klassischen Dreieck und stoßen sich gegenseitig um. Am leichtesten: zwei Pins dicht beieinander. Dann drei Pins, Splits und ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp } from '../util.js?v=261221-1622';
-import { sfx, buzz } from '../audio.js?v=261221-1622';
-import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1622';
+import { clamp } from '../util.js?v=261221-1647';
+import { sfx, buzz } from '../audio.js?v=261221-1647';
+import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261221-1647';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;
@@ -174,7 +174,7 @@ export const bowling = {
     if (o.demo && !ball) { demoT -= DT; if (demoT <= 0) { demoT = 1.6; layout(); const tx = pins[0].x + (Math.random() * 2 - 1) * 5; kick({ x0, a: tx - x0, c: 0, p: 0.5 }, Math.random() < 0.2, false, true); } }
     const b = ball; if (!b) return;
     if (b.st === 'roll') {
-      const T = 1.7 - 0.9 * b.p, reach = b.p < 0.1 ? 0.5 + b.p * 4 : 1.06; // zu lasch: Der Ball bleibt liegen
+      const T = 2.1 - 1.3 * b.p, reach = 1.06; // lasche Würfe rollen langsam, kommen aber immer hinten an
       b.s += DT / T; b.rot += DT * (5 + b.p * 9);
       const y = b.s * 100;
       if (!b.gut) { b.x = b.x0 + b.a * b.s + 0.5 * b.c * b.s * b.s; if (Math.abs(b.x) > HW - 0.4) { b.gut = Math.sign(b.x); b.why = 'Rinne'; if (!b.quiet) sfx.floor(); } }
