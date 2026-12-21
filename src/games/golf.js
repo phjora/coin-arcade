@@ -1,9 +1,9 @@
 // Minigolf von oben: ein Schlag, der Ball muss ins Loch. Am Ball nach hinten ziehen: Die Richtung des Zugs bestimmt
 // die Schussrichtung, die Länge die Stärke. Ein Pfeil zeigt beides an. Loch und Abschlag liegen jedes Mal anders weit
 // auseinander, mit der Stufe kommen feste Hindernisse dazu (wandernde waren leichter als feste und sind wieder raus).
-import { clamp } from '../util.js?v=261221-1654';
-import { sfx, buzz } from '../audio.js?v=261221-1654';
-import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1654';
+import { clamp } from '../util.js?v=261221-1705';
+import { sfx, buzz } from '../audio.js?v=261221-1705';
+import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1705';
 
 // Bahn (innen) und Ballradius. Abschlag (x0, sy) und Loch (hx, hy) liegen jedes Mal woanders.
 const L = 12, R = 88, T = 24, B = 147, BR = 2.2;

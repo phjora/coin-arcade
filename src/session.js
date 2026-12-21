@@ -1,24 +1,24 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-1654';
-import { connect, netKind } from './transport.js?v=261221-1654';
-import { RULES, GAME_IDS } from './config.js?v=261221-1654';
-import { FRAGEN } from '../data/fragen.js?v=261221-1654';
-import { EMOJI } from '../data/emoji.js?v=261221-1654';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-1654';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-1654';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1654';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1654';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1654';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1654';
-import { MARKEN } from '../data/marken.js?v=261221-1654';
-import { OBJ, sizePair } from './sketch.js?v=261221-1654';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-1654';
-import { WOERTER } from '../data/woerter.js?v=261221-1654';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-1654';
-import { ORTE } from '../data/orte.js?v=261221-1654';
-import { LAENDER } from '../data/europa.js?v=261221-1654';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1654';
+import { store, tab, clamp } from './util.js?v=261221-1705';
+import { connect, netKind } from './transport.js?v=261221-1705';
+import { RULES, GAME_IDS } from './config.js?v=261221-1705';
+import { FRAGEN } from '../data/fragen.js?v=261221-1705';
+import { EMOJI } from '../data/emoji.js?v=261221-1705';
+import { ANSAGEN } from '../data/ansagen.js?v=261221-1705';
+import { WORTKETTE } from '../data/wortkette.js?v=261221-1705';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261221-1705';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-1705';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-1705';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1705';
+import { MARKEN } from '../data/marken.js?v=261221-1705';
+import { OBJ, sizePair } from './sketch.js?v=261221-1705';
+import { AUSSAGEN } from '../data/aussagen.js?v=261221-1705';
+import { WOERTER } from '../data/woerter.js?v=261221-1705';
+import { FLAGGEN } from '../data/flaggen.js?v=261221-1705';
+import { ORTE } from '../data/orte.js?v=261221-1705';
+import { LAENDER } from '../data/europa.js?v=261221-1705';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261221-1705';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -169,7 +169,7 @@ function hostAct(d) {
   dirty = true;
 }
 export function startMatch() {
-  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; x.rk = 0; x.rk0 = 0; }); S.r = 0; ses.H.used = []; ses.H.dueled = []; nextRound(); hooks.ui();
+  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; x.rk = 0; x.rk0 = 0; }); S.r = 0; S.jp = 0; ses.H.used = []; ses.H.dueled = []; nextRound(); hooks.ui();
 }
 export function rematch() { const S = ses.S; S.p.forEach(x => { x.sc = 0; x.gain = 0; x.out = false; }); S.r = 0; setPhase('lobby', 0); hooks.ui(); }
 function resetRound() { ses.S.p.forEach(p => { p.pts = 0; p.made = 0; p.thr = 0; p.done = false; p.gain = 0; p.bet = null; p.ad = false; p.ok = null; p.mu = 0; p.call = null; p.gv = false; p.gt = false; }); }
@@ -251,6 +251,8 @@ export function questionStats() {
   return Object.keys(q).map(id => { const k = id.slice(0, id.lastIndexOf(':')), i = +id.slice(id.lastIndexOf(':') + 1), it = lists[k] && lists[k][i]; return it ? { kind: names[k][0], label: names[k][1](it), n: q[id][0], ok: q[id][1] } : null; }).filter(Boolean);
 }
 const refund = () => ses.S.p.forEach(p => { p.sc += p.bet || 0; p.bet = 0; });
+// Gemeinsame Runde ohne Sieger: Alle Einsätze wandern in den Topf (S.jp). Den bekommt, wer die nächste gemeinsame Runde gewinnt.
+function potIn() { const S = ses.S; let t = 0; S.p.forEach(p => { t += p.bet || 0; p.gain = -(p.bet || 0); p.bet = 0; }); S.jp = (S.jp || 0) + t; S.g.jpIn = t; dirty = true; }
 // Gemischter Stapel der gemeinsamen Runden: Jede Art kommt einmal dran, bevor eine wiederkommt (läuft über Partien hinweg weiter)
 function ensureBag() {
   const H = ses.H; if (H.gbag && H.gbag.length) return;
@@ -371,7 +373,7 @@ function groupEnd() {
   const S = ses.S;
   S.p.forEach(p => {
     if (p.out) return;
-    if (S.tw.includes(p.id)) settleTurn(p);                 // hat geworfen: Auszahlung wie immer
+    if (S.tw.includes(p.id)) { settleTurn(p); if (S.g.jpWon && S.g.ok && p.id === S.g.who) p.gain = (p.gain || 0) + S.g.jpWon; } // hat geworfen: Auszahlung wie immer, dazu der gewonnene Topf
     else if (p.id === S.g.who) p.gain = -(p.bet || 0);      // nicht geschafft: Einsatz weg
     else p.gain = -(p.bet || 0);                            // der Aufzähler hat es geschafft: Einsatz der anderen ist weg
   });
@@ -659,9 +661,11 @@ function hostTick() {
     else if (y + n >= judges.length) res = y >= n; // kein Zeitlimit: entschieden wird nur durch die Stimmen
     if (res !== null) { S.g.ok = res; setPhase('gres', 3500); }
   } else if (S.ph === 'gres') {
-    // Ohne Sieger (keiner richtig, keiner gestoppt) gehen die Einsätze zurück
+    // Ohne Sieger (keiner richtig, keiner gestoppt) wandern die Einsätze in den Topf. Wer gewinnt, bekommt den Topf sofort.
+    if (S.g.kind !== 'bet' && !S.g.who && S.g.jpIn == null) { potIn(); H.end = Math.max(H.end, now + 5500); }
+    if (S.g.kind !== 'bet' && S.g.who && S.g.ok && S.jp > 0 && !S.g.jpWon) { const w = byId(S.g.who); if (w) { w.sc += S.jp; S.g.jpWon = S.jp; S.jp = 0; H.end = Math.max(H.end, now + 5500); dirty = true; } }
     // Der Sieger wählt aus drei ausgelosten Spielen
-    if (over) { if (S.g.kind === 'bet') toScores(6000); else if (S.g.who) { S.g.opts = GAME_IDS.slice().sort(() => Math.random() - 0.5).slice(0, 3); setPhase('gpick', 15000); } else { refund(); toScores(5000); } }
+    if (now >= H.end) { if (S.g.kind === 'bet') toScores(6000); else if (S.g.who) { S.g.opts = GAME_IDS.slice().sort(() => Math.random() - 0.5).slice(0, 3); setPhase('gpick', 15000); } else toScores(7000); }
   }
   else if (S.ph === 'gpick') { if (over) { const o = S.g.opts || GAME_IDS; groupGo(o[Math.floor(Math.random() * o.length)]); } }
   else if (S.ph === 'ready') {
