@@ -1,11 +1,11 @@
 // Hau den Lukas: Eine Säule aus Leuchtblöcken füllt und leert sich wie ein Pegel. Im richtigen Moment tippen,
 // dann schlägt der Hammer zu und das Licht schießt so hoch, wie der Pegel gerade stand. Ganz oben läutet die Glocke.
-import { clamp } from '../util.js?v=261221-1545';
-import { sfx, buzz } from '../audio.js?v=261221-1545';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1545';
+import { clamp } from '../util.js?v=261221-1554';
+import { sfx, buzz } from '../audio.js?v=261221-1554';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-1554';
 
-// Säule unten und oben, 25 Blöcke: die obersten drei läuten die Glocke, die drei darunter sind "knapp"
-const X = 54, YB = 136, YT = 44, N = 25, SH = (YB - YT) / N, BELL = 22 / N, NEAR = 19 / N;
+// Säule unten und oben, 25 Blöcke: die obersten zwei läuten die Glocke, die drei darunter sind "knapp"
+const X = 54, YB = 136, YT = 44, N = 25, SH = (YB - YT) / N, BELL = 23 / N, NEAR = 20 / N;
 let emit = () => {};
 let lvl = 1, ph = 0, armed = false, gold = false, hinted = false, puck = null, replayQ = [], label = '', labelT = 0, demoT = 0, ring = 0, hit = 0;
 // Balken: Dreieckswelle von 0 bis 1, mit der Stufe schneller
@@ -73,7 +73,7 @@ export const lukas = {
     }
     cx.globalAlpha = 1;
     // Beschriftung der Zonen
-    const y2 = YT, yb = YB - 22 * SH, y1 = YB - 19 * SH;
+    const y2 = YT, yb = YB - 23 * SH, y1 = YB - 20 * SH;
     cx.textAlign = 'left'; cx.textBaseline = 'middle';
     R(X + 18.5, y2 + 0.5, 1.2, yb - y2 - 1, '#f9f871'); cx.font = '400 4.4px ' + DISP; cx.fillText(o.coins ? '×2' : '+3', X + 21.5, (y2 + yb) / 2 + 0.3);
     R(X + 18.5, yb + 0.5, 1.2, y1 - yb - 1, '#ff2e88'); cx.fillText(o.coins ? '×1' : '+1', X + 21.5, (yb + y1) / 2 + 0.3);

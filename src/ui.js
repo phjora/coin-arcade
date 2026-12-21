@@ -1,14 +1,14 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-1545';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1545';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1545';
-import { RULES, GAME_IDS } from './config.js?v=261221-1545';
-import { GAMES, SOON } from './games/index.js?v=261221-1545';
-import { OBJ, drawObj } from './sketch.js?v=261221-1545';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1545';
-import { GRENZE } from '../data/orte.js?v=261221-1545';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1545';
-import { confettiRain, fx } from './stage.js?v=261221-1545';
+import { $, h, clamp, store } from './util.js?v=261221-1554';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1554';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1554';
+import { RULES, GAME_IDS } from './config.js?v=261221-1554';
+import { GAMES, SOON } from './games/index.js?v=261221-1554';
+import { OBJ, drawObj } from './sketch.js?v=261221-1554';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1554';
+import { GRENZE } from '../data/orte.js?v=261221-1554';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1554';
+import { confettiRain, fx } from './stage.js?v=261221-1554';
 
 let prac = null;
 let ctx = {};

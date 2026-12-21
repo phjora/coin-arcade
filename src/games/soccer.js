@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
-// und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp } from '../util.js?v=261221-1545';
-import { sfx, buzz } from '../audio.js?v=261221-1545';
-import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1545';
+// und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Von Mauer, Torwart, Pfosten und Latte prallt der Ball zurück. Der Freistoßpunkt wechselt bei jedem Schuss.
+import { clamp } from '../util.js?v=261221-1554';
+import { sfx, buzz } from '../audio.js?v=261221-1554';
+import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261221-1554';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
@@ -43,11 +43,15 @@ function result(b, ok, text, color) {
   b.st = 'after'; b.at = 0; b.ok = ok;
   if (!b.quiet && text) pop(text, 50, 58, color || '#f4f1ff', ok ? 6.5 : 4.8, ok ? 1.3 : 1.1);
 }
+// Abpraller: Der Ball springt von Mauer, Torwart, Pfosten oder Latte zurück ins Feld (vt = Tempo in die Tiefe, vx seitlich, vh nach oben)
+const side = b => (b.a + b.c * b.ft) / DUR * 0.3;
+function rebound(b, vt, vx, vh) { b.reb = { t: b.ft, x: b.fx, h: b.fh, vt, vx, vh }; }
 function atWall(b) {
   const X = Xof(b, WT), H = Hof(b, WT);
   if (Math.abs(X - wallX) < wallN * PW / 2 + BR * 0.6 && H < WH + BR * 0.5) {
     b.fx = X; b.fh = H; b.ft = WT; wallFx = 1;
     if (!b.quiet) { sfx.board(); fx.shake = 2; if (b.own) buzz(25); }
+    rebound(b, -0.3, (X - wallX) * 1.6 + side(b) * 0.4, 16);
     result(b, false, 'Mauer');
   }
 }
@@ -56,6 +60,7 @@ function atGoal(b, o) {
   b.fx = X; b.fh = H; b.ft = 1;
   if (Math.abs(X - gkX) < kw + BR * 0.6 && H < KH) {
     gkFx = 1; if (!b.quiet) { sfx.thunk(); fx.shake = 1.4; if (b.own) buzz(25); }
+    rebound(b, -0.28, (X >= gkX ? 1 : -1) * 22, 14);
     result(b, false, 'Gehalten');
   } else if (inX && inH) {
     const corner = Math.abs(X) > GW - 13 && H > GH - 15, pts = (corner ? 3 : 2) * (b.g ? 2 : 1);
@@ -68,8 +73,8 @@ function atGoal(b, o) {
     }
     result(b, true, (b.g ? 'GOLD ' : corner ? 'WINKEL ' : 'TOR ') + (b.own ? (o.coins ? '×2' : '+' + pts) : ''), b.g ? '#f9f871' : corner ? '#2de2e6' : '#f4f1ff');
     if (b.own) emit('score', { pts, ok: true, mult: 2 });
-  } else if (Math.abs(Math.abs(X) - GW) < BR && H < GH + BR) { if (!b.quiet) { sfx.rim(); fx.shake = 1.6; if (b.own) buzz(15); } result(b, false, 'Pfosten'); }
-  else if (Math.abs(H - GH) < BR && Math.abs(X) < GW + BR) { if (!b.quiet) { sfx.rim(); fx.shake = 1.6; if (b.own) buzz(15); } result(b, false, 'Latte'); }
+  } else if (Math.abs(Math.abs(X) - GW) < BR && H < GH + BR) { if (!b.quiet) { sfx.rim(); fx.shake = 1.6; if (b.own) buzz(15); } rebound(b, -0.42, (Math.abs(X) < GW ? -1 : 1) * Math.sign(X) * 24 + side(b) * 0.3, 0); result(b, false, 'Pfosten'); }
+  else if (Math.abs(H - GH) < BR && Math.abs(X) < GW + BR) { if (!b.quiet) { sfx.rim(); fx.shake = 1.6; if (b.own) buzz(15); } rebound(b, -0.46, side(b), H < GH ? -38 : 30); result(b, false, 'Latte'); }
   else { b.past = true; b.over = H >= GH; result(b, false, b.over ? 'Drüber' : 'Vorbei'); }
 }
 function kick(shot, g, own, quiet) { ball = { x0: shot.x0, a: shot.a, c: shot.c, v: shot.v, g: !!g, own, quiet, t: 0, st: 'fly', at: 0, rot: 0 }; if (!quiet) sfx.throw(); }
@@ -113,6 +118,7 @@ function ballPos(b) {
   if (b.st === 'fly') { const t = b.t; return { x: sx(Xof(b, t), t), y: sy(Hof(b, t), t) - 6.5 * sc(t), g: gy(t), r: 6.5 * sc(t), t }; }
   // Am Tor vorbei oder drüber: Der Ball fliegt weiter in die Tiefe, drüber steigt er in den Himmel
   if (b.past) { const t = 1 + b.at / DUR, H = b.over ? b.fh + Math.max(b.v - G, 18) * (t - 1) : Hof(b, t); return { x: sx(Xof(b, t), t), y: sy(H, t) - 6.5 * sc(t), g: gy(t), r: 6.5 * sc(t), t }; }
+  if (b.reb) { const q = b.reb; return { x: sx(q.x, q.t), y: sy(q.h, q.t) - 6.5 * sc(q.t), g: gy(q.t), r: 6.5 * sc(q.t), t: q.t }; }
   // Nach der Entscheidung: im Tor fliegt er ein Stück weiter, sonst fällt er an Ort und Stelle
   const k = Math.min(1, b.at / 0.5), t = b.goal ? 1 + 0.12 * k : b.ft, H = b.goal ? Math.max(0, b.fh * (1 - k * 0.6)) : b.fh * (1 - k) * (1 - k);
   return { x: sx(b.fx, t), y: sy(H, t) - 6.5 * sc(t), g: gy(t), r: 6.5 * sc(t), t };
@@ -186,11 +192,12 @@ export const soccer = {
       if (b.st === 'fly' && b.t >= 1) { b.t = 1; atGoal(b, o); }
     } else {
       b.at += DT;
-      if (b.at > 0.85) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) { layout(); emit('end', { ok: !!b.ok }); } }
+      if (b.reb) { const q = b.reb; q.t = Math.max(0.05, q.t + q.vt * DT); q.x += q.vx * DT; q.vh -= 190 * DT; q.h += q.vh * DT; if (q.h < 0) { q.h = -q.h * 0.5; q.vh = -q.vh * 0.5; q.vx *= 0.7; q.vt *= 0.7; } }
+      if (b.at > (b.reb ? 1.15 : 0.85)) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) { layout(); emit('end', { ok: !!b.ok }); } }
     }
   },
   draw(o) {
-    const Z = kf(1), xl = 50 - GW * Z, xr = 50 + GW * Z, top = GY - GH * Z, bp = ball ? ballPos(ball) : null, fade = ball && ball.st === 'after' ? clamp(1 - (ball.at - 0.45) / 0.4, 0, 1) : 1;
+    const Z = kf(1), xl = 50 - GW * Z, xr = 50 + GW * Z, top = GY - GH * Z, bp = ball ? ballPos(ball) : null, fade = ball && ball.st === 'after' ? clamp(1 - (ball.at - (ball.reb ? 0.75 : 0.45)) / 0.4, 0, 1) : 1;
     const drawB = () => { cx.fillStyle = 'rgba(0,0,0,' + 0.4 * fade + ')'; pell(bp.x, bp.g, bp.r, bp.r * 0.28); drawBall(bp.x, bp.y, bp.r, ball.rot, ball.g, fade); };
     // Torraum und Strafraum wandern mit dem Abstand
     cx.strokeStyle = 'rgba(45,226,230,.85)'; cx.lineWidth = 0.7;
@@ -206,7 +213,7 @@ export const soccer = {
     cx.fillStyle = '#f4f1ff'; cx.fillRect(xl - 1.2, top - 1.2, 2.4, GY - top + 1.2); cx.fillRect(xr - 1.2, top - 1.2, 2.4, GY - top + 1.2); cx.fillRect(xl - 1.2, top - 1.2, xr - xl + 2.4, 2.4);
     cx.fillStyle = 'rgba(0,0,0,.4)'; cx.fillRect(xl - 2.4, GY - 0.6, 4.8, 1.6); cx.fillRect(xr - 2.4, GY - 0.6, 4.8, 1.6);
     // Torwart (steht nur)
-    drawPlayer(50 + gkX * Z, GY, KH * Z, gkFx > 0 ? '#f4f1ff' : '#ff2e88', '#f9f871', kw * Z);
+    drawPlayer(50 + gkX * Z, GY, KH * Z, gkFx > 0 ? '#f4f1ff' : '#ff2e88', '#f9f871', kw * Z, 0.7);
     if (bp && bp.t > WT && !ball.past) drawB();
     // Mauer: Spieler Schulter an Schulter
     const k = kf(WT), w = PW * k, base = gy(WT), left = 50 + (wallX - wallN * PW / 2) * k;
