@@ -1,16 +1,16 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-2156';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-2156';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-2156';
-import { RULES, GAME_IDS } from './config.js?v=261221-2156';
-import { GAMES, SOON } from './games/index.js?v=261221-2156';
-import { OBJ, drawObj } from './sketch.js?v=261221-2156';
-import { PUZZLE } from '../data/puzzle.js?v=261221-2156';
-import { GRENZE } from '../data/orte.js?v=261221-2156';
-import { EUROPA } from '../data/europa.js?v=261221-2156';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-2156';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-2156';
-import { confettiRain, fx } from './stage.js?v=261221-2156';
+import { $, h, clamp, store } from './util.js?v=261221-2210';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-2210';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-2210';
+import { RULES, GAME_IDS } from './config.js?v=261221-2210';
+import { GAMES, SOON } from './games/index.js?v=261221-2210';
+import { OBJ, drawObj } from './sketch.js?v=261221-2210';
+import { PUZZLE } from '../data/puzzle.js?v=261221-2210';
+import { GRENZE } from '../data/orte.js?v=261221-2210';
+import { EUROPA } from '../data/europa.js?v=261221-2210';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-2210';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-2210';
+import { confettiRain, fx } from './stage.js?v=261221-2210';
 
 let prac = null;
 let ctx = {};
@@ -647,9 +647,10 @@ function buildCatch(kids, p) {
   const S = ses.S, c = S.cu, tp = turnP(), mineNow = myTurn(), nm = tp ? tp.n : '?';
   kids.push(turnBar(), h('h2', null, 'Aufholwürfe'));
   if (S.ph === 'cask') {
-    kids.push(h('p', null, (mineNow ? 'Du liegst hinten. ' : nm + ' liegt hinten. ') + '3 Würfe ' + GAMES[S.game].name + ' für ' + C(c.price) + ', jeder Treffer bringt ' + C(c.price) + '.'));
-    if (mineNow) kids.push(h('div', 'row', null, [btn('Annehmen', '', () => catchAnswer(true)), btn('Ablehnen', 'ghost', () => catchAnswer(false))]));
-    else kids.push(h('p', 'small', nm + ' überlegt …'));
+    // Ansage für alle: Wer wirft, was, und was ein Treffer bringt. Keine Abfrage, kein Einsatz.
+    kids.push(h('div', 'starter' + (mineNow ? ' me' : ''), null, [h('span', 'st1', 'Letzter Platz · 3 Würfe geschenkt'), h('span', 'st2', mineNow ? 'Du' : nm)]));
+    kids.push(h('p', null, '3 Würfe ' + GAMES[S.game].name + ' ohne Einsatz. Jeder Treffer bringt ' + C(c.price) + '.'));
+    kids.push(mineNow ? btn('Los', '', () => catchAnswer(true)) : h('p', 'small', 'Du schaust ' + nm + ' gleich beim Werfen zu.'));
   } else {
     const gain = tp ? tp.gain : 0;
     kids.push(h('p', null, c.hits + ' von 3 Treffern'), h('div', 'big' + (gain < 0 ? ' neg' : ''), gain > 0 ? '+' + gain : gain < 0 ? '−' + (-gain) : '±0'));
@@ -1098,7 +1099,7 @@ export function ui() {
   const key = JSON.stringify([ses.code, ses.net, !!ses.room, ses.isHost, ses.my, S && [S.ph, S.m, S.r, S.n, S.mode, S.disc, S.start, S.qa, S.turn, S.pick, S.turn === me.id ? 0 : S.arr, S.ph === 'ready' ? sec : 0, S.p.map(x => [x.id, x.n, x.sc, x.gain, x.bet, x.ad, x.ok, x.mu, x.out, x.call, x.gv, x.gt, x.hc, x.rk, x.rk0]), S.g, S.cu, S.tw, S.du, S.pr, S.nx, S.jp], !S && Date.now() - ses.joinedAt > 5000]);
   // Wer gerade Coins einwirft, wird nicht unterbrochen, nur weil ein anderer fertig ist
   const betting = !!S && (S.ph === 'bet' || S.ph === 'gbid' || S.ph === 'pbid') && !!p && !p.out && p.bet == null && ses.my.bet == null;
-  if (betting && betVal > 0 && ses.deadline - Date.now() < 700) { // Zeit um: Eingeworfenes zählt
+  if (betting && betVal > 0 && betKey === ses.my.k && ses.deadline - Date.now() < 700) { // Zeit um: Eingeworfenes zählt – aber nur, was in dieser Runde eingeworfen wurde
     if (S.ph === 'bet') placeBet(betVal); else if (S.ph === 'pbid') pairBet(betVal); else if (S.g && S.g.kind === 'bet') placeGroupBid(gCall || 0, betVal); else if (S.g && S.g.kind !== 'call') placeGroupBid(0, betVal); else if (gStep === 2 && gCall) placeGroupBid(gCall, betVal);
   }
   const tying = !!S && S.ph === 'gtie' && !!S.g && !!S.g.tie && S.g.tie.includes(me.id) && !!p && !p.gt && !(ses.my.tie && ses.my.tie.k === S.g.tr);

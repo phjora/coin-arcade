@@ -1,24 +1,24 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-2156';
-import { connect, netKind } from './transport.js?v=261221-2156';
-import { RULES, GAME_IDS } from './config.js?v=261221-2156';
-import { FRAGEN } from '../data/fragen.js?v=261221-2156';
-import { EMOJI } from '../data/emoji.js?v=261221-2156';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-2156';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-2156';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-2156';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-2156';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-2156';
-import { PUZZLE } from '../data/puzzle.js?v=261221-2156';
-import { MARKEN } from '../data/marken.js?v=261221-2156';
-import { OBJ, sizePair } from './sketch.js?v=261221-2156';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-2156';
-import { WOERTER } from '../data/woerter.js?v=261221-2156';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-2156';
-import { ORTE } from '../data/orte.js?v=261221-2156';
-import { LAENDER } from '../data/europa.js?v=261221-2156';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-2156';
+import { store, tab, clamp } from './util.js?v=261221-2210';
+import { connect, netKind } from './transport.js?v=261221-2210';
+import { RULES, GAME_IDS } from './config.js?v=261221-2210';
+import { FRAGEN } from '../data/fragen.js?v=261221-2210';
+import { EMOJI } from '../data/emoji.js?v=261221-2210';
+import { ANSAGEN } from '../data/ansagen.js?v=261221-2210';
+import { WORTKETTE } from '../data/wortkette.js?v=261221-2210';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261221-2210';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-2210';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-2210';
+import { PUZZLE } from '../data/puzzle.js?v=261221-2210';
+import { MARKEN } from '../data/marken.js?v=261221-2210';
+import { OBJ, sizePair } from './sketch.js?v=261221-2210';
+import { AUSSAGEN } from '../data/aussagen.js?v=261221-2210';
+import { WOERTER } from '../data/woerter.js?v=261221-2210';
+import { FLAGGEN } from '../data/flaggen.js?v=261221-2210';
+import { ORTE } from '../data/orte.js?v=261221-2210';
+import { LAENDER } from '../data/europa.js?v=261221-2210';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261221-2210';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -78,7 +78,7 @@ export function createGame() {
   ses.H = { end: 0, used: [], ans: {}, qr: -1 };
   hostAct({ t: 'join', id: me.id, n: me.name }); enterRoom(code); hooks.ui();
 }
-function setPhase(ph, ms) { ses.S.ph = ph; ses.H.end = Date.now() + ms; dirty = true; }
+function setPhase(ph, ms) { ses.S.ph = ph; ses.H.end = Date.now() + ms; ses.deadline = ses.H.end; dirty = true; } // deadline sofort mitziehen: sonst hält die Anzeige beim Spielleiter die neue Phase kurz für abgelaufen
 export function setOpt(k, v) { const S = ses.S; if (!S || !ses.isHost || S.ph !== 'lobby') return; S[k] = (k === 'n' || k === 'start') ? +v : v; dirty = true; hooks.ui(); }
 // Wer neu lädt oder dessen Tab vom Handy geschlossen wurde, kommt mit neuer Kennung zurück. Meldet sich jemand mit einem
 // Namen, dessen bisheriger Platz seit ein paar Sekunden still ist, übernimmt er diesen Platz samt Coins.
@@ -161,7 +161,7 @@ function hostAct(d) {
   // Aufholwürfe annehmen oder ablehnen
   else if (d.t === 'cyes') {
     if (S.ph === 'cask' && d.r === S.r && S.cu && p.id === S.cu.who) {
-      if (d.y) { p.sc -= S.cu.price; p.bet = S.cu.price; p.ok = true; S.cu.st = 'go'; S.tw = [p.id]; setPhase('ready', 3500); } else beginBet();
+      if (d.y) H.end = Math.min(H.end, Date.now()); // „Los“ kürzt nur die Ansage ab
     }
   }
   else if (d.t === 'leave') { if (S.ph === 'lobby') S.p = S.p.filter(x => x !== p); }
@@ -221,14 +221,14 @@ function startDuel() {
   S.du = { a: ch.id, b: lead.id, stake: 0, max: Math.min(ch.sc, lead.sc), st: 'ask', w: null };
   S.turn = ch.id; setPhase('dask', 20000); return true;
 }
-// Aufholwürfe: In der zweiten Hälfte bekommt der Letzte vor der Runde 3 Würfe angeboten.
+// Aufholwürfe: In der zweiten Hälfte bekommt der Letzte vor der Runde 3 Würfe geschenkt (keine Abfrage, kein Einsatz).
 // Preis = ein Viertel des Rückstands auf den Vorletzten (mindestens 1). Jeder Treffer zahlt den Preis einmal aus.
 function startCatch() {
   const S = ses.S; if (!RULES.catchup || S.r <= Math.ceil(S.n / 2)) return false;
   const alive = S.p.filter(p => !p.out).sort((a, b) => a.sc - b.sc); if (alive.length < 2) return false;
   const last = alive[0], gap = alive[1].sc - last.sc; if (gap <= 0) return false;
-  S.cu = { who: last.id, price: clamp(Math.ceil(gap / 4), 1, last.sc), st: 'ask', hits: 0 };
-  S.turn = last.id; setPhase('cask', 15000); return true;
+  S.cu = { who: last.id, price: Math.max(1, Math.ceil(gap / 4)), st: 'ask', hits: 0 };
+  S.turn = last.id; setPhase('cask', 6000); return true;
 }
 // Zieht einen Eintrag, der auf diesem Gerät noch nicht dran war. Das Gedächtnis liegt im Browser des Spielleiters
 // und gilt über Partien hinweg: Erst wenn eine Liste durch ist, fängt sie von vorn an.
@@ -499,7 +499,7 @@ function hostTick() {
   } else if (S.ph === 'reveal') {
     if (over) { if (tp && tp.ok) { S.tw = [tp.id]; setPhase('ready', 3000); } else nextTurn(); }
   } else if (S.ph === 'bint') { if (over) nextTurn(); }
-  else if (S.ph === 'cask') { if (over) beginBet(); }
+  else if (S.ph === 'cask') { if (over) { const p = byId(S.cu && S.cu.who); if (p && !p.out) { p.bet = 0; p.ok = true; S.cu.st = 'go'; S.tw = [p.id]; setPhase('ready', 3500); } else { S.cu = null; beginBet(); } } } // Aufholwürfe kosten nichts und starten von selbst
   else if (S.ph === 'dask') { if (over) { S.du = null; S.turn = null; if (!startCatch()) beginBet(); } }
   else if (S.ph === 'dres') { if (over) beginBet(); }
   else if (S.ph === 'gbid' || S.ph === 'gintro') {
@@ -683,7 +683,7 @@ function hostTick() {
           if (w) { const l = w === a ? b : a, v = Math.min(st, l.sc); w.sc += v; l.sc -= v; w.gain = v; l.gain = -v; S.du.w = w.id; }
           S.du.st = 'res'; setPhase('dres', 5500);
         }
-        else if (S.cu) { const p = byId(S.cu.who); if (p) { S.cu.hits = p.made; const pay = p.made * S.cu.price; p.sc += pay; p.gain = pay - S.cu.price; } S.cu.st = 'res'; setPhase('cres', 4000); }
+        else if (S.cu) { const p = byId(S.cu.who); if (p) { S.cu.hits = p.made; const pay = p.made * S.cu.price; p.sc += pay; p.gain = pay; } S.cu.st = 'res'; setPhase('cres', 4000); }
         else if (S.g && S.g.kind === 'bet') betEnd();
         else if (S.g) groupEnd();
         else if (S.pr) { S.tw.forEach(id => settleTurn(byId(id))); toScores(6000); }
