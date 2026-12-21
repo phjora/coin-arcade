@@ -285,3 +285,8 @@ select.field{font-size:15px;padding:11px 8px}
 .alarm.run .alico{animation:alshake .35s linear infinite}
 .alarm.rang{background:var(--pink);color:#0d0b1e}
 @keyframes alshake{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(12deg)}}
+
+/* Statistik: Cloud-Sicherung */
+.cloud{display:flex;flex-direction:column;gap:8px;padding-top:8px;border-top:2px solid rgba(45,226,230,.35)}
+.cloud .row{gap:8px}
+.cloud .field.pin{flex:0 0 5.2em;text-align:center;letter-spacing:.2em}

@@ -1,15 +1,16 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261221-1647';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1647';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1647';
-import { RULES, GAME_IDS } from './config.js?v=261221-1647';
-import { GAMES, SOON } from './games/index.js?v=261221-1647';
-import { OBJ, drawObj } from './sketch.js?v=261221-1647';
-import { PUZZLE } from '../data/puzzle.js?v=261221-1647';
-import { GRENZE } from '../data/orte.js?v=261221-1647';
-import { EUROPA } from '../data/europa.js?v=261221-1647';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1647';
-import { confettiRain, fx } from './stage.js?v=261221-1647';
+import { $, h, clamp, store } from './util.js?v=261221-1651';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261221-1651';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261221-1651';
+import { RULES, GAME_IDS } from './config.js?v=261221-1651';
+import { GAMES, SOON } from './games/index.js?v=261221-1651';
+import { OBJ, drawObj } from './sketch.js?v=261221-1651';
+import { PUZZLE } from '../data/puzzle.js?v=261221-1651';
+import { GRENZE } from '../data/orte.js?v=261221-1651';
+import { EUROPA } from '../data/europa.js?v=261221-1651';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261221-1651';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261221-1651';
+import { confettiRain, fx } from './stage.js?v=261221-1651';
 
 let prac = null;
 let ctx = {};
@@ -932,8 +933,26 @@ export function ui() {
         row('Richtige Antworten', s.quizOk + ' von ' + s.quiz + pct(s.quizOk, s.quiz)), row('Beste Antwortserie', s.quizBest),
         row('Treffer', s.hit + ' von ' + s.thr + pct(s.hit, s.thr)), row('Duelle gewonnen', s.duelWins + ' von ' + s.duels), row('Meiste Coins am Ende', s.maxCoins));
       GAME_IDS.forEach(id => ul.append(row('Trainingsrekord ' + GAMES[id].name, +(store('co-best-' + id) || 0))));
-      card.replaceChildren(h('h2', null, 'Statistik'), h('p', 'small', 'Gilt für dieses Handy. Es zählen Partien ab zwei Spielern.'), ul,
-        h('div', 'row', null, [btn('Zurücksetzen', 'ghost', () => { if (confirm('Statistik wirklich löschen?')) { resetStats(); lastKey = ''; ui(); } }), btn('Zurück', '', () => { lastKey = ''; ses.mode = 'home'; ui(); })]), btn('Fragen-Auswertung', 'ghost slim', () => { lastKey = ''; ses.mode = 'qstats'; ui(); }));
+      // Cloud-Sicherung: Name plus PIN, damit die Statistik einen geleerten Browser übersteht und auf andere Geräte mitkommt
+      const cl = h('div', 'cloud'), link = cloudLink(), again = () => { lastKey = ''; ui(); };
+      if (!cloudOk) cl.append(h('p', 'small', 'Cloud-Sicherung ist hier nicht verfügbar.'));
+      else if (link) {
+        const t = link.at ? new Date(link.at).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'noch nie';
+        cl.append(h('p', 'small', (link.err ? 'Letzter Abgleich fehlgeschlagen. ' : '') + 'In der Cloud gesichert als ' + link.name + '. Letzter Abgleich: ' + t + '.'),
+          h('div', 'row', null, [btn('Jetzt abgleichen', 'ghost slim', e => { cloudSync().then(again); }), btn('Trennen', 'ghost slim', () => { cloudUnlink(); again(); })]));
+      } else {
+        const nm = h('input', 'field'), pin = h('input', 'field pin'), msg = h('p', 'small', 'Sichern oder zurückholen: Name und eine vierstellige PIN, die du dir merkst. Mit denselben Angaben holst du alles auf jedem Gerät zurück.');
+        nm.maxLength = 14; nm.placeholder = 'Name'; nm.value = me.name || ''; nm.autocomplete = 'off'; nm.setAttribute('aria-label', 'Name für die Sicherung');
+        pin.maxLength = 4; pin.placeholder = 'PIN'; pin.inputMode = 'numeric'; pin.autocomplete = 'off'; pin.setAttribute('aria-label', 'Vierstellige PIN');
+        const go = btn('Sichern', 'alt', () => {
+          if (!nm.value.trim() || !/^\d{4}$/.test(pin.value)) { msg.textContent = 'Bitte einen Namen und genau vier Ziffern eingeben.'; msg.className = 'bad'; return; }
+          go.disabled = true; msg.className = 'small'; msg.textContent = 'Gleiche ab …';
+          cloudConnect(nm.value, pin.value).then(ok => { if (ok) again(); else { go.disabled = false; msg.textContent = 'Das hat nicht geklappt. Besteht eine Internetverbindung?'; msg.className = 'bad'; } });
+        });
+        cl.append(msg, h('div', 'row', null, [nm, pin]), go);
+      }
+      card.replaceChildren(h('h2', null, 'Statistik'), h('p', 'small', 'Es zählen Partien ab zwei Spielern.'), ul, cl,
+        h('div', 'row', null, [btn('Zurücksetzen', 'ghost', () => { if (confirm('Statistik wirklich löschen?')) { resetStats(); cloudSync(true); lastKey = ''; ui(); } }), btn('Zurück', '', () => { lastKey = ''; ses.mode = 'home'; ui(); })]), btn('Fragen-Auswertung', 'ghost slim', () => { lastKey = ''; ses.mode = 'qstats'; ui(); }));
     }
     return;
   }

@@ -1,6 +1,6 @@
 // Einzige Stelle, die den Transport kennt. connect(code) liefert { emit(topic, data), on(topic, fn), leave() }.
 // Eigene Nachrichten kommen nie zurück.
-import { SUPABASE } from './config.js?v=261221-1647';
+import { SUPABASE } from './config.js?v=261221-1651';
 
 export const netKind = SUPABASE.url && SUPABASE.key ? 'supabase' : (typeof BroadcastChannel === 'function' ? 'local' : 'off');
 
@@ -9,6 +9,9 @@ function supa() {
   if (!clientP) clientP = import('https://esm.sh/@supabase/supabase-js@2').then(m => m.createClient(SUPABASE.url, SUPABASE.key));
   return clientP;
 }
+
+// Aufruf einer Datenbankfunktion (Statistik in der Cloud)
+export async function rpc(fn, args) { if (netKind !== 'supabase') throw new Error('offline'); const c = await supa(), r = await c.rpc(fn, args); if (r.error) throw r.error; return r.data; }
 
 async function connectSupabase(code) {
   const client = await supa(), handlers = {};
