@@ -1,8 +1,8 @@
 // Hau den Lukas: Eine Säule aus Leuchtblöcken füllt und leert sich wie ein Pegel. Im richtigen Moment tippen,
 // dann schlägt der Hammer zu und das Licht schießt so hoch, wie der Pegel gerade stand. Ganz oben läutet die Glocke.
-import { clamp } from '../util.js?v=261221-2238';
-import { sfx, buzz } from '../audio.js?v=261221-2238';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261221-2238';
+import { clamp } from '../util.js?v=261222-0204';
+import { sfx, buzz } from '../audio.js?v=261222-0204';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261222-0204';
 
 // Säule unten und oben, 25 Blöcke: die obersten zwei läuten die Glocke, die drei darunter sind "knapp"
 const X = 54, YB = 136, YT = 44, N = 25, SH = (YB - YT) / N, BELL = 23 / N, NEAR = 20 / N;

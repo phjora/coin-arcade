@@ -1,24 +1,24 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261221-2238';
-import { connect, netKind } from './transport.js?v=261221-2238';
-import { RULES, GAME_IDS } from './config.js?v=261221-2238';
-import { FRAGEN } from '../data/fragen.js?v=261221-2238';
-import { EMOJI } from '../data/emoji.js?v=261221-2238';
-import { ANSAGEN } from '../data/ansagen.js?v=261221-2238';
-import { WORTKETTE } from '../data/wortkette.js?v=261221-2238';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261221-2238';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261221-2238';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261221-2238';
-import { PUZZLE } from '../data/puzzle.js?v=261221-2238';
-import { MARKEN } from '../data/marken.js?v=261221-2238';
-import { OBJ, sizePair } from './sketch.js?v=261221-2238';
-import { AUSSAGEN } from '../data/aussagen.js?v=261221-2238';
-import { WOERTER } from '../data/woerter.js?v=261221-2238';
-import { FLAGGEN } from '../data/flaggen.js?v=261221-2238';
-import { ORTE } from '../data/orte.js?v=261221-2238';
-import { LAENDER } from '../data/europa.js?v=261221-2238';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261221-2238';
+import { store, tab, clamp } from './util.js?v=261222-0204';
+import { connect, netKind } from './transport.js?v=261222-0204';
+import { RULES, GAME_IDS } from './config.js?v=261222-0204';
+import { FRAGEN } from '../data/fragen.js?v=261222-0204';
+import { EMOJI } from '../data/emoji.js?v=261222-0204';
+import { ANSAGEN } from '../data/ansagen.js?v=261222-0204';
+import { WORTKETTE } from '../data/wortkette.js?v=261222-0204';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261222-0204';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261222-0204';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261222-0204';
+import { PUZZLE } from '../data/puzzle.js?v=261222-0204';
+import { MARKEN } from '../data/marken.js?v=261222-0204';
+import { OBJ, sizePair } from './sketch.js?v=261222-0204';
+import { AUSSAGEN } from '../data/aussagen.js?v=261222-0204';
+import { WOERTER } from '../data/woerter.js?v=261222-0204';
+import { FLAGGEN } from '../data/flaggen.js?v=261222-0204';
+import { ORTE } from '../data/orte.js?v=261222-0204';
+import { LAENDER } from '../data/europa.js?v=261222-0204';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261222-0204';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -169,8 +169,12 @@ function hostAct(d) {
   dirty = true;
 }
 export function startMatch() {
-  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; x.rk = 0; x.rk0 = 0; }); S.r = 0; S.jp = 0; ses.H.used = []; ses.H.dueled = []; nextRound(); hooks.ui();
+  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; x.rk = 0; x.rk0 = 0; }); S.r = 0; S.jp = 0; ses.H.used = []; ses.H.dueled = [];
+  // Erste Partie in diesem Raum: Vor Runde 1 sehen alle kurz, wie das Spiel läuft. Der Spielleiter kann abkürzen.
+  if (coins() && S.m === 1) { S.g = null; S.cu = null; S.du = null; S.pr = null; S.turn = null; S.tw = []; setPhase('intro', 30000); } else nextRound();
+  hooks.ui();
 }
+export function introGo() { const S = ses.S; if (S && ses.isHost && S.ph === 'intro') { ses.H.end = Date.now(); hooks.ui(); } }
 export function rematch() { const S = ses.S; S.p.forEach(x => { x.sc = 0; x.gain = 0; x.out = false; }); S.r = 0; setPhase('lobby', 0); hooks.ui(); }
 function resetRound() { ses.S.p.forEach(p => { p.pts = 0; p.made = 0; p.thr = 0; p.done = false; p.gain = 0; p.bet = null; p.ad = false; p.ok = null; p.mu = 0; p.call = null; p.gv = false; p.gt = false; }); }
 function nextRound() {
@@ -487,7 +491,8 @@ function nextTurn() {
 }
 function hostTick() {
   const S = ses.S, H = ses.H; if (!S) return; const now = Date.now(), over = now >= H.end, tp = byId(S.turn);
-  if (S.ph === 'bet') {
+  if (S.ph === 'intro') { if (over) nextRound(); }
+  else if (S.ph === 'bet') {
     if (over || S.p.every(p => p.bet != null)) {
       S.p.forEach(p => { if (p.bet == null) { p.bet = Math.min(RULES.minBet, p.sc); p.sc -= p.bet; } });
       // Reihenfolge: jede Runde fängt ein anderer an
