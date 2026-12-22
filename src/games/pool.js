@@ -1,9 +1,9 @@
 // Billard von oben: ein Stoß. Die weiße Kugel muss die pinke in eine Tasche schieben. Gezogen wird wie beim Minigolf:
 // nach hinten ziehen holt Schwung, loslassen stößt. Der Queue zieht sichtbar mit zurück, eine Hilfslinie zeigt, wo die
 // Weiße die Pinke trifft. Mit der Stufe werden der Schnittwinkel größer, die Wege länger und die Taschen enger.
-import { clamp, seeded } from '../util.js?v=261222-0211';
-import { sfx, buzz } from '../audio.js?v=261222-0211';
-import { cx, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261222-0211';
+import { clamp, seeded } from '../util.js?v=261222-0624';
+import { sfx, buzz } from '../audio.js?v=261222-0624';
+import { cx, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261222-0624';
 
 // Tisch (Spielfläche innen) und Kugelradius
 const L = 13, R = 87, T = 28, B = 144, MY = (T + B) / 2, BR = 2.5;

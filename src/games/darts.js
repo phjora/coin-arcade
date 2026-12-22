@@ -1,7 +1,7 @@
 // Darts. Wischen nach oben: Das Tempo bestimmt die Höhe, die Richtung die Seite. Die Scheibe pendelt.
-import { clamp } from '../util.js?v=261222-0211';
-import { sfx, buzz } from '../audio.js?v=261222-0211';
-import { cx, pdots, fx, pop, burst, drawHint, pell, DT, DISP } from '../stage.js?v=261222-0211';
+import { clamp } from '../util.js?v=261222-0624';
+import { sfx, buzz } from '../audio.js?v=261222-0624';
+import { cx, pdots, fx, pop, burst, drawHint, pell, DT, DISP } from '../stage.js?v=261222-0624';
 
 const CX = 50, CY = 42, RB = 27, R_OK = 17, R_Y = 9, R_BULL = 4, HX = 50, HY = 132, DUR = 0.42;
 

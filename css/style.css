@@ -383,3 +383,22 @@ select.field{font-size:15px;padding:11px 8px}
 #htime{flex:none}
 #hudrow .chip{padding:6px 7px}
 #hmute{min-width:0;padding:0 6px}
+
+/* Sprechblasen-Runde */
+.bubs{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px}
+.bub{position:relative;background:#f4f1ff;color:#0d0b1e;border:3px solid var(--cyan);border-radius:16px;padding:8px 10px;min-height:64px;display:grid;align-items:center}
+.bub.br{border-color:#ff5fa2}
+.bub::after{content:"";position:absolute;left:var(--tx,50%);bottom:-13px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top:12px solid var(--cyan)}
+.bub.br::after{border-top-color:#ff5fa2}
+.bubt{font-weight:700;font-size:16px;line-height:1.25;text-align:center;overflow-wrap:anywhere}
+.bubt.none{opacity:.35}
+.bubin{width:100%;border:0;background:transparent;color:#0d0b1e;font:inherit;font-weight:700;font-size:16px;line-height:1.25;resize:none;padding:0;outline:none;-webkit-user-select:text;user-select:text}
+.bubin::placeholder{color:#6a6590;font-weight:500}
+.bub:focus-within{box-shadow:0 0 0 3px var(--go)}
+.capcv{border-color:#3a3566}
+.capopt{display:grid;gap:4px}
+.capopt .cl,.caplist .cl{border-left:4px solid var(--cyan);padding-left:8px;overflow-wrap:anywhere}
+.capopt .cr,.caplist .cr{border-left:4px solid #ff5fa2;padding-left:8px;overflow-wrap:anywhere}
+.capopt .cown{font-size:12px;color:#8f8ab8}
+.caplist .nm{display:grid;gap:3px;flex:1;min-width:0}
+.caplist .pt{flex:none;white-space:nowrap}
