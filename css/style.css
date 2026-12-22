@@ -402,3 +402,7 @@ select.field{font-size:15px;padding:11px 8px}
 .capopt .cown{font-size:12px;color:#8f8ab8}
 .caplist .nm{display:grid;gap:3px;flex:1;min-width:0}
 .caplist .pt{flex:none;white-space:nowrap}
+.bubs.one{grid-template-columns:1fr}
+.bub.ln{border-radius:0;border-color:#f4f1ff;min-height:52px;margin-top:6px}
+.bub.ln::after{display:none}
+.capstep{font-weight:700;font-size:14px;color:var(--go);text-align:center}

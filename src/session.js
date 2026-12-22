@@ -1,25 +1,25 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261222-0624';
-import { connect, netKind } from './transport.js?v=261222-0624';
-import { RULES, GAME_IDS } from './config.js?v=261222-0624';
-import { FRAGEN } from '../data/fragen.js?v=261222-0624';
-import { EMOJI } from '../data/emoji.js?v=261222-0624';
-import { ANSAGEN } from '../data/ansagen.js?v=261222-0624';
-import { WORTKETTE } from '../data/wortkette.js?v=261222-0624';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261222-0624';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261222-0624';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261222-0624';
-import { PUZZLE } from '../data/puzzle.js?v=261222-0624';
-import { MARKEN } from '../data/marken.js?v=261222-0624';
-import { OBJ, sizePair } from './sketch.js?v=261222-0624';
-import { AUSSAGEN } from '../data/aussagen.js?v=261222-0624';
-import { WOERTER } from '../data/woerter.js?v=261222-0624';
-import { FLAGGEN } from '../data/flaggen.js?v=261222-0624';
-import { ORTE } from '../data/orte.js?v=261222-0624';
-import { LAENDER } from '../data/europa.js?v=261222-0624';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261222-0624';
-import { SZENEN } from '../data/szenen.js?v=261222-0624';
+import { store, tab, clamp } from './util.js?v=261222-0637';
+import { connect, netKind } from './transport.js?v=261222-0637';
+import { RULES, GAME_IDS } from './config.js?v=261222-0637';
+import { FRAGEN } from '../data/fragen.js?v=261222-0637';
+import { EMOJI } from '../data/emoji.js?v=261222-0637';
+import { ANSAGEN } from '../data/ansagen.js?v=261222-0637';
+import { WORTKETTE } from '../data/wortkette.js?v=261222-0637';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261222-0637';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261222-0637';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261222-0637';
+import { PUZZLE } from '../data/puzzle.js?v=261222-0637';
+import { MARKEN } from '../data/marken.js?v=261222-0637';
+import { OBJ, sizePair } from './sketch.js?v=261222-0637';
+import { AUSSAGEN } from '../data/aussagen.js?v=261222-0637';
+import { WOERTER } from '../data/woerter.js?v=261222-0637';
+import { FLAGGEN } from '../data/flaggen.js?v=261222-0637';
+import { ORTE } from '../data/orte.js?v=261222-0637';
+import { LAENDER } from '../data/europa.js?v=261222-0637';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261222-0637';
+import { SZENEN } from '../data/szenen.js?v=261222-0637';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -139,7 +139,7 @@ function hostAct(d) {
   else if (d.t === 'gsz') { if (S.ph === 'gsz' && d.r === S.r && !p.out && !p.gv && isFinite(+d.u)) { H.sz[p.id] = { u: clamp(+d.u, 0.05, 5), at: H.cseq++ }; p.gv = true; } }
   else if (d.t === 'gstp') { if (S.ph === 'gstop' && d.r === S.r && !p.out && !p.gv && isFinite(+d.e)) { H.st[p.id] = { e: Math.round(clamp(+d.e, -60000, 60000)), at: H.cseq++ }; p.gv = true; } }
   // Sprechblasen: zwei Texte abgeben, danach eine Stimme für den witzigsten Vorschlag (nicht für den eigenen, außer zu zweit)
-  else if (d.t === 'gcp') { if (S.ph === 'gcap' && d.r === S.r && !p.out && !p.gv) { const a = capClean(d.a), b = capClean(d.b); if (a || b) { H.cap[p.id] = { a, b, at: H.cseq++ }; p.gv = true; } } }
+  else if (d.t === 'gcp') { if (S.ph === 'gcap' && d.r === S.r && !p.out && !p.gv) { const k = clamp(d.s | 0, 0, 2), f = (SZENEN[(S.g.scs || [])[k]] || {}).f, a = capClean(d.a), b = f ? '' : capClean(d.b); if (a || b) { H.cap[p.id] = { a, b, s: k, at: H.cseq++ }; p.gv = true; } } }
   else if (d.t === 'gcv') { const k = d.k | 0; if (S.ph === 'gcv' && d.r === S.r && !p.gv && S.g.caps && S.g.caps[k] && (S.g.self || H.capId[k] !== p.id)) { H.cv[p.id] = k; p.gv = true; } }
   // Zweierrunde: Einsatz der beiden, dann Wahl (die befragte Person sagt die Wahrheit, die beiden raten)
   else if (d.t === 'pbid') { if (S.ph === 'pbid' && d.r === S.r && S.pr && (p.id === S.pr.a || p.id === S.pr.b) && p.bet == null) { p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } }
@@ -558,7 +558,11 @@ function hostTick() {
       }
       else if (S.g.kind === 'cap') {
         // Sprechblasen: Alle schreiben, was die beiden Figuren im Bild sagen. Danach wird abgestimmt.
-        S.g.sc = SZENEN.indexOf(draw(SZENEN, 'cap')); S.g.caps = null; H.cap = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gcap', 90000);
+        // Drei verschiedene Bilder für alle: Wem zum ersten nichts einfällt, schaltet weiter (nur vorwärts)
+        const two = SZENEN.filter(z => !z.f), line = SZENEN.filter(z => z.f === 'cap'), one = SZENEN.filter(z => z.f === 'one');
+        // Jede Form einmal, in zufälliger Reihenfolge: zwei Sprechblasen, ein Satz unter dem Bild, eine Sprechblase
+        S.g.scs = [draw(two, 'cap2'), draw(line, 'capc'), draw(one, 'cap1')].map(z => SZENEN.indexOf(z)).sort(() => Math.random() - 0.5);
+        S.g.caps = null; H.cap = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gcap', 90000);
       }
       else if (S.g.kind === 'map') {
         // Wo liegt das? Alle tippen auf die Karte, der kleinste Abstand gewinnt
@@ -632,11 +636,11 @@ function hostTick() {
     if (over || alive.every(p => p.gv)) {
       const c = alive.filter(p => H.cap[p.id]);
       if (!c.length) { S.g.who = null; S.g.ok = false; S.turn = null; setPhase('gres', 4500); }
-      else if (c.length === 1) { const e = H.cap[c[0].id]; S.g.caps = [{ a: e.a, b: e.b, id: c[0].id, v: 0 }]; S.g.solo = 1; S.g.who = c[0].id; S.g.ok = true; S.turn = c[0].id; setPhase('gres', 8000); }
+      else if (c.length === 1) { const e = H.cap[c[0].id]; S.g.caps = [{ a: e.a, b: e.b, sc: S.g.scs[e.s], id: c[0].id, v: 0 }]; S.g.solo = 1; S.g.who = c[0].id; S.g.ok = true; S.turn = c[0].id; setPhase('gres', 8000); }
       else {
         // Gemischt und ohne Namen: Niemand soll wissen, von wem welcher Vorschlag ist. Zu zweit darf man auch für sich stimmen.
         const o = c.slice().sort(() => Math.random() - 0.5); H.capId = o.map(p => p.id); H.cv = {};
-        S.g.caps = o.map(p => ({ a: H.cap[p.id].a, b: H.cap[p.id].b })); S.g.self = S.p.length === 2 ? 1 : 0;
+        S.g.caps = o.map(p => ({ a: H.cap[p.id].a, b: H.cap[p.id].b, sc: S.g.scs[H.cap[p.id].s] })); S.g.self = S.p.length === 2 ? 1 : 0;
         S.p.forEach(p => { p.gv = false; p.ck = H.capId.indexOf(p.id); }); setPhase('gcv', 45000);
       }
     }
@@ -792,7 +796,7 @@ function clientTick() {
   if (S.ph === 'gpuz' && ses.my.pz != null && !p.gv) send('act', { t: 'gpz', id: me.id, r: S.r, a: ses.my.pz });
   if (S.ph === 'gsz' && ses.my.sz != null && !p.gv) send('act', typeof ses.my.sz === 'object' ? { t: 'gsz', id: me.id, r: S.r, lo: ses.my.sz.lo, la: ses.my.sz.la } : { t: 'gsz', id: me.id, r: S.r, u: ses.my.sz });
   if (S.ph === 'gstop' && ses.my.stop != null && !p.gv) send('act', { t: 'gstp', id: me.id, r: S.r, e: ses.my.stop });
-  if (S.ph === 'gcap' && ses.my.cap && !p.gv) send('act', { t: 'gcp', id: me.id, r: S.r, a: ses.my.cap.a, b: ses.my.cap.b });
+  if (S.ph === 'gcap' && ses.my.cap && !p.gv) send('act', { t: 'gcp', id: me.id, r: S.r, a: ses.my.cap.a, b: ses.my.cap.b, s: ses.my.cap.s });
   if (S.ph === 'gcv' && ses.my.cv != null && !p.gv) send('act', { t: 'gcv', id: me.id, r: S.r, k: ses.my.cv });
   if (S.ph === 'gest' && ses.my.est != null && !p.gv) send('act', { t: 'gest', id: me.id, r: S.r, n: ses.my.est });
   if (S.ph === 'pbid' && ses.my.bet != null && p.bet == null) send('act', { t: 'pbid', id: me.id, r: S.r, v: ses.my.bet });
@@ -857,5 +861,5 @@ export function sendPuzzle(a) { const S = ses.S; if (!S || S.ph !== 'gpuz' || se
 export function sizeLive(u) { const S = ses.S; if (!S || S.ph !== 'quiz' || S.turn !== me.id || ses.my.ans != null) return; act({ t: 'arr', r: S.r, o: u }); }
 export function sendPin(lo, la) { const S = ses.S; if (!S || S.ph !== 'gsz' || ses.my.sz != null) return; ses.my.sz = { lo, la }; act({ t: 'gsz', r: S.r, lo, la }); hooks.ui(); }
 export function sendSize(u) { const S = ses.S; if (!S || S.ph !== 'gsz' || ses.my.sz != null) return; ses.my.sz = u; act({ t: 'gsz', r: S.r, u }); hooks.ui(); }
-export function sendCap(a, b) { const S = ses.S; if (!S || S.ph !== 'gcap' || ses.my.cap) return; a = capClean(a); b = capClean(b); if (!a && !b) return; ses.my.cap = { a, b }; act({ t: 'gcp', r: S.r, a, b }); hooks.ui(); }
+export function sendCap(a, b, s) { const S = ses.S; if (!S || S.ph !== 'gcap' || ses.my.cap) return; a = capClean(a); b = capClean(b); if (!a && !b) return; ses.my.cap = { a, b, s: s | 0 }; act({ t: 'gcp', r: S.r, a, b, s: s | 0 }); hooks.ui(); }
 export function voteCap(k) { const S = ses.S; if (!S || S.ph !== 'gcv' || ses.my.cv != null) return; ses.my.cv = k; act({ t: 'gcv', r: S.r, k }); hooks.ui(); }

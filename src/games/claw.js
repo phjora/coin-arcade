@@ -1,9 +1,9 @@
 // Greifautomat: Der Greifer fährt gleichmäßig hin und her. Ein Tipp stoppt ihn, dann senkt er sich und packt zu.
 // Nichts ist gewürfelt: Ob der Greifer hält, hängt allein davon ab, wie mittig er über dem Preis steht.
 // Der Stern ist klein und verdoppelt, die Kugeln sind groß und geben den Einsatz zurück.
-import { clamp, seeded } from '../util.js?v=261222-0624';
-import { sfx, buzz } from '../audio.js?v=261222-0624';
-import { cx, fx, pop, burst, pdisc, DT, DISP } from '../stage.js?v=261222-0624';
+import { clamp, seeded } from '../util.js?v=261222-0637';
+import { sfx, buzz } from '../audio.js?v=261222-0637';
+import { cx, fx, pop, burst, pdisc, DT, DISP } from '../stage.js?v=261222-0637';
 
 // Kasten, Schiene, Boden und der Fahrweg des Greifers
 const L = 9, R = 91, YR = 33, YF = 133, XA = 16, XB = 84, REST = 15, SLOTS = [20, 35, 50, 65, 80];

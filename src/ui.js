@@ -1,17 +1,17 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261222-0624';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261222-0624';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261222-0624';
-import { RULES, GAME_IDS } from './config.js?v=261222-0624';
-import { GAMES, SOON } from './games/index.js?v=261222-0624';
-import { OBJ, drawObj } from './sketch.js?v=261222-0624';
-import { PUZZLE } from '../data/puzzle.js?v=261222-0624';
-import { SZENEN } from '../data/szenen.js?v=261222-0624';
-import { GRENZE } from '../data/orte.js?v=261222-0624';
-import { EUROPA } from '../data/europa.js?v=261222-0624';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261222-0624';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261222-0624';
-import { confettiRain, fx } from './stage.js?v=261222-0624';
+import { $, h, clamp, store } from './util.js?v=261222-0637';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261222-0637';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261222-0637';
+import { RULES, GAME_IDS } from './config.js?v=261222-0637';
+import { GAMES, SOON } from './games/index.js?v=261222-0637';
+import { OBJ, drawObj } from './sketch.js?v=261222-0637';
+import { PUZZLE } from '../data/puzzle.js?v=261222-0637';
+import { SZENEN } from '../data/szenen.js?v=261222-0637';
+import { GRENZE } from '../data/orte.js?v=261222-0637';
+import { EUROPA } from '../data/europa.js?v=261222-0637';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261222-0637';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261222-0637';
+import { confettiRain, fx } from './stage.js?v=261222-0637';
 
 let prac = null;
 let ctx = {};
@@ -204,7 +204,7 @@ function machine(kids, p, onStart, note) {
   if (note) kids.push(h('p', 'small', note));
 }
 /* ---------- Gemeinsame Runde: ansagen, setzen, aufzählen, abstimmen ---------- */
-let gCall = null, gStep = 1, gKey = '', tieKey = '', estVal = null, ordKey = '', ordArr = [0, 1, 2, 3], ordSel = -1, pzKey = '', pzArr = [], pzSel = -1, stopKey = '', stopT0 = 0, stopIv = 0, flKey = '', flT0 = 0, sqKey = '', sqT0 = 0, sqN = 0, capKey = '', capA = '', capB = '', capSel = -1;
+let gCall = null, gStep = 1, gKey = '', tieKey = '', estVal = null, ordKey = '', ordArr = [0, 1, 2, 3], ordSel = -1, pzKey = '', pzArr = [], pzSel = -1, stopKey = '', stopT0 = 0, stopIv = 0, flKey = '', flT0 = 0, sqKey = '', sqT0 = 0, sqN = 0, capKey = '', capA = '', capB = '', capSel = -1, capStep = 0;
 const secs = ms => (ms >= 0 ? '+' : '−') + (Math.abs(ms) / 1000).toFixed(2).replace('.', ',') + ' s';
 // Größenvergleich: links steht das feste Objekt, rechts wird das andere durch Ziehen größer oder kleiner.
 // u = Höhe rechts geteilt durch Höhe links. truth = echtes Verhältnis (nur bei der Auflösung).
@@ -279,58 +279,67 @@ function sizeCanvas(a, b, u, o) {
   }
   return c;
 }
-// Sprechblasen-Runde: Bild mit zwei Figuren (links türkis, rechts pink), darüber die beiden Blasen in denselben Farben
+// Sprechblasen-Runde: Bild mit Figuren (links türkis, rechts pink), dazu je nach Bild zwei Sprechblasen, eine Sprechblase oder ein Satz darunter
 function capScene(i) {
   const sc = SZENEN[i] || SZENEN[0], c = document.createElement('canvas'), W = 320, H = 150, D = 2, base = 138, top = 126; c.width = W * D; c.height = H * D; c.className = 'szcv capcv';
   const g = c.getContext('2d'); g.setTransform(D, 0, 0, D, 0, 0);
   g.strokeStyle = 'rgba(244,241,255,.35)'; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(8, base + 0.5); g.lineTo(W - 8, base + 0.5); g.stroke(); g.setLineDash([]);
   sc.it.forEach(([id, x, hh, flip, lift, role]) => {
     g.save(); g.translate(x * W, 0); if (flip) g.scale(-1, 1);
-    drawObj(g, id, 0, base - (lift || 0) * top, hh * top, role === 'l' ? '#2de2e6' : role === 'r' ? '#ff5fa2' : 'rgba(244,241,255,.5)', role ? 2.4 : 1.6);
+    drawObj(g, id, 0, base - (lift || 0) * top, hh * top, role === 'l' ? '#2de2e6' : role === 'r' ? '#ff5fa2' : role === 'c' ? '#f4f1ff' : 'rgba(244,241,255,.5)', role ? 2.4 : 1.6);
     g.restore();
   });
   return c;
 }
-function capBubs(i, left, right) {
+// Bild samt Textfeldern in der passenden Form. left/right sind fertige Elemente (Text oder Eingabefeld).
+function capFrame(i, left, right) {
   const sc = SZENEN[i] || SZENEN[0], xl = (sc.it.find(q => q[5] === 'l') || [0, 0.25])[1], xr = (sc.it.find(q => q[5] === 'r') || [0, 0.75])[1];
   const mk = (cls, kid, tx) => { const b = h('div', 'bub ' + cls, null, [kid]); b.style.setProperty('--tx', clamp(tx * 100, 14, 86) + '%'); return b; };
-  return h('div', 'bubs', null, [mk('bl', left, xl / 0.49), mk('br', right, (xr - 0.51) / 0.49)]);
+  if (sc.f === 'cap') return [capScene(i), h('div', 'bub ln', null, [left])];
+  if (sc.f === 'one') return [h('div', 'bubs one', null, [mk('bl', left, xl)]), capScene(i)];
+  return [h('div', 'bubs', null, [mk('bl', left, xl / 0.49), mk('br', right, (xr - 0.51) / 0.49)]), capScene(i)];
 }
 const capTxt = t => h('span', 'bubt' + (t ? '' : ' none'), t || '…');
+const capShow = e => capFrame(e.sc, capTxt(e.a), capTxt(e.b));
+const capLines = x => (SZENEN[x.sc] || {}).f ? [h('span', 'cl', x.a || '…')] : [h('span', 'cl', x.a || '…'), h('span', 'cr', x.b || '…')];
 function buildCap(kids, p) {
-  const S = ses.S, g = S.g, sc = SZENEN[g.sc] || SZENEN[0], nameOf = id => { const x = S.p.find(y => y.id === id); return x ? (x.id === me.id ? 'Du' : x.n) : '?'; };
+  const S = ses.S, g = S.g, scs = g.scs || [0, 1, 2], nameOf = id => { const x = S.p.find(y => y.id === id); return x ? (x.id === me.id ? 'Du' : x.n) : '?'; };
   if (S.ph === 'gcap') {
     kids.push(simBar('Sprechblasen'));
-    if (!p || p.out) { kids.push(capBubs(g.sc, capTxt(''), capTxt('')), capScene(g.sc), h('p', null, 'Die anderen schreiben gerade. Gleich darfst du mit abstimmen.')); return; }
-    if (ses.my.cap || p.gv) { const m = ses.my.cap || { a: '', b: '' }; kids.push(say('Abgegeben', 'Warte, bis alle fertig sind. Danach stimmt ihr ab.'), capBubs(g.sc, capTxt(m.a), capTxt(m.b)), capScene(g.sc)); return; }
-    if (capKey !== ses.my.k) { capKey = ses.my.k; capA = ''; capB = ''; }
-    const ta = (val, ph, set) => { const t = h('textarea', 'bubin'); t.maxLength = 60; t.rows = 3; t.placeholder = ph; t.value = val; t.setAttribute('aria-label', ph); t.autocomplete = 'off'; t.oninput = () => { set(t.value); }; return t; };
-    const A = ta(capA, 'Was sagt ' + sc.l + '?', v => { capA = v; }), B = ta(capB, 'Was sagt ' + sc.r + '?', v => { capB = v; });
-    kids.push(say('Was sagen die beiden?', 'Tipp in die Sprechblasen. Je witziger, desto besser.'), capBubs(g.sc, A, B), capScene(g.sc));
-    kids.push(btn('Abgeben', '', () => { if (!A.value.trim() && !B.value.trim()) { A.focus(); return; } sendCap(A.value, B.value); }), h('p', 'small', 'Danach stimmen alle ab, welcher Vorschlag am witzigsten ist. Niemand sieht, von wem er stammt.'));
+    if (!p || p.out) { kids.push(h('p', null, 'Die anderen schreiben gerade einen Witz zu einem Bild. Gleich darfst du mit abstimmen.')); return; }
+    if (ses.my.cap || p.gv) { const m = ses.my.cap; kids.push(say('Abgegeben', 'Warte, bis alle fertig sind. Danach stimmt ihr ab.')); if (m) kids.push(...capShow({ sc: scs[m.s], a: m.a, b: m.b })); return; }
+    if (capKey !== ses.my.k) { capKey = ses.my.k; capA = ''; capB = ''; capStep = 0; }
+    const i = scs[capStep], sc = SZENEN[i] || SZENEN[0], left = 2 - capStep;
+    const ta = (val, ph, set) => { const t = h('textarea', 'bubin'); t.maxLength = 60; t.rows = sc.f === 'cap' ? 2 : 3; t.placeholder = ph; t.value = val; t.setAttribute('aria-label', ph); t.autocomplete = 'off'; t.oninput = () => { set(t.value); }; return t; };
+    const A = ta(capA, sc.f === 'cap' ? 'Dein Satz zum Bild' : 'Was sagt ' + sc.l + '?', v => { capA = v; }), B = ta(capB, 'Was sagt ' + sc.r + '?', v => { capB = v; });
+    kids.push(say('Schreib einen Witz zum Bild', sc.f === 'cap' ? 'Tipp unter das Bild, was hier los ist. Je witziger, desto besser.' : sc.f === 'one' ? 'Tipp in die Sprechblase. Je witziger, desto besser.' : 'Tipp in die Sprechblasen, was die beiden sagen. Je witziger, desto besser.'));
+    kids.push(h('p', 'capstep', 'Bild ' + (capStep + 1) + ' von 3'), ...capFrame(i, A, B));
+    kids.push(btn('Abgeben', '', () => { if (!A.value.trim() && (sc.f || !B.value.trim())) { A.focus(); return; } sendCap(A.value, sc.f ? '' : B.value, capStep); }));
+    if (left > 0) kids.push(btn('Fällt dir nichts ein? Anderes Bild (noch ' + left + ')', 'ghost', () => { capStep++; capA = ''; capB = ''; lastKey = ''; betBuilt = ''; ui(); }), h('p', 'small', 'Zurück geht es nicht. Danach stimmen alle ab, welcher Witz am besten ist.'));
+    else kids.push(h('p', 'small', 'Das ist das letzte Bild, das musst du nehmen. Danach stimmen alle ab, welcher Witz am besten ist.'));
     betBuilt = ses.my.k; return;
   }
   const caps = g.caps || [];
   if (S.ph === 'gcv') {
     const own = p ? p.ck : -1, can = k => g.self || k !== own;
     kids.push(simBar('Abstimmen'));
-    if (ses.my.cv != null || (p && p.gv)) { const e = caps[ses.my.cv != null ? ses.my.cv : 0] || { a: '', b: '' }; kids.push(say('Deine Stimme zählt', 'Warte auf die anderen …'), capBubs(g.sc, capTxt(e.a), capTxt(e.b)), capScene(g.sc)); return; }
+    if (ses.my.cv != null || (p && p.gv)) { kids.push(say('Deine Stimme zählt', 'Warte auf die anderen …')); const e = caps[ses.my.cv]; if (e) kids.push(...capShow(e)); return; }
     if (capKey !== ses.my.k + 'v') { capKey = ses.my.k + 'v'; capSel = caps.findIndex((e, k) => can(k)); }
-    const e = caps[capSel] || { a: '', b: '' };
-    kids.push(say('Was ist am witzigsten?', g.self ? 'Tipp die Vorschläge an und stimm ehrlich ab. Nur wenn ihr euch einig seid, gibt es einen Sieger.' : 'Tipp die Vorschläge an. Für deinen eigenen kannst du nicht stimmen.'), capBubs(g.sc, capTxt(e.a), capTxt(e.b)), capScene(g.sc));
+    const e = caps[capSel] || caps[0];
+    kids.push(say('Welcher Witz ist am besten?', g.self ? 'Tipp unten die Vorschläge an und stimm ehrlich ab. Nur wenn ihr euch einig seid, gibt es einen Sieger.' : 'Tipp unten die Vorschläge an. Für deinen eigenen kannst du nicht stimmen.'), ...capShow(e));
     kids.push(btn('Für diesen stimmen', '', () => { if (capSel >= 0 && can(capSel)) voteCap(capSel); }), h('p', 'small', 'Alle Vorschläge – antippen zum Ansehen:'));
-    caps.forEach((x, k) => { const b = h('button', 'opt capopt' + (k === capSel ? ' sel' : ''), null, [h('span', 'cl', x.a || '…'), h('span', 'cr', x.b || '…')].concat(k === own ? [h('span', 'cown', g.self ? 'von dir' : 'von dir · nicht wählbar')] : [])); b.type = 'button'; b.disabled = !can(k); b.onclick = () => { audio(); capSel = k; lastKey = ''; ui(); }; kids.push(b); });
+    caps.forEach((x, k) => { const b = h('button', 'opt capopt' + (k === capSel ? ' sel' : ''), null, capLines(x).concat(k === own ? [h('span', 'cown', g.self ? 'von dir' : 'von dir · nicht wählbar')] : [])); b.type = 'button'; b.disabled = !can(k); b.onclick = () => { audio(); capSel = k; lastKey = ''; ui(); }; kids.push(b); });
     return;
   }
   // Ergebnis: Sieger, sein Vorschlag im Bild, darunter alle Vorschläge mit Namen und Stimmen
   const w = g.who ? S.p.find(x => x.id === g.who) : null, mineW = g.who === me.id, win = caps.find(x => x.id === g.who);
   kids.push(w ? turnBar() : h('div', 'turnbar all', 'Sprechblasen'));
-  if (w) kids.push(winBox(w, g.solo ? (mineW ? 'hast als Einziger etwas geschrieben' : 'hat als Einziger etwas geschrieben') : (mineW ? 'hast die meisten Lacher' : 'hat die meisten Lacher')));
+  if (w) kids.push(winBox(w, g.solo ? (mineW ? 'hast als Einziger etwas geschrieben' : 'hat als Einziger etwas geschrieben') : (mineW ? 'hast den besten Witz' : 'hat den besten Witz')));
   else kids.push(h('h2', null, caps.length ? 'Ihr seid euch nicht einig' : 'Niemand hat etwas geschrieben'));
-  if (win) kids.push(capBubs(g.sc, capTxt(win.a), capTxt(win.b)), capScene(g.sc));
+  if (win) kids.push(...capShow(win));
   if (caps.length > 1) {
     const ul = h('ul', 'plist caplist');
-    caps.slice().sort((a, b) => (b.id === g.who) - (a.id === g.who) || b.v - a.v).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', null, [h('b', null, nameOf(x.id)), h('span', 'cl', x.a || '…'), h('span', 'cr', x.b || '…')]), h('span', 'pt', x.v + (x.v === 1 ? ' Stimme' : ' Stimmen'))])));
+    caps.slice().sort((a, b) => (b.id === g.who) - (a.id === g.who) || b.v - a.v).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', null, [h('b', null, nameOf(x.id))].concat(capLines(x))), h('span', 'pt', x.v + (x.v === 1 ? ' Stimme' : ' Stimmen'))])));
     kids.push(ul);
     if (g.tb && w) kids.push(h('p', 'small', 'Gleichstand bei den Stimmen. ' + (mineW ? 'Du warst' : w.n + ' war') + ' schneller fertig.'));
   }
@@ -398,7 +407,7 @@ const INTRO = {
   puzzle: 'Setz das Bild zusammen. Wer zuerst fertig ist, gewinnt.',
   size: 'Zieh ein Objekt auf die richtige Größe. Wer am nächsten dran ist, gewinnt.',
   map: 'Tipp auf der Karte, wo die Stadt oder das Land liegt. Wer am nächsten dran ist, gewinnt.',
-  cap: 'Ein Bild mit zwei Sprechblasen. Schreib hinein, was die beiden sagen. Danach stimmen alle ab, was am witzigsten ist.'
+  cap: 'Du bekommst ein Bild und schreibst einen Witz dazu. Fällt dir nichts ein, kannst du zweimal ein anderes Bild nehmen. Danach stimmen alle ab.'
 };
 function buildGIntro(kids) {
   const S = ses.S, g = S.g, st = g.kind === 'chain' ? S.p.find(x => x.id === g.start) : null;
@@ -1193,7 +1202,7 @@ export function ui() {
   if (guessing && S.ph === 'gsz' && S.g && S.g.kind === 'map') { if (mapVal && ses.deadline - Date.now() < 700) sendPin(mapVal.lo, mapVal.la); } // Zeit um: der gesetzte Punkt zählt
   else if (guessing && S.ph === 'gsz' && ses.deadline - Date.now() < 700) sendSize(szVal); // Zeit um: aktuelle Größe zählt
   if (guessing && S.ph === 'gstop' && S.g && S.g.kind === 'seq' && sqKey === ses.my.k && ses.deadline - Date.now() < 700) sendStop(sqN); // Zeit um: bisheriger Stand zählt
-  if (guessing && S.ph === 'gcap' && capKey === ses.my.k && (capA.trim() || capB.trim()) && ses.deadline - Date.now() < 700) sendCap(capA, capB); // Zeit um: Getipptes zählt
+  if (guessing && S.ph === 'gcap' && capKey === ses.my.k && (capA.trim() || capB.trim()) && ses.deadline - Date.now() < 700) sendCap(capA, (SZENEN[(S.g.scs || [])[capStep]] || {}).f ? '' : capB, capStep); // Zeit um: Getipptes zählt
   const asking = !!S && S.ph === 'dask' && !!S.du && S.du.a === me.id && ses.my.du == null;
   if (key !== lastKey) { if ((betting || tying || asking || guessing) && betBuilt === ses.my.k) return; lastKey = key; if (!thr) build(); }
 }
