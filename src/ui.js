@@ -1,16 +1,16 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261222-0204';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261222-0204';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261222-0204';
-import { RULES, GAME_IDS } from './config.js?v=261222-0204';
-import { GAMES, SOON } from './games/index.js?v=261222-0204';
-import { OBJ, drawObj } from './sketch.js?v=261222-0204';
-import { PUZZLE } from '../data/puzzle.js?v=261222-0204';
-import { GRENZE } from '../data/orte.js?v=261222-0204';
-import { EUROPA } from '../data/europa.js?v=261222-0204';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261222-0204';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261222-0204';
-import { confettiRain, fx } from './stage.js?v=261222-0204';
+import { $, h, clamp, store } from './util.js?v=261222-0211';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261222-0211';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261222-0211';
+import { RULES, GAME_IDS } from './config.js?v=261222-0211';
+import { GAMES, SOON } from './games/index.js?v=261222-0211';
+import { OBJ, drawObj } from './sketch.js?v=261222-0211';
+import { PUZZLE } from '../data/puzzle.js?v=261222-0211';
+import { GRENZE } from '../data/orte.js?v=261222-0211';
+import { EUROPA } from '../data/europa.js?v=261222-0211';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261222-0211';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261222-0211';
+import { confettiRain, fx } from './stage.js?v=261222-0211';
 
 let prac = null;
 let ctx = {};
@@ -1038,7 +1038,7 @@ export function ui() {
       lastKey = 'pick'; card.className = 'card';
       card.replaceChildren(h('h2', null, 'Training'), h('p', null, 'Welche Disziplin?'),
         ...GAME_IDS.map(id => btn(GAMES[id].name, id === ses.pracGame ? '' : 'alt', () => { lastKey = ''; ctx.startPractice(id); })),
-        h('p', 'small', 'Kommt noch:'), h('div', 'soon', null, SOON.map(n => h('span', null, n))),
+        ...(SOON.length ? [h('p', 'small', 'Kommt noch:'), h('div', 'soon', null, SOON.map(n => h('span', null, n)))] : []),
         btn('Zurück', 'ghost', () => { lastKey = ''; ses.mode = 'home'; ui(); }));
     }
     return;
