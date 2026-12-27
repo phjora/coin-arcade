@@ -23,6 +23,8 @@ export const RULES = {
   duel: true,
   // Der alleinige Führende wirft so viele Stufen schwerer (0 = aus)
   leaderHandicap: 1,
+  // Mini-Poker (All In oder Fold): Startchips, Zahl der Hände, Blinds je Hand (klein, groß), Sekunden Bedenkzeit
+  poker: { chips: 100, hands: 3, blinds: [[5, 10], [10, 20], [20, 40]], secs: 20 },
   // Blindrunde: Mit dieser Wahrscheinlichkeit bleibt das Minispiel einer Runde bis nach dem Setzen geheim (nie in Runde 1, nie zweimal hintereinander)
   blind: 0.3,
   // Farbe merken: Abstand der falschen Töne zur richtigen Farbe (kleiner = schwerer, 0.03 ist schon sehr knapp)

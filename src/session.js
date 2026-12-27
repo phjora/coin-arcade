@@ -1,26 +1,27 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261227-1836';
-import { connect, netKind } from './transport.js?v=261227-1836';
-import { RULES, GAME_IDS } from './config.js?v=261227-1836';
-import { FRAGEN } from '../data/fragen.js?v=261227-1836';
-import { EMOJI } from '../data/emoji.js?v=261227-1836';
-import { ANSAGEN } from '../data/ansagen.js?v=261227-1836';
-import { WORTKETTE } from '../data/wortkette.js?v=261227-1836';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261227-1836';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261227-1836';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261227-1836';
-import { PUZZLE } from '../data/puzzle.js?v=261227-1836';
-import { MARKEN } from '../data/marken.js?v=261227-1836';
-import { OBJ, sizePair } from './sketch.js?v=261227-1836';
-import { FIND_TARGETS, findLayout, findHit } from './find.js?v=261227-1836';
-import { AUSSAGEN } from '../data/aussagen.js?v=261227-1836';
-import { WOERTER } from '../data/woerter.js?v=261227-1836';
-import { FLAGGEN } from '../data/flaggen.js?v=261227-1836';
-import { ORTE } from '../data/orte.js?v=261227-1836';
-import { LAENDER } from '../data/europa.js?v=261227-1836';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261227-1836';
-import { SZENEN } from '../data/szenen.js?v=261227-1836';
+import { store, tab, clamp } from './util.js?v=261227-1847';
+import { connect, netKind } from './transport.js?v=261227-1847';
+import { RULES, GAME_IDS } from './config.js?v=261227-1847';
+import { FRAGEN } from '../data/fragen.js?v=261227-1847';
+import { EMOJI } from '../data/emoji.js?v=261227-1847';
+import { ANSAGEN } from '../data/ansagen.js?v=261227-1847';
+import { WORTKETTE } from '../data/wortkette.js?v=261227-1847';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261227-1847';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261227-1847';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261227-1847';
+import { PUZZLE } from '../data/puzzle.js?v=261227-1847';
+import { MARKEN } from '../data/marken.js?v=261227-1847';
+import { OBJ, sizePair } from './sketch.js?v=261227-1847';
+import { newDeck, evalHand, handName, payout } from './poker.js?v=261227-1847';
+import { FIND_TARGETS, findLayout, findHit } from './find.js?v=261227-1847';
+import { AUSSAGEN } from '../data/aussagen.js?v=261227-1847';
+import { WOERTER } from '../data/woerter.js?v=261227-1847';
+import { FLAGGEN } from '../data/flaggen.js?v=261227-1847';
+import { ORTE } from '../data/orte.js?v=261227-1847';
+import { LAENDER } from '../data/europa.js?v=261227-1847';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261227-1847';
+import { SZENEN } from '../data/szenen.js?v=261227-1847';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -72,12 +73,15 @@ function onAct(d) {
 }
 
 /* ---------- Spielleitung ---------- */
+const TEST_KINDS = ['poker', 'call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size', 'bet', 'map', 'count', 'seq', 'cap', 'find'];
 export function createGame() {
   const abc = 'abcdefghjkmnpqrstuvwxyz'; let code = ''; for (let i = 0; i < 4; i++) code += abc[Math.floor(Math.random() * abc.length)];
   ses.code = code; ses.isHost = true; ses.mode = 'game';
   // m = Partie-Zähler, mode = coins | duel, disc = Disziplin oder 'mix', game = Minispiel dieser Runde, lvl = Schwierigkeit
   ses.S = { c: code, m: 0, ph: 'lobby', r: 0, n: 5, mode: 'coins', disc: 'mix', game: GAME_IDS[0], balls: 5, start: 50, lvl: 1, left: 0, p: [], q: null, qa: -1, turn: null, order: [], ti: 0, pick: -1, tw: [], g: null, cu: null };
   ses.H = { end: 0, used: [], ans: {}, qr: -1 };
+  // Testlink: Mit ?test=poker (oder einer anderen Art) kommt in dieser Partie nur diese gemeinsame Runde, ohne Einzelrunden dazwischen
+  try { const t = new URLSearchParams(location.search).get('test'); if (TEST_KINDS.includes(t)) { ses.H.test = t; ses.S.test = t; } } catch (e) {}
   hostAct({ t: 'join', id: me.id, n: me.name }); enterRoom(code); hooks.ui();
 }
 function setPhase(ph, ms) { ses.S.ph = ph; ses.H.end = Date.now() + ms; ses.deadline = ses.H.end; dirty = true; } // deadline sofort mitziehen: sonst hält die Anzeige beim Spielleiter die neue Phase kurz für abgelaufen
@@ -135,6 +139,7 @@ function hostAct(d) {
       H.oa[p.id] = { ok: o.every((k, j) => S.g.items[k] === H.ordQ.o[j]), at: H.cseq++ }; p.gv = true;
     }
   }
+  else if (d.t === 'gpk') { const pk = S.g && S.g.pk; if (S.ph === 'gpk' && d.r === S.r && pk && pk.st === 'act' && pk.turn === p.id && d.h === pk.hn) pokerAct(p.id, !!d.a); }
   else if (d.t === 'gfd') { if (S.ph === 'gpuz' && d.r === S.r && !p.out && !H.pzWin && S.g.fd && isFinite(+d.x) && isFinite(+d.y) && findHit(findLayout(S.g.fd), +d.x, +d.y)) { H.pzWin = p.id; p.gv = true; } }
   else if (d.t === 'gpz') { const a = d.a; if (S.ph === 'gpuz' && d.r === S.r && !p.out && !H.pzWin && S.g.pz && Array.isArray(a) && a.length === S.g.pz.c * S.g.pz.r && a.every((k, j) => k === j)) { H.pzWin = p.id; p.gv = true; } }
   else if (d.t === 'gsz' && S.g && S.g.kind === 'map') { if (S.ph === 'gsz' && d.r === S.r && !p.out && !p.gv && isFinite(+d.lo) && isFinite(+d.la)) { H.mp[p.id] = { lo: clamp(+d.lo, -13, 44), la: clamp(+d.la, 33, 73), at: H.cseq++ }; p.gv = true; } }
@@ -177,7 +182,7 @@ function hostAct(d) {
 export function startMatch() {
   const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; x.rk = 0; x.rk0 = 0; }); S.r = 0; S.jp = 0; ses.H.used = []; ses.H.dueled = [];
   // Erste Partie in diesem Raum: Vor Runde 1 sehen alle kurz, wie das Spiel läuft. Der Spielleiter kann abkürzen.
-  if (coins() && S.m === 1) { S.g = null; S.cu = null; S.du = null; S.pr = null; S.turn = null; S.tw = []; setPhase('intro', 30000); } else nextRound();
+  if (coins() && S.m === 1 && !ses.H.test) { S.g = null; S.cu = null; S.du = null; S.pr = null; S.turn = null; S.tw = []; setPhase('intro', 30000); } else nextRound();
   hooks.ui();
 }
 export function introGo() { const S = ses.S; if (S && ses.isHost && S.ph === 'intro') { ses.H.end = Date.now(); hooks.ui(); } }
@@ -199,6 +204,7 @@ function nextRound() {
   const top = S.p.filter(p => !p.out).sort((a, b) => b.sc - a.sc);
   if (RULES.leaderHandicap && S.r > 1 && top.length > 1 && top[0].sc > top[1].sc) top[0].hc = RULES.leaderHandicap;
   // Duell und Aufholwürfe zeigen das Minispiel schon vorher, dann ist die Runde nicht blind
+  if (ses.H.test) { S.sg = 1; if (startGroup()) return; }
   if (startDuel() || startCatch()) return;
   S.bl = isBlind(S.r) ? 1 : 0; beginBet();
 }
@@ -283,6 +289,7 @@ function fillBag() { const H = ses.H; do { H.gbag = ['call', 'chain', 'est', 'or
 // Liegt die Runde zu zweit oben, rutscht sie im Stapel hinter die nächste andere Art und kommt später dran.
 function nextKind() {
   const H = ses.H; ensureBag();
+  if (H.test) { H.gbag = [H.test].concat(H.gbag.filter(k => k !== H.test)); return H.test; }
   if (H.gbag[0] === 'cap' && ses.S.p.filter(p => p.sc > 0).length < 3) {
     if (H.gbag.length < 2) fillBag();
     const i = H.gbag.findIndex(k => k !== 'cap'), k = H.gbag.splice(i, 1)[0];
@@ -310,6 +317,7 @@ function nextInfo() {
   const S = ses.S, H = ses.H, lastRound = S.r >= S.n, bl = !lastRound && coins() && isBlind(S.r + 1), round = lastRound ? { t: 'end' } : { t: 'round', r: S.r + 1, game: bl ? '' : gameFor(S.r + 1), bl: bl ? 1 : 0 };
   if (!coins()) return round;
   const alive = S.p.filter(p => p.sc > 0).length; if (!alive || (S.p.length > 1 && alive < 2)) return { t: 'end' };
+  if (H.test && !lastRound) return { t: 'group', kind: H.test };
   if (!S.sg && RULES.group && alive >= 2) return { t: 'group', kind: nextKind() };
   if ((S.sg || 0) < 2 && !S.pr && RULES.pair && S.r === Math.ceil(S.n / 2) && S.p.length >= 3) return { t: 'pair' };
   return round;
@@ -342,6 +350,7 @@ function startGroup() {
   else if (kind === 'count') S.g.topic = 'Blitzzählen';
   else if (kind === 'seq') S.g.topic = 'Lichtfolge';
   else if (kind === 'find') S.g.topic = 'Suchbild';
+  else if (kind === 'poker') S.g.topic = 'Mini-Poker';
   else if (kind === 'cap') S.g.topic = 'Sprechblasen';
   else if (kind === 'bet') {
     // Wettduell: Zwei werden ausgelost und spielen ein ausgelostes Spiel. Die anderen tippen auf den Sieger.
@@ -415,6 +424,83 @@ function groupEnd() {
 }
 // Farbe aus dem OKLCH-Farbraum: Dort ist ein gleicher Abstand für das Auge überall etwa gleich groß,
 // egal ob Rot, Grün oder Blau. null, wenn die Farbe am Bildschirm nicht darstellbar ist.
+/* ---------- Mini-Poker: All In oder Fold ---------- */
+// S.g.pk: seats = Sitzreihenfolge, ch = Chips vor sich, put = in dieser Hand gesetzt, a = Entscheidung ('a' All In, 'f' Fold, 'c' schon genug gesetzt),
+// hc = die zwei eigenen Karten (jedes Handy zeigt nur die eigenen), bd = offene Tischkarten, st = deal | act | show | win
+function pokerStart() {
+  const S = ses.S, seats = S.p.filter(p => !p.out).map(p => p.id).sort(() => Math.random() - 0.5), ch = {};
+  seats.forEach(id => { ch[id] = RULES.poker.chips; });
+  S.g.pk = { n: RULES.poker.hands, hn: 0, seats, ch, btn: -1 };
+  pokerDeal();
+}
+function pokerDeal() {
+  const S = ses.S, H = ses.H, pk = S.g.pk, P = RULES.poker; pk.hn++;
+  // Der Geber wandert jede Hand einen Platz weiter. Zu zweit setzt der Geber den kleinen Blind und entscheidet zuerst.
+  let b = pk.btn; do { b = (b + 1) % pk.seats.length; } while (pk.ch[pk.seats[b]] <= 0); pk.btn = b;
+  const from = pk.seats.slice(b).concat(pk.seats.slice(0, b)).filter(id => pk.ch[id] > 0), two = from.length === 2;
+  const sb = two ? from[0] : from[1], bb = two ? from[1] : from[2], iB = from.indexOf(bb), bl = P.blinds[Math.min(pk.hn, P.blinds.length) - 1], deck = newDeck();
+  pk.d = from[0]; pk.sb = sb; pk.bb = bb; pk.bl = bl; pk.ord = from.slice(iB + 1).concat(from.slice(0, iB + 1));
+  pk.hc = {}; pk.put = {}; pk.a = {}; pk.bd = []; pk.res = null; pk.turn = null; pk.st = 'deal';
+  from.forEach(id => { pk.hc[id] = [deck.pop(), deck.pop()]; pk.put[id] = 0; pk.a[id] = null; });
+  H.pkBoard = [deck.pop(), deck.pop(), deck.pop(), deck.pop(), deck.pop()];
+  // Blinds gehen automatisch. Wer dafür alle Chips braucht, ist damit schon All In.
+  const post = (id, v) => { const x = Math.min(pk.ch[id], v); pk.ch[id] -= x; pk.put[id] = x; if (!pk.ch[id]) pk.a[id] = 'a'; };
+  post(sb, bl[0]); post(bb, bl[1]);
+  setPhase('gpk', 4000);
+}
+// Wer ist als Nächstes dran? Der Reihe nach alle, die noch nicht entschieden haben. Der große Blind kommt zuletzt.
+function pokerNext() {
+  const pk = ses.S.g.pk, live = pk.ord.filter(id => pk.a[id] !== 'f');
+  if (live.length > 1) {
+    const top = Math.max(0, ...pk.ord.filter(id => pk.a[id] === 'a').map(id => pk.put[id]));
+    for (const id of pk.ord) if (pk.a[id] == null) {
+      // Wer mit seinem Blind schon so viel gesetzt hat wie das höchste All In, ist ohne Entscheidung dabei
+      if (top > 0 && pk.put[id] >= top) { pk.a[id] = 'c'; continue; }
+      pk.turn = id; pk.st = 'act'; setPhase('gpk', RULES.poker.secs * 1000); return;
+    }
+  }
+  pokerShow();
+}
+function pokerAct(id, allin) {
+  const pk = ses.S.g.pk;
+  if (allin) { pk.put[id] += pk.ch[id]; pk.ch[id] = 0; pk.a[id] = 'a'; pk.ord.forEach(x => { if (pk.a[x] === 'c' && pk.put[x] < pk.put[id]) pk.a[x] = null; }); }
+  else pk.a[id] = 'f';
+  pk.turn = null; dirty = true; pokerNext();
+}
+function pokerShow() {
+  const pk = ses.S.g.pk, live = pk.ord.filter(id => pk.a[id] !== 'f'); pk.turn = null;
+  // Nur einer übrig: Er gewinnt, ohne seine Karten zu zeigen. Sonst werden die Karten aufgedeckt und die fünf Tischkarten kommen.
+  if (live.length < 2) { pokerSettle(); return; }
+  pk.st = 'show'; setPhase('gpk', 3000);
+}
+function pokerSettle() {
+  const pk = ses.S.g.pk, H = ses.H, live = pk.ord.filter(id => pk.a[id] !== 'f'), val = {}, nm = {}, net = {};
+  if (live.length > 1) live.forEach(id => { val[id] = evalHand(pk.hc[id].concat(H.pkBoard)); nm[id] = handName(val[id]); });
+  const r = payout(pk.put, live, val, pk.ord);
+  pk.ord.forEach(id => { const got = (r.win[id] || 0) + (r.back[id] || 0); pk.ch[id] += got; net[id] = got - pk.put[id]; });
+  pk.res = { net, nm, win: Object.keys(r.win), solo: live.length < 2 ? 1 : 0 }; pk.st = 'win';
+  setPhase('gpk', live.length < 2 ? 5000 : 8000);
+}
+function pokerTick(over) {
+  const S = ses.S, H = ses.H, pk = S.g.pk; if (!pk) return;
+  if (pk.st === 'deal') { if (over) pokerNext(); }
+  else if (pk.st === 'act') { if (over && pk.turn) pokerAct(pk.turn, false); } // Zeit um: Fold
+  else if (pk.st === 'show') {
+    if (over) {
+      if (pk.bd.length < 5) { pk.bd = H.pkBoard.slice(0, pk.bd.length < 3 ? 3 : pk.bd.length + 1); setPhase('gpk', pk.bd.length < 5 ? 2500 : 3000); }
+      else pokerSettle();
+    }
+  }
+  else if (pk.st === 'win' && over) {
+    const left = pk.seats.filter(id => pk.ch[id] > 0);
+    if (pk.hn < pk.n && left.length > 1) { pokerDeal(); return; }
+    // Schluss: Wer die meisten Chips hat, gewinnt die gemeinsame Runde. Bei Gleichstand an der Spitze gewinnt niemand.
+    const rank = pk.seats.slice().sort((a, b) => pk.ch[b] - pk.ch[a]), tie = rank.length > 1 && pk.ch[rank[0]] === pk.ch[rank[1]];
+    S.p.forEach(p => { p.call = pk.ch[p.id] != null ? pk.ch[p.id] : null; }); pk.st = 'end';
+    if (tie) { S.g.who = null; S.g.ok = false; S.turn = null; setPhase('gres', 8000); }
+    else { S.g.who = rank[0]; S.g.ok = true; S.turn = rank[0]; setPhase('gres', 9000); }
+  }
+}
 function oklch(L, C, hDeg) {
   const h = hDeg * Math.PI / 180, a = C * Math.cos(h), b = C * Math.sin(h);
   const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
@@ -559,6 +645,7 @@ function hostTick() {
         const n = S.g.pz.c * S.g.pz.r; let o; do { o = Array.from({ length: n }, (_, k) => k).sort(() => Math.random() - 0.5); } while (o.every((k, j) => k === j) || (o.some((k, j) => k === j) && Math.random() < 0.9));
         S.g.pz.perm = o; H.pzWin = null; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gpuz', 120000);
       }
+      else if (S.g.kind === 'poker') { S.p.forEach(p => { p.gv = false; p.call = null; }); pokerStart(); }
       else if (S.g.kind === 'find') {
         // Suchbild: Ein Ding wird gezeigt, wer es im Wimmelbild zuerst antippt, gewinnt sofort
         S.g.fd = { seed: Math.floor(Math.random() * 1e9), t: draw(FIND_TARGETS.map(t => ({ t })), 'find').t };
@@ -599,6 +686,8 @@ function hostTick() {
       }
       else resolveCalls(alive.filter(p => p.call > 0));
     }
+  } else if (S.ph === 'gpk') {
+    pokerTick(over);
   } else if (S.ph === 'gord') {
     const alive = S.p.filter(p => !p.out);
     if (over || alive.every(p => p.gv)) {
@@ -783,7 +872,7 @@ function hostTick() {
       if (gameOver()) started = true;
       else if (coins()) {
         if (!S.sg) { S.sg = 1; started = startGroup(); }
-        if (!started && S.sg === 1) { S.sg = 2; started = startPair(); }
+        if (!started && S.sg === 1 && !H.test) { S.sg = 2; started = startPair(); }
       }
       if (!started) nextRound();
     }
@@ -818,6 +907,7 @@ function clientTick() {
   if (S.ph === 'gsz' && ses.my.sz != null && !p.gv) send('act', typeof ses.my.sz === 'object' ? { t: 'gsz', id: me.id, r: S.r, lo: ses.my.sz.lo, la: ses.my.sz.la } : { t: 'gsz', id: me.id, r: S.r, u: ses.my.sz });
   if (S.ph === 'gstop' && ses.my.stop != null && !p.gv) send('act', { t: 'gstp', id: me.id, r: S.r, e: ses.my.stop });
   if (S.ph === 'gcap' && ses.my.cap && !p.gv) send('act', { t: 'gcp', id: me.id, r: S.r, a: ses.my.cap.a, b: ses.my.cap.b, s: ses.my.cap.s });
+  if (S.ph === 'gpk' && ses.my.pk && S.g && S.g.pk && S.g.pk.st === 'act' && S.g.pk.turn === me.id && S.g.pk.hn === ses.my.pk.h) send('act', { t: 'gpk', id: me.id, r: S.r, h: ses.my.pk.h, a: ses.my.pk.a });
   if (S.ph === 'gcv' && ses.my.cv != null && !p.gv) send('act', { t: 'gcv', id: me.id, r: S.r, k: ses.my.cv });
   if (S.ph === 'gest' && ses.my.est != null && !p.gv) send('act', { t: 'gest', id: me.id, r: S.r, n: ses.my.est });
   if (S.ph === 'pbid' && ses.my.bet != null && p.bet == null) send('act', { t: 'pbid', id: me.id, r: S.r, v: ses.my.bet });
@@ -837,7 +927,7 @@ export function quit() {
 export function sync() {
   const S = ses.S, p = mine(); if (!S) return;
   const tk = tkey(); let k = (ses.code || '') + ':' + S.m + ':' + S.r + (S.g ? ':g' : S.pr ? ':p' : '') + (S.g && S.g.sqr ? ':s' + S.g.sqr : ''); // mit Raumcode: sonst gilt in einem neuen Raum der Einsatz aus Runde 1 des alten
-  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null, est: null, ord: null, stop: null, pz: null, sz: null, cap: null, cv: null };
+  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null, est: null, ord: null, stop: null, pz: null, sz: null, cap: null, cv: null, pk: null };
   if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== tk)) {
     const sits = coins() && !(S.tw || []).includes(me.id); k = tk;
     ses.T = { k, r: S.r, balls: coins() ? (three() ? 3 : 1) : S.balls, thr: 0, made: 0, pts: 0, streak: 0, mu: 0, done: sits };
@@ -877,6 +967,7 @@ export function sendOrder(o) { const S = ses.S; if (!S || S.ph !== 'gord' || ses
 export function sendStop(e) { const S = ses.S; if (!S || S.ph !== 'gstop' || ses.my.stop != null) return; ses.my.stop = Math.round(e); act({ t: 'gstp', r: S.r, e: ses.my.stop }); hooks.ui(); }
 export function alarm(y, x) { const S = ses.S; if (!S || S.ph !== 'gwin') return; act({ t: 'gal', r: S.r, y: !!y, x: !!x }); hooks.ui(); }
 export function cancelGroup() { const S = ses.S; if (!S || !ses.isHost) return; act({ t: 'gx', r: S.r }); hooks.ui(); }
+export function pokerMove(allin) { const S = ses.S, pk = S && S.g && S.g.pk; if (!pk || S.ph !== 'gpk' || pk.st !== 'act' || pk.turn !== me.id) return; ses.my.pk = { h: pk.hn, a: allin ? 1 : 0 }; act({ t: 'gpk', r: S.r, h: pk.hn, a: ses.my.pk.a }); hooks.ui(); }
 export function sendFind(x, y) { const S = ses.S; if (!S || S.ph !== 'gpuz' || ses.my.pz != null) return; ses.my.pz = [Math.round(x), Math.round(y)]; act({ t: 'gfd', r: S.r, x: ses.my.pz[0], y: ses.my.pz[1] }); hooks.ui(); }
 export function sendPuzzle(a) { const S = ses.S; if (!S || S.ph !== 'gpuz' || ses.my.pz != null) return; ses.my.pz = a.slice(); act({ t: 'gpz', r: S.r, a: ses.my.pz }); hooks.ui(); }
 // Größenvergleich: Zwischenstand für die Zuschauer (ohne die eigene Karte neu aufzubauen) und Abgabe in der gemeinsamen Runde

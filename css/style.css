@@ -417,3 +417,39 @@ select.field{font-size:15px;padding:11px 8px}
 .fdrow strong{font-size:19px;line-height:1.2;color:var(--chalk)}
 .fdrow span{font-size:14px;line-height:1.35;color:#d9d6f2}
 .fdtg{width:64px;height:64px;flex:0 0 auto;background:#05040d;border:2px solid var(--go)}
+
+/* Mini-Poker */
+.pc{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:#f4f1ff;color:#0d0b1e;border-radius:5px;border:2px solid #0d0b1e;font-family:var(--body);font-weight:700;line-height:1;flex:0 0 auto}
+.pc,.pc b,.pc i{text-shadow:none}
+.pc b{font-weight:700}.pc i{font-style:normal}
+.pc.red{color:#d81e4c}
+.pc.back{background:repeating-linear-gradient(45deg,#2a2557,#2a2557 4px,#3a3370 4px,#3a3370 8px);border-color:#5a52a0}
+.pc.sm{width:26px;height:36px;font-size:13px}
+.pc.mid{width:42px;height:58px;font-size:19px}
+.pc.big{width:58px;height:80px;font-size:27px;border-radius:7px}
+.pkmid{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#0f3b2d;border:2px solid #1f7a5a;padding:8px 10px}
+.pkpot{display:grid;justify-items:center;gap:1px;min-width:62px}
+.pkpot span{font-size:12px;color:#bfeedd}
+.pkpot b{font-family:var(--display);font-size:16px;color:var(--go)}
+.pkboard{display:flex;gap:4px}
+.pkseats li{gap:8px;padding:6px 10px}
+.pkseats li.turn{outline:2px solid var(--cyan)}
+.pkseats li.won{background:rgba(249,248,113,.2)}
+.pkseats .nm{display:grid;gap:1px}
+.pkseats .nm small{font-size:12px;font-weight:400;color:#c9c5ea}
+.pkseats .pkhand{display:flex;gap:2px}
+.pkst{font-family:var(--display);font-size:9px;color:#c9c5ea;text-align:right}
+.pkst.all{color:var(--go)}.pkst.fold{color:#ff8fb8}
+.pkmine{display:flex;gap:14px;align-items:center;padding:8px 12px;background:#1b1838;border-left:5px solid var(--go)}
+.pkmine.fold{opacity:.55}
+.pkmine .pkhand{display:flex;gap:6px}
+.pkhint{display:grid;gap:2px}
+.pkhint span{font-size:13px;color:#c9c5ea}
+.pkhint b{font-size:17px;line-height:1.2}
+.pkhint i{font-style:normal;font-size:14px;font-weight:600}
+.pkhint i.s0{color:#ff8fb8}.pkhint i.s1{color:#ffd08a}.pkhint i.s2{color:#8cff9e}.pkhint i.s3{color:var(--go)}
+.btn.huge small{display:block;margin-top:8px;font-family:var(--body);font-size:13px;text-transform:none;font-weight:500}
+.btn.pkall{background:var(--go)}
+.pkhelp{font-size:14px;color:#d9d6f2}
+.pkhelp summary{cursor:pointer;padding:6px 0;color:var(--cyan)}
+.pkhelp ol{margin:4px 0;padding-left:22px}

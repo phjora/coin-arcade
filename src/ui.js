@@ -1,18 +1,19 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261227-1836';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261227-1836';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sendFind, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261227-1836';
-import { RULES, GAME_IDS } from './config.js?v=261227-1836';
-import { GAMES, SOON } from './games/index.js?v=261227-1836';
-import { OBJ, drawObj } from './sketch.js?v=261227-1836';
-import { FW, FH, findLayout, findHit, drawFind, findName } from './find.js?v=261227-1836';
-import { PUZZLE } from '../data/puzzle.js?v=261227-1836';
-import { SZENEN } from '../data/szenen.js?v=261227-1836';
-import { GRENZE } from '../data/orte.js?v=261227-1836';
-import { EUROPA } from '../data/europa.js?v=261227-1836';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261227-1836';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261227-1836';
-import { confettiRain, fx } from './stage.js?v=261227-1836';
+import { $, h, clamp, store } from './util.js?v=261227-1847';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261227-1847';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sendFind, pokerMove, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261227-1847';
+import { RULES, GAME_IDS } from './config.js?v=261227-1847';
+import { GAMES, SOON } from './games/index.js?v=261227-1847';
+import { OBJ, drawObj } from './sketch.js?v=261227-1847';
+import { FW, FH, findLayout, findHit, drawFind, findName } from './find.js?v=261227-1847';
+import { RANKS, SUITS, CATS, suit, rank, evalHand, handName, startHint, HINT } from './poker.js?v=261227-1847';
+import { PUZZLE } from '../data/puzzle.js?v=261227-1847';
+import { SZENEN } from '../data/szenen.js?v=261227-1847';
+import { GRENZE } from '../data/orte.js?v=261227-1847';
+import { EUROPA } from '../data/europa.js?v=261227-1847';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261227-1847';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261227-1847';
+import { confettiRain, fx } from './stage.js?v=261227-1847';
 
 let prac = null;
 let ctx = {};
@@ -57,7 +58,7 @@ function scoreTable() {
   }, 1500);
   return ul;
 }
-const KINDS = { call: 'Ansage', chain: 'Wortkette', est: 'Schätzfrage', order: 'Reihenfolge', stop: 'Stoppuhr', puzzle: 'Puzzle', size: 'Größenvergleich', bet: 'Wettduell', map: 'Wo liegt das?', count: 'Blitzzählen', seq: 'Lichtfolge', cap: 'Sprechblasen', find: 'Suchbild' };
+const KINDS = { call: 'Ansage', chain: 'Wortkette', est: 'Schätzfrage', order: 'Reihenfolge', stop: 'Stoppuhr', puzzle: 'Puzzle', size: 'Größenvergleich', bet: 'Wettduell', map: 'Wo liegt das?', count: 'Blitzzählen', seq: 'Lichtfolge', cap: 'Sprechblasen', find: 'Suchbild', poker: 'Mini-Poker' };
 function ranking(showGain, crown, moves) {
   const S = ses.S, ul = h('ol', 'plist'), unit = isCoins() ? ' C' : ' P';
   S.p.slice().sort((a, b) => b.sc - a.sc).forEach((p, i) => {
@@ -406,6 +407,7 @@ const INTRO = {
   stop: 'Ein Countdown läuft, du siehst nur die ersten drei Zahlen. Stopp blind bei null.',
   seq: 'Sechs Lichter blinken vor. Tipp sie in derselben Reihenfolge nach. Schaffen es mehrere, kommt ein Licht dazu.',
   puzzle: 'Setz das Bild zusammen. Wer zuerst fertig ist, gewinnt.',
+  poker: 'Jeder bekommt 100 Chips und zwei Karten. Du hast immer nur zwei Möglichkeiten: All In oder Fold. Nach drei Händen gewinnt, wer die meisten Chips hat.',
   find: 'Gleich kommt ein Bild voller Zeichnungen. Eine davon sollst du finden und antippen. Wer sie zuerst findet, gewinnt.',
   size: 'Zieh ein Objekt auf die richtige Größe. Wer am nächsten dran ist, gewinnt.',
   map: 'Tipp auf der Karte, wo die Stadt oder das Land liegt. Wer am nächsten dran ist, gewinnt.',
@@ -462,6 +464,7 @@ function buildGBid(kids, p) {
 function buildGroup(kids, p) {
   const S = ses.S, g = S.g, tp = turnP(), mineNow = myTurn(), nm = tp ? tp.n : '?';
   if (g.kind === 'cap' && S.ph !== 'gpick') { buildCap(kids, p); return; }
+  if (g.kind === 'poker' && (S.ph === 'gpk' || S.ph === 'gres')) { buildPoker(kids, p); return; }
   if (S.ph === 'gres' && g.kind === 'bet') {
     const f = id => S.p.find(x => x.id === id), a = f(g.a), b = f(g.b), w = g.who ? f(g.who) : null, ul = h('ul', 'plist'), res = g.res || [0, 0];
     kids.push(h('div', 'turnbar all', 'Wettduell'), w ? winBox(w, w.id === me.id ? 'gewinnst das Wettduell' : 'gewinnt das Wettduell') : h('h2', null, 'Unentschieden'));
@@ -803,6 +806,68 @@ function objGrid(ids, mark) {
 }
 let goneKey = '', goneT0 = 0;
 // Blitzzählen: Coins und Störer auf einem Raster aus 8 x 6 Feldern, aus der Zahl seed auf jedem Handy gleich. small = Auflösung
+// Mini-Poker: eine Spielkarte. c = Zahl 0 bis 51, ohne c die Rückseite.
+function pcard(c, cls) {
+  if (c == null) return h('span', 'pc back ' + (cls || ''));
+  return h('span', 'pc ' + (suit(c) === 1 || suit(c) === 2 ? 'red ' : '') + (cls || ''), null, [h('b', null, RANKS[rank(c)]), h('i', null, SUITS[suit(c)])]);
+}
+function buildPoker(kids, p) {
+  const S = ses.S, g = S.g, pk = g.pk, nameOf = id => { const x = S.p.find(y => y.id === id); return x ? (id === me.id ? 'Du' : x.n) : '?'; };
+  if (S.ph === 'gres') {
+    const w = g.who ? S.p.find(x => x.id === g.who) : null, mineW = g.who === me.id, ul = h('ul', 'plist');
+    kids.push(w ? turnBar() : h('div', 'turnbar all', 'Mini-Poker'));
+    if (w) kids.push(winBox(w, (mineW ? 'gewinnst' : 'gewinnt') + ' das Poker')); else kids.push(h('h2', null, 'Gleichstand an der Spitze'));
+    pk.seats.slice().sort((a, b) => pk.ch[b] - pk.ch[a]).forEach(id => ul.append(h('li', id === me.id ? 'me' : '', null, [h('span', 'nm', nameOf(id) + (id === g.who ? ' · die meisten Chips' : '')), h('span', 'pt', pk.ch[id] + ' Chips')])));
+    kids.push(ul);
+    if (w && g.jpWon) kids.push(potScene('out', g.jpWon, 'Ausschüttung', (mineW ? 'Der Topf geht an dich.' : 'Der Topf geht an ' + w.n + '.')));
+    if (!w && g.jpIn != null) kids.push(potScene('stay', S.jp || 0, 'Der Topf bleibt stehen', (S.jp > g.jpIn ? g.jpIn + ' neu dazu. ' : '') + 'Wer die nächste gemeinsame Runde gewinnt, bekommt ihn.'));
+    kids.push(h('p', w ? 'good' : 'bad', w ? (mineW ? 'Du darfst' : w.n + ' darf') + ' werfen und das Spiel aussuchen. Die anderen Einsätze sind weg.' : 'Kein Sieger. Alle Einsätze wandern in den Topf.'));
+    return;
+  }
+  const mineIn = !!pk.hc[me.id], myA = pk.a[me.id], myTurnNow = pk.st === 'act' && pk.turn === me.id, live = pk.ord.filter(id => pk.a[id] !== 'f'), open = (pk.st === 'show' || pk.st === 'win') && live.length > 1;
+  const pot = pk.ord.reduce((t, id) => t + pk.put[id], 0), res = pk.res;
+  kids.push(h('div', 'turnbar ' + (myTurnNow ? 'mine' : 'all'), myTurnNow ? '▶ Du bist dran' : 'Mini-Poker · Hand ' + pk.hn + ' von ' + pk.n));
+  // Ein Satz dazu, was gerade passiert und was zu tun ist
+  if (pk.st === 'deal') kids.push(say('Hand ' + pk.hn + ' von ' + pk.n + ': Die Karten sind verteilt', (pk.sb === me.id ? 'Du setzt' : nameOf(pk.sb) + ' setzt') + ' automatisch ' + pk.bl[0] + ' Chips (kleiner Blind), ' + (pk.bb === me.id ? 'du' : nameOf(pk.bb)) + ' ' + pk.bl[1] + ' (großer Blind). Gleich geht es reihum.'));
+  else if (myTurnNow) kids.push(say('All In oder Fold?', 'All In: Du setzt alle deine Chips auf deine Karten. Fold: Du steigst aus dieser Hand aus' + (pk.put[me.id] ? ' und verlierst nur die ' + pk.put[me.id] + ' Chips, die schon im Pot liegen.' : ' und verlierst nichts.')));
+  else if (pk.st === 'act') kids.push(say(nameOf(pk.turn) + ' überlegt', 'All In oder Fold? Danach geht es reihum weiter.' + (mineIn && myA == null ? ' Du kommst auch noch dran.' : '')));
+  else if (pk.st === 'show') kids.push(say('Karten auf den Tisch', 'Fünf Karten kommen in die Mitte. Es gewinnt, wer aus seinen zwei und den fünf Tischkarten die beste Hand hat.'));
+  else if (res) {
+    const ws = res.win, iWin = ws.includes(me.id), names = ws.map(nameOf).join(' und ');
+    kids.push(say(ws.length > 1 ? names + ' teilen sich den Pot' : (iWin ? 'Du gewinnst die Hand' : names + ' gewinnt die Hand'), res.solo ? 'Alle anderen sind ausgestiegen.' : ws.length > 1 ? 'Beide haben die gleiche Hand: ' + res.nm[ws[0]] + '.' : 'Mit ' + res.nm[ws[0]] + '.'));
+  }
+  // Tischmitte: Pot und die fünf Gemeinschaftskarten
+  kids.push(h('div', 'pkmid', null, [h('div', 'pkpot', null, [h('span', null, 'Im Pot'), h('b', null, String(pk.st === 'win' ? 0 : pot)), h('span', null, 'Blinds ' + pk.bl[0] + ' / ' + pk.bl[1])]), h('div', 'pkboard', null, [0, 1, 2, 3, 4].map(i => pcard(pk.bd[i], 'mid')))]));
+  // Alle am Tisch
+  const ul = h('ul', 'plist pkseats');
+  pk.seats.forEach(id => {
+    const inH = !!pk.hc[id], a = pk.a[id], tags = [];
+    if (id === pk.d && inH) tags.push('Geber'); if (id === pk.sb && inH) tags.push('kleiner Blind'); if (id === pk.bb && inH) tags.push('großer Blind');
+    const stat = !inH ? 'keine Chips mehr' : a === 'f' ? 'Fold' : a === 'a' ? 'ALL IN' : a === 'c' ? 'dabei' : pk.turn === id ? 'überlegt …' : 'wartet';
+    const net = res && inH ? res.net[id] : null;
+    const cards = inH && open && a !== 'f' ? h('span', 'pkhand', null, pk.hc[id].map(c => pcard(c, 'sm'))) : null;
+    ul.append(h('li', (id === me.id ? 'me ' : '') + (a === 'f' || !inH ? 'out ' : '') + (pk.turn === id ? 'turn ' : '') + (res && res.win.includes(id) ? 'won' : ''), null, [
+      h('span', 'nm', null, [h('b', null, nameOf(id)), h('small', null, [tags.join(' · '), inH && pk.put[id] && pk.st !== 'win' ? pk.put[id] + ' gesetzt' : '', res && res.nm[id] ? res.nm[id] : ''].filter(Boolean).join(' · '))]),
+      cards, h('span', 'pkst' + (a === 'a' ? ' all' : a === 'f' ? ' fold' : ''), net != null ? (net > 0 ? '+' + net : net < 0 ? '−' + (-net) : '±0') : stat),
+      h('span', 'pt', pk.ch[id] + ' Chips')
+    ].filter(Boolean)));
+  });
+  kids.push(ul);
+  // Eigene Karten, groß, mit einer Einschätzung für alle, die kein Poker kennen
+  if (p && mineIn) {
+    const hc = pk.hc[me.id], hint = startHint(hc), full = pk.bd.length ? handName(evalHand(hc.concat(pk.bd))) : '';
+    kids.push(h('div', 'pkmine' + (myA === 'f' ? ' fold' : ''), null, [h('div', 'pkhand', null, hc.map(c => pcard(c, 'big'))), h('div', 'pkhint', null, [h('span', null, myA === 'f' ? 'Deine Karten (ausgestiegen)' : 'Deine Karten'), h('b', null, full || hint[0]), full ? null : h('i', 's' + hint[1], HINT[hint[1]])].filter(Boolean))]));
+    if (myTurnNow) {
+      const all = btn('All In', 'huge pkall', () => { sfx.gold(); buzz(30); pokerMove(true); }), fold = btn('Fold', 'huge ghost', () => { sfx.thunk(); pokerMove(false); });
+      all.append(h('small', null, pk.ch[me.id] + ' Chips setzen')); fold.append(h('small', null, 'aussteigen'));
+      kids.push(h('div', 'row', null, [fold, all]), h('p', 'small', 'Entscheidest du nicht rechtzeitig, zählt das als Fold.'));
+    }
+  } else if (p && !p.out && pk.seats.includes(me.id)) kids.push(h('p', 'small', 'Du hast keine Chips mehr und schaust den Rest zu.'));
+  else kids.push(h('p', 'small', 'Du schaust zu.'));
+  // Kleine Hilfe: Reihenfolge der Hände
+  const det = h('details', 'pkhelp', null, [h('summary', null, 'Was schlägt was?'), h('ol', null, CATS.slice().reverse().map((c, i) => h('li', null, c + [' (fünf in Reihe, gleiche Farbe)', ' (vier gleiche)', ' (Drilling und Paar)', ' (fünf gleiche Farbe)', ' (fünf in Reihe)', ' (drei gleiche)', '', '', ''][i]))), h('p', 'small', 'Oben schlägt unten. Nach ' + pk.n + ' Händen gewinnt, wer die meisten Chips hat.')]);
+  kids.push(det);
+}
 // Suchbild: das Wimmelbild. mark = gesuchtes Ding einkreisen (fürs Ergebnis).
 function findCanvas(fd, mark) {
   const c = h('canvas', 'fdcv' + (mark ? ' res' : '')); c.width = FW * 2; c.height = FH * 2; const g = c.getContext('2d'); g.scale(2, 2);
@@ -983,11 +1048,13 @@ function build() {
         lsel('Spielart', [['coins', 'Mit Fragen'], ['duel', 'Nur Werfen']], S.mode, v => setOpt('mode', v)),
         lsel('Minispiele', [['mix', 'Alle gemischt'], ...GAME_IDS.map(g => [g, 'Nur ' + GAMES[g].name])], S.disc, v => setOpt('disc', v))
       ]));
+      if (S.test) kids.push(say('Testmodus: nur ' + (KINDS[S.test] || S.test), 'In dieser Partie kommt immer nur diese gemeinsame Runde, ohne Einzelrunden dazwischen.'));
       const row = [lsel('Länge', [3, 5, 8].map(n => [n, n + ' Runden']), S.n, v => setOpt('n', v))];
       if (isCoins()) row.push(lsel('Jeder startet mit', RULES.startCoins.map(n => [n, n + ' Coins']), S.start, v => setOpt('start', v)));
       kids.push(h('div', 'row', null, row), btn('Los geht’s', '', startMatch));
     } else {
       kids.push(h('p', 'small', (isCoins() ? 'Coin-Partie mit ' + S.start + ' Coins' : 'Wurfduell') + ' · ' + discName(S.disc) + ' · ' + S.n + ' Runden'));
+      if (S.test) kids.push(h('p', 'small', 'Testmodus: nur ' + (KINDS[S.test] || S.test) + '.'));
       const host = S.p[0]; kids.push(p ? say('Du bist dabei', (host && host.id !== me.id ? host.n : 'Der Spielleiter') + ' startet das Spiel gleich. Du musst jetzt nichts tun.') : h('p', null, 'Trete bei …'));
     }
   } else if (S.ph === 'intro') buildIntro(kids);
@@ -996,7 +1063,7 @@ function build() {
   else if (S.ph === 'gbid') buildGBid(kids, p);
   else if (S.ph === 'gintro') buildGIntro(kids);
   else if (S.ph === 'gtie') buildTie(kids, p);
-  else if (['gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'gcap', 'gcv', 'gdo', 'gres', 'gpick'].includes(S.ph)) buildGroup(kids, p);
+  else if (['gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'gcap', 'gcv', 'gpk', 'gdo', 'gres', 'gpick'].includes(S.ph)) buildGroup(kids, p);
   else if (['pbid', 'pq', 'pres'].includes(S.ph)) buildPair(kids, p);
   else if (S.ph === 'cask' || S.ph === 'cres') buildCatch(kids, p);
   else if (S.ph === 'dask' || S.ph === 'dres') buildDuel(kids, p);
@@ -1054,7 +1121,7 @@ function onPhase(S, p) {
   else if (S.ph === 'tres') { if (tp && tp.gain > 0) { sfx.jackpot(); fx.hype = 1; confettiRain(50); } else if (tp && tp.mu) sfx.coin(); else sfx.wrong(); }
   else if (S.ph === 'quiz') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'end') { confettiRain(140); fx.hype = 1; sfx.win(); }
-  else if (['bet', 'bint', 'gbid', 'gintro', 'gtie', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'gcap', 'gcv', 'pbid', 'pq'].includes(S.ph)) sfx.go();
+  else if (['bet', 'bint', 'gbid', 'gintro', 'gtie', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'gcap', 'gcv', 'gpk', 'pbid', 'pq'].includes(S.ph)) sfx.go();
   else if (S.ph === 'pres') { if (S.pr && S.pr.ok) sfx.right(); else sfx.wrong(); }
   else if (S.ph === 'gdo') { if (myTurn()) { sfx.go(); buzz(60); } else sfx.beep(); }
   else if (S.ph === 'gres') { if (S.g && S.g.ok) sfx.right(); else sfx.wrong(); }
@@ -1078,7 +1145,7 @@ function whereAmI(S) {
   const ph = S.ph, ex = S.du ? 'Zwischenspiel · Duell' : S.cu ? 'Zwischenspiel · Aufholwürfe für den Letzten' : S.pr ? 'Zwischenspiel · Zweierrunde' : null;
   if (S.ph === 'intro') return null;
   const part = ex || (S.g ? 'Teil 2 von 2 · Alle zusammen, einer gewinnt' : 'Teil 1 von 2 · Jeder für sich: Frage und Wurf');
-  const step = ['bet', 'gbid', 'pbid', 'dask', 'cask'].includes(ph) ? 0 : ['quiz', 'reveal', 'bint', 'gintro', 'gtie', 'gdo', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'gcap', 'gcv', 'pq', 'pres'].includes(ph) ? 1 : ['ready', 'throw', 'tres', 'gres', 'gpick'].includes(ph) ? 2 : 3;
+  const step = ['bet', 'gbid', 'pbid', 'dask', 'cask'].includes(ph) ? 0 : ['quiz', 'reveal', 'bint', 'gintro', 'gtie', 'gdo', 'gwin', 'gest', 'gord', 'gstop', 'gpuz', 'gsz', 'gcap', 'gcv', 'gpk', 'pq', 'pres'].includes(ph) ? 1 : ['ready', 'throw', 'tres', 'gres', 'gpick'].includes(ph) ? 2 : 3;
   return { part, step };
 }
 let stepKey = '', doneMap = {}, doneKey = '', rosterKey = '', rosterDone = {};
@@ -1094,6 +1161,8 @@ export function ui() {
   const { mode } = ses;
   $('home').hidden = mode !== 'home'; $('hud').hidden = mode === 'home' || mode === 'pick' || mode === 'stats' || mode === 'qstats';
   $('netmsg').textContent = ses.net === 'off' ? 'Mehrspieler ist hier nicht verfügbar. Training geht.' : ses.netKind === 'local' ? 'Lokaler Testmodus: Mitspieler nur in Fenstern dieses Browsers.' : 'Mehrspieler bereit.';
+  const tk = (() => { try { return new URLSearchParams(location.search).get('test'); } catch (e) { return null; } })();
+  if (tk && KINDS[tk]) $('netmsg').textContent = 'Testmodus „' + KINDS[tk] + '“: Einer tippt auf „Neues Spiel“, die anderen geben den Code ein. ' + $('netmsg').textContent;
   $('ver').textContent = 'Version ' + (ctx.version || '?');
   $('hmute').textContent = isMuted() ? 'Ton aus' : 'Ton an';
   const card = $('card'), sub = $('sub'), tick = $('ticker'), hc = $('hcoins');
@@ -1176,8 +1245,9 @@ export function ui() {
   $('hround').textContent = S && S.r ? 'Runde ' + Math.min(S.r, S.n) + ' von ' + S.n : (p ? p.n : '');
   hc.hidden = !(S && isCoins() && p && S.ph !== 'lobby'); if (!hc.hidden) hc.textContent = C(p.sc);
   const seqPh = !!S && S.ph === 'gstop' && !!S.g && S.g.kind === 'seq'; // Lichtfolge zeigt ihre Zeit, die Stoppuhr natürlich nicht
-  const timed = seqPh || S && ['throw', 'ready', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gpuz', 'gsz', 'gcap', 'gcv', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq'].includes(S.ph), sec = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
-  $('htime').textContent = seqPh || S && ['throw', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gpuz', 'gsz', 'gcap', 'gcv', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq', 'intro'].includes(S.ph) ? 'noch ' + sec + ' s' : '';
+  const pkAct = !!S && S.ph === 'gpk' && !!S.g && !!S.g.pk && S.g.pk.st === 'act'; // Poker zeigt die Zeit nur, solange jemand überlegt
+  const timed = seqPh || pkAct || S && ['throw', 'ready', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gpuz', 'gsz', 'gcap', 'gcv', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq'].includes(S.ph), sec = Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000));
+  $('htime').textContent = seqPh || pkAct || S && ['throw', 'bet', 'quiz', 'gbid', 'gtie', 'gest', 'gord', 'gpuz', 'gsz', 'gcap', 'gcv', 'gdo', 'gpick', 'cask', 'dask', 'pbid', 'pq', 'intro'].includes(S.ph) ? 'noch ' + sec + ' s' : '';
   if (timed && sec !== lastSec) { lastSec = sec; if (S.ph === 'ready' && sec > 0) sfx.beep(); else if (sec <= 3 && sec > 0) sfx.beep(); }
   const thr = !!S && S.ph === 'throw';
   // Coin-Partie: Reihenfolge der Spieler, der Aktive ist gelb hinterlegt
