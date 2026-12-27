@@ -1,9 +1,9 @@
 // Billard von oben: ein Stoß. Die weiße Kugel muss die pinke in eine Tasche schieben. Gezogen wird wie beim Minigolf:
 // nach hinten ziehen holt Schwung, loslassen stößt. Der Queue zieht sichtbar mit zurück, eine Hilfslinie zeigt, wo die
 // Weiße die Pinke trifft. Mit der Stufe werden der Schnittwinkel größer, die Wege länger und die Taschen enger.
-import { clamp, seeded } from '../util.js?v=261227-1953';
-import { sfx, buzz } from '../audio.js?v=261227-1953';
-import { cx, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261227-1953';
+import { clamp, seeded } from '../util.js?v=261227-2002';
+import { sfx, buzz } from '../audio.js?v=261227-2002';
+import { cx, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261227-2002';
 
 // Tisch (Spielfläche innen) und Kugelradius
 const L = 13, R = 87, T = 28, B = 144, MY = (T + B) / 2, BR = 2.5;
@@ -174,8 +174,6 @@ export const pool = {
         // Hilfslinie bis zum ersten Kontakt, dort die Geisterkugel
         cx.strokeStyle = 'rgba(244,241,255,.75)'; cx.lineWidth = 0.45; cx.setLineDash([1.6, 1.6]); cx.beginPath(); cx.moveTo(c0.x + a.ux * (BR + 1), c0.y + a.uy * (BR + 1)); cx.lineTo(fc.x, fc.y); cx.stroke(); cx.setLineDash([]);
         cx.beginPath(); cx.arc(fc.x, fc.y, BR, 0, 7); cx.stroke();
-        // In den ersten Stufen zeigt ein kurzer Strich, wohin die Pinke läuft
-        if (fc.ball && lvl <= 2) { const nx = (o0.x - fc.x) / (2 * BR), ny = (o0.y - fc.y) / (2 * BR); cx.strokeStyle = 'rgba(255,143,184,.9)'; cx.lineWidth = 0.5; cx.beginPath(); cx.moveTo(o0.x + nx * (BR + 0.8), o0.y + ny * (BR + 0.8)); cx.lineTo(o0.x + nx * (lvl === 1 ? 18 : 10), o0.y + ny * (lvl === 1 ? 18 : 10)); cx.stroke(); }
         // Queue: liegt hinter der Weißen und geht mit dem Zug zurück
         const back = 2.5 + a.p * 13, x1 = c0.x - a.ux * (BR + back), y1 = c0.y - a.uy * (BR + back), x2 = x1 - a.ux * 46, y2 = y1 - a.uy * 46;
         cx.lineCap = 'round'; cx.strokeStyle = D; cx.lineWidth = 2.6; cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke();

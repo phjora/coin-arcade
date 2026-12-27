@@ -1,19 +1,19 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261227-1953';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261227-1953';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, imposter, pool, toggleGame, togglePause, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sendFind, pokerMove, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261227-1953';
-import { RULES, GAME_IDS } from './config.js?v=261227-1953';
-import { GAMES, SOON } from './games/index.js?v=261227-1953';
-import { OBJ, drawObj } from './sketch.js?v=261227-1953';
-import { FW, FH, findLayout, findHit, drawFind, findName } from './find.js?v=261227-1953';
-import { RANKS, SUITS, CATS, suit, rank, evalHand, handName, startHint, HINT } from './poker.js?v=261227-1953';
-import { PUZZLE } from '../data/puzzle.js?v=261227-1953';
-import { SZENEN } from '../data/szenen.js?v=261227-1953';
-import { GRENZE } from '../data/orte.js?v=261227-1953';
-import { EUROPA } from '../data/europa.js?v=261227-1953';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261227-1953';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261227-1953';
-import { confettiRain, fx } from './stage.js?v=261227-1953';
+import { $, h, clamp, store } from './util.js?v=261227-2002';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261227-2002';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, imposter, pool, toggleGame, togglePause, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sendFind, pokerMove, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261227-2002';
+import { RULES, GAME_IDS } from './config.js?v=261227-2002';
+import { GAMES, SOON } from './games/index.js?v=261227-2002';
+import { OBJ, drawObj } from './sketch.js?v=261227-2002';
+import { FW, FH, findLayout, findHit, drawFind, findName } from './find.js?v=261227-2002';
+import { RANKS, SUITS, CATS, suit, rank, evalHand, handName, startHint, HINT } from './poker.js?v=261227-2002';
+import { PUZZLE } from '../data/puzzle.js?v=261227-2002';
+import { SZENEN } from '../data/szenen.js?v=261227-2002';
+import { GRENZE } from '../data/orte.js?v=261227-2002';
+import { EUROPA } from '../data/europa.js?v=261227-2002';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261227-2002';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261227-2002';
+import { confettiRain, fx } from './stage.js?v=261227-2002';
 
 let prac = null;
 let ctx = {};
@@ -87,7 +87,7 @@ const potBox = (n, txt) => h('div', 'potbox', null, [h('span', 'potico', '◉'),
 function gresFoot(kids, w) {
   const S = ses.S, g = S.g, p = mine(), mineW = !!w && w.id === me.id;
   if (w && g.jpWon) kids.push(potBox(g.jpWon, 'aus dem Topf für ' + (mineW ? 'dich' : w.n)));
-  if (p && p.gb != null) kids.push(h('p', 'bad', p.gb > 0 ? 'Du bekommst ' + C(p.gb) + ' zurück. ' + C(-p.gain) + ' in den Topf.' : 'Dein Einsatz (' + C(-p.gain) + ') wandert in den Topf.'));
+  if (p && p.gb != null) kids.push(h('p', 'bad', p.gb > 0 ? 'Richtig, aber nicht Sieger: ' + C(p.gb) + ' zurück.' : 'Dein Einsatz (' + C(-p.gain) + ') wandert in den Topf.'));
   if (S.jp > 0) kids.push(potBox(S.jp, 'im Topf für die nächste gemeinsame Runde'));
 }
 const resBar = () => h('div', 'turnbar all', 'Ergebnis · ' + (KINDS[ses.S.g.kind] || ''));
@@ -406,7 +406,7 @@ const INTRO = {
   seq: 'Lichter blinken vor. Tipp sie in derselben Reihenfolge nach. Wer die meisten richtig hat, gewinnt.',
   puzzle: 'Setz das Bild zusammen. Der Schnellste gewinnt.',
   poker: 'Jeder bekommt 100 Chips und zwei Karten. Du hast immer nur zwei Möglichkeiten: All In oder Fold. Nach drei Händen gewinnt, wer die meisten Chips hat.',
-  find: 'Find die gesuchte Zeichnung im Bild. Der Schnellste gewinnt.',
+  find: 'Find die gesuchte Zeichnung im Bild. Du hast nur einen Tipp: Daneben ist raus.',
   size: 'Zieh ein Objekt auf die richtige Größe. Am nächsten dran gewinnt.',
   map: 'Tipp auf die Karte, wo es liegt. Am nächsten dran gewinnt.',
   cap: 'Schreib einen Witz zum Bild. Danach stimmen alle ab.'
@@ -433,7 +433,7 @@ function buildGBid(kids, p) {
     return;
   }
   if (!open) {
-    kids.push(ctr('Nur der Sieger wirft. Wer verliert, bekommt die Hälfte zurück.'));
+    kids.push(ctr('Nur der Sieger wirft. Wer richtig liegt, aber nicht gewinnt, bekommt die Hälfte zurück.'));
     machine(kids, p, v => placeGroupBid(0, v), '');
     return;
   }
@@ -889,32 +889,25 @@ function findCanvas(fd, mark) {
   return { c, g, items };
 }
 // Kleines Bild des gesuchten Dings mit Namen, damit jeder weiß, wonach er sucht
-function findWanted(fd) {
+function findWanted(fd, note) {
   const c = h('canvas', 'fdtg'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.scale(2, 2);
   const q = findLayout(fd).find(x => x.t), k = Math.min(52 / q.h, 52 / q.w); drawObj(g, q.id, 32, 58, q.h * k, '#f4f1ff', 2);
-  return h('div', 'fdrow', null, [c, h('div', null, null, [h('strong', null, 'Such ' + findName(fd.t)), h('span', null, 'Einmal im Bild. Die Farbe kann anders sein.')])]);
+  return h('div', 'fdrow', null, [c, h('div', null, null, [h('strong', null, 'Such ' + findName(fd.t)), h('span', null, note)])]);
 }
-let fdLock = 0;
 function buildFind(kids, p) {
   const S = ses.S, fd = S.g.fd;
-  kids.push(simBar('Suchbild'), findWanted(fd));
   const v = findCanvas(fd, false);
-  if (!p || p.out) { kids.push(v.c, h('p', 'small', 'Du schaust zu.')); return; }
-  if (ses.my.pz != null) { kids.push(h('h2', null, 'Gefunden!'), h('p', null, 'Warte kurz …')); return; }
-  const msg = h('p', 'small', 'Tipp darauf. Daneben: zwei Sekunden Pause.');
+  if (!p || p.out) { kids.push(findWanted(fd, 'Du schaust zu.'), v.c); return; }
+  if (ses.my.pz != null) { kids.push(ses.my.pz[2] ? h('h2', 'ctr', 'Gefunden!') : h('h2', 'ctr bad', 'Daneben – du bist raus'), ctr('Warte auf die anderen …')); return; }
+  kids.push(findWanted(fd, 'Nur ein Tipp: Daneben ist raus.'));
   v.c.classList.add('live');
   v.c.onpointerdown = e => {
     audio(); e.preventDefault();
-    if (performance.now() < fdLock) return;
-    const r = v.c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * FW, y = (e.clientY - r.top) / r.height * FH;
-    if (findHit(v.items, x, y)) { sfx.gold(); buzz(30); sendFind(x, y); return; }
-    // Daneben: rotes Kreuz an der Stelle und kurze Sperre, damit wildes Tippen nichts bringt
-    fdLock = performance.now() + 2000; sfx.thunk(); buzz(60);
-    const g = v.g; g.strokeStyle = '#ff3b5c'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 9, y - 9); g.lineTo(x + 9, y + 9); g.moveTo(x + 9, y - 9); g.lineTo(x - 9, y + 9); g.stroke();
-    v.c.classList.add('lock'); msg.textContent = 'Daneben! Zwei Sekunden Pause …'; msg.classList.add('bad');
-    setTimeout(() => { if (!v.c.isConnected) return; drawFind(g, v.items, false); v.c.classList.remove('lock'); msg.textContent = 'Weiter gehts. Tipp auf die gesuchte Zeichnung.'; msg.classList.remove('bad'); }, 2000);
+    const r = v.c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * FW, y = (e.clientY - r.top) / r.height * FH, hit = findHit(v.items, x, y);
+    if (hit) { sfx.gold(); buzz(30); } else { sfx.wrong(); buzz(60); }
+    sendFind(x, y, hit);
   };
-  kids.push(v.c, msg);
+  kids.push(v.c);
   betBuilt = ses.my.k;
 }
 function flashCanvas(fl, small) {
@@ -1324,6 +1317,8 @@ export function ui() {
   } else if (S && !ses.isHost && Date.now() - ses.lastState > 6000 && S.ph !== 'end') { sub.hidden = false; sub.textContent = 'Keine Verbindung zum Handy mit dem Spiel …'; }
   else sub.hidden = true;
   // Die Karte endet immer unter der Leiste: So sieht jeder den Spielstand, auch wer gerade eine hohe Karte vor sich hat
+  const fc = card.querySelector('.fdcv'); // Suchbild: Das Bild wird so hoch, dass die Karte ohne Scrollen auf den Bildschirm passt
+  if (fc && !card.hidden) { const top = parseFloat(getComputedStyle(card).maxHeight), hh = Math.max(140, Math.floor(top - 16 - (card.scrollHeight - fc.offsetHeight))) + 'px'; if (isFinite(top) && fc.style.maxHeight !== hh) fc.style.maxHeight = hh; }
   const mh = 'calc(100% - ' + ($('hud').offsetHeight + 22) + 'px - env(safe-area-inset-bottom))'; if (card.style.maxHeight !== mh) card.style.maxHeight = mh;
   const key = JSON.stringify([ses.code, ses.net, !!ses.room, ses.isHost, ses.my, S && [S.ph, S.m, S.r, S.n, S.mode, S.pool, S.start, S.qa, S.turn, S.pick, S.turn === me.id ? 0 : S.arr, S.ph === 'ready' ? sec : 0, S.p.map(x => [x.id, x.n, x.sc, x.gain, x.bet, x.ad, x.ok, x.mu, x.out, x.call, x.gv, x.gt, x.hc, x.rk, x.rk0]), S.g, S.cu, S.tw, S.du, S.pr, S.nx, S.jp, S.p.map(x => x.gb)], !S && Date.now() - ses.joinedAt > 5000]);
   // Wer gerade Coins einwirft, wird nicht unterbrochen, nur weil ein anderer fertig ist

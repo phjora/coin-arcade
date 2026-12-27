@@ -19,6 +19,10 @@ export const RULES = {
   groupIntroSecs: 8, groupResSecs: 11, estSecs: 20,
   // Imposter: Gewinnt der Erste die gemeinsame Runde, darf der Letzte einmal pro Partie dessen Spielwahl überschreiben
   imposter: true,
+  // Gemeinsame Runde: Die Hälfte des Einsatzes bekommt nur zurück, wer richtig lag, aber nicht gewonnen hat. Was als richtig gilt:
+  // Schätzen und Blitzzählen höchstens 10 % daneben, Karte höchstens so viele Kilometer, Stoppuhr höchstens so viele Millisekunden.
+  // Größenvergleich: siehe sizeTol. Reihenfolge und Lichtfolge: alles richtig. Alle anderen Arten kennen kein Richtig, dort gibt es nichts zurück.
+  groupRight: { est: 0.1, mapDe: 80, mapEu: 300, stop: 500 },
   // Zweierrunde der beiden Letzten zur Halbzeit (ab drei Spielern)
   pair: true,
   // Aufholwürfe für den Letzten in der zweiten Hälfte der Partie
