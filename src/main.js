@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store, hashStr } from './util.js?v=261227-1847';
-import { NAME, GAME_IDS } from './config.js?v=261227-1847';
-import { VERSION } from './version.js?v=261227-1847';
-import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261227-1847';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261227-1847';
-import { GAMES } from './games/index.js?v=261227-1847';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume } from './session.js?v=261227-1847';
-import { recordThrow } from './stats.js?v=261227-1847';
-import { ui, bindUI } from './ui.js?v=261227-1847';
+import { $, store, hashStr } from './util.js?v=261227-1950';
+import { NAME, GAME_IDS } from './config.js?v=261227-1950';
+import { VERSION } from './version.js?v=261227-1950';
+import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261227-1950';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261227-1950';
+import { GAMES } from './games/index.js?v=261227-1950';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume, togglePause } from './session.js?v=261227-1950';
+import { recordThrow } from './stats.js?v=261227-1950';
+import { ui, bindUI } from './ui.js?v=261227-1950';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -155,6 +155,7 @@ $('hquit').onclick = () => {
   game.reset(); quit();
 };
 $('hmute').onclick = () => { toggleMute(); ui(); };
+$('hpause').onclick = $('bresume').onclick = () => { audio(); togglePause(); };
 // Beitritt per geteiltem Link: ?c=abcd
 const qc = (new URLSearchParams(location.search).get('c') || '').toLowerCase();
 if (/^[a-z]{4}$/.test(qc)) $('code').value = qc.toUpperCase();

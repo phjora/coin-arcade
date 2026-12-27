@@ -1,27 +1,27 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261227-1847';
-import { connect, netKind } from './transport.js?v=261227-1847';
-import { RULES, GAME_IDS } from './config.js?v=261227-1847';
-import { FRAGEN } from '../data/fragen.js?v=261227-1847';
-import { EMOJI } from '../data/emoji.js?v=261227-1847';
-import { ANSAGEN } from '../data/ansagen.js?v=261227-1847';
-import { WORTKETTE } from '../data/wortkette.js?v=261227-1847';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261227-1847';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261227-1847';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261227-1847';
-import { PUZZLE } from '../data/puzzle.js?v=261227-1847';
-import { MARKEN } from '../data/marken.js?v=261227-1847';
-import { OBJ, sizePair } from './sketch.js?v=261227-1847';
-import { newDeck, evalHand, handName, payout } from './poker.js?v=261227-1847';
-import { FIND_TARGETS, findLayout, findHit } from './find.js?v=261227-1847';
-import { AUSSAGEN } from '../data/aussagen.js?v=261227-1847';
-import { WOERTER } from '../data/woerter.js?v=261227-1847';
-import { FLAGGEN } from '../data/flaggen.js?v=261227-1847';
-import { ORTE } from '../data/orte.js?v=261227-1847';
-import { LAENDER } from '../data/europa.js?v=261227-1847';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261227-1847';
-import { SZENEN } from '../data/szenen.js?v=261227-1847';
+import { store, tab, clamp } from './util.js?v=261227-1950';
+import { connect, netKind } from './transport.js?v=261227-1950';
+import { RULES, GAME_IDS } from './config.js?v=261227-1950';
+import { FRAGEN } from '../data/fragen.js?v=261227-1950';
+import { EMOJI } from '../data/emoji.js?v=261227-1950';
+import { ANSAGEN } from '../data/ansagen.js?v=261227-1950';
+import { WORTKETTE } from '../data/wortkette.js?v=261227-1950';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261227-1950';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261227-1950';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261227-1950';
+import { PUZZLE } from '../data/puzzle.js?v=261227-1950';
+import { MARKEN } from '../data/marken.js?v=261227-1950';
+import { OBJ, sizePair } from './sketch.js?v=261227-1950';
+import { newDeck, evalHand, handName, payout } from './poker.js?v=261227-1950';
+import { FIND_TARGETS, findLayout, findHit } from './find.js?v=261227-1950';
+import { AUSSAGEN } from '../data/aussagen.js?v=261227-1950';
+import { WOERTER } from '../data/woerter.js?v=261227-1950';
+import { FLAGGEN } from '../data/flaggen.js?v=261227-1950';
+import { ORTE } from '../data/orte.js?v=261227-1950';
+import { LAENDER } from '../data/europa.js?v=261227-1950';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261227-1950';
+import { SZENEN } from '../data/szenen.js?v=261227-1950';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -84,7 +84,7 @@ export function createGame() {
   try { const t = new URLSearchParams(location.search).get('test'); if (TEST_KINDS.includes(t)) { ses.H.test = t; ses.S.test = t; } } catch (e) {}
   hostAct({ t: 'join', id: me.id, n: me.name }); enterRoom(code); hooks.ui();
 }
-function setPhase(ph, ms) { ses.S.ph = ph; ses.H.end = Date.now() + ms; ses.deadline = ses.H.end; dirty = true; } // deadline sofort mitziehen: sonst hält die Anzeige beim Spielleiter die neue Phase kurz für abgelaufen
+function setPhase(ph, ms) { if (ph === 'gres' && ses.S.g) { groupSettle(); ms = Math.max(ms, RULES.groupResSecs * 1000); } ses.S.ph = ph; ses.H.end = Date.now() + ms; ses.deadline = ses.H.end; dirty = true; } // deadline sofort mitziehen: sonst hält die Anzeige beim Spielleiter die neue Phase kurz für abgelaufen
 export function setOpt(k, v) { const S = ses.S; if (!S || !ses.isHost || S.ph !== 'lobby') return; S[k] = (k === 'n' || k === 'start') ? +v : v; dirty = true; hooks.ui(); }
 // Wer neu lädt oder dessen Tab vom Handy geschlossen wurde, kommt mit neuer Kennung zurück. Meldet sich jemand mit einem
 // Namen, dessen bisheriger Platz seit ein paar Sekunden still ist, übernimmt er diesen Platz samt Coins.
@@ -160,7 +160,9 @@ function hostAct(d) {
   // Nur der Spielleiter: hängende Wortkette oder Ansage abbrechen, Einsätze zurück
   else if (d.t === 'gx') { if ((S.ph === 'gwin' || S.ph === 'gdo') && d.id === me.id && S.g) { refund(); S.g.who = null; S.turn = null; toScores(4000); } }
   else if (d.t === 'gvote') { if (S.ph === 'gdo' && d.r === S.r && S.g && p.id !== S.g.who) { H.votes[p.id] = !!d.y; p.gv = true; } }
-  else if (d.t === 'gpick') { if (S.ph === 'gpick' && d.r === S.r && S.g && p.id === S.g.who && (S.g.opts || GAME_IDS).includes(d.g)) groupGo(d.g); }
+  else if (d.t === 'gpick') { if (S.ph === 'gpick' && d.r === S.r && S.g && p.id === S.g.who && (S.g.opts || GAME_IDS).includes(d.g)) pickDone(d.g); }
+  // Imposter: Der Letzte überschreibt die Wahl des Ersten (g = Spiel) oder lässt sie stehen (g leer)
+  else if (d.t === 'gimp') { if (S.ph === 'gimp' && d.r === S.r && S.g && S.g.imp && p.id === S.g.imp.id) { if (GAME_IDS.includes(d.g)) { S.g.imp.g = d.g; H.impUsed.push(p.id); groupGo(d.g); } else groupGo(S.g.pick); } }
   // Duell: Der Herausforderer nennt den Einsatz (0 = kein Duell)
   else if (d.t === 'dyes') {
     if (S.ph === 'dask' && d.r === S.r && S.du && p.id === S.du.a) {
@@ -180,14 +182,14 @@ function hostAct(d) {
   dirty = true;
 }
 export function startMatch() {
-  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; x.rk = 0; x.rk0 = 0; }); S.r = 0; S.jp = 0; ses.H.used = []; ses.H.dueled = [];
+  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; x.rk = 0; x.rk0 = 0; }); S.r = 0; S.jp = 0; S.pz = 0; ses.H.used = []; ses.H.dueled = []; ses.H.impUsed = [];
   // Erste Partie in diesem Raum: Vor Runde 1 sehen alle kurz, wie das Spiel läuft. Der Spielleiter kann abkürzen.
   if (coins() && S.m === 1 && !ses.H.test) { S.g = null; S.cu = null; S.du = null; S.pr = null; S.turn = null; S.tw = []; setPhase('intro', 30000); } else nextRound();
   hooks.ui();
 }
 export function introGo() { const S = ses.S; if (S && ses.isHost && S.ph === 'intro') { ses.H.end = Date.now(); hooks.ui(); } }
-export function rematch() { const S = ses.S; S.p.forEach(x => { x.sc = 0; x.gain = 0; x.out = false; }); S.r = 0; setPhase('lobby', 0); hooks.ui(); }
-function resetRound() { ses.S.p.forEach(p => { p.pts = 0; p.made = 0; p.thr = 0; p.done = false; p.gain = 0; p.bet = null; p.ad = false; p.ok = null; p.mu = 0; p.call = null; p.gv = false; p.gt = false; }); }
+export function rematch() { const S = ses.S; S.p.forEach(x => { x.sc = 0; x.gain = 0; x.out = false; }); S.r = 0; S.pz = 0; setPhase('lobby', 0); hooks.ui(); }
+function resetRound() { ses.S.p.forEach(p => { p.pts = 0; p.made = 0; p.thr = 0; p.done = false; p.gain = 0; p.bet = null; p.ad = false; p.ok = null; p.mu = 0; p.call = null; p.gv = false; p.gt = false; p.gb = null; }); }
 function nextRound() {
   const S = ses.S;
   S.g = null; S.cu = null; S.du = null; S.pr = null; S.sg = 0; S.tw = [];
@@ -276,8 +278,33 @@ export function questionStats() {
 }
 const capClean = t => String(t == null ? '' : t).replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 60);
 const refund = () => ses.S.p.forEach(p => { p.sc += p.bet || 0; p.bet = 0; });
-// Gemeinsame Runde ohne Sieger: Alle Einsätze wandern in den Topf (S.jp). Den bekommt, wer die nächste gemeinsame Runde gewinnt.
-function potIn() { const S = ses.S; let t = 0; S.p.forEach(p => { t += p.bet || 0; p.gain = -(p.bet || 0); p.bet = 0; }); S.jp = (S.jp || 0) + t; S.g.jpIn = t; dirty = true; }
+// Gemeinsame Runde abrechnen, sobald das Ergebnis feststeht (einmal). Der Sieger bekommt den Topf (S.jp), der bis dahin drin lag.
+// Wer verliert, bekommt die Hälfte seines Einsatzes zurück (abgerundet: aus 1 Coin wird nichts). Der Rest wandert in den Topf
+// für den Sieger der nächsten gemeinsamen Runde. Gibt es keinen Sieger, verlieren alle. Das Wettduell rechnet selbst ab.
+function groupSettle() {
+  const S = ses.S, g = S.g; if (g.set || g.kind === 'bet') return; g.set = 1;
+  const w = g.who && g.ok ? byId(g.who) : null;
+  if (w && S.jp > 0) { w.sc += S.jp; g.jpWon = S.jp; S.jp = 0; }
+  // Ansage nicht geschafft: Nur der Ansager verliert, die anderen werfen mit ihrem Einsatz
+  const lost = S.p.filter(p => !p.out && p.bet > 0 && (g.who && !g.ok ? p.id === g.who : !w || p.id !== w.id));
+  let t = 0;
+  lost.forEach(p => { const back = Math.floor(p.bet / 2); p.sc += back; p.gb = back; p.gain = back - p.bet; t += p.bet - back; p.bet = 0; });
+  S.jp = (S.jp || 0) + t; g.jpIn = t; dirty = true;
+}
+// Imposter: Hat der alleinige Erste die gemeinsame Runde gewonnen und sein Spiel gewählt, darf der Letzte die Wahl überschreiben
+// und aus allen Spielen wählen. Jeder darf das einmal pro Partie. Plätze = Stand des letzten Zwischenstands (rk).
+function impFor() {
+  const S = ses.S, H = ses.H, g = S.g, w = g.who && g.ok ? byId(g.who) : null; if (!RULES.imposter || !w || w.rk !== 1) return null;
+  const alive = S.p.filter(p => !p.out && p.rk > 0); if (alive.filter(p => p.rk === 1).length !== 1) return null;
+  const last = Math.max(...alive.map(p => p.rk)); if (!H.impUsed) H.impUsed = [];
+  const cand = alive.filter(p => p.rk === last && p.id !== w.id && !H.impUsed.includes(p.id));
+  return cand.length ? cand[Math.floor(Math.random() * cand.length)] : null;
+}
+function pickDone(gameId) {
+  const S = ses.S, imp = impFor();
+  if (!imp) { groupGo(gameId); return; }
+  S.game = gameId; S.g.pick = gameId; S.g.imp = { id: imp.id, g: null }; setPhase('gimp', 12000);
+}
 // Gemischter Stapel der gemeinsamen Runden: Jede Art kommt einmal dran, bevor eine wiederkommt (läuft über Partien hinweg weiter)
 function ensureBag() {
   const H = ses.H; if (H.gbag && H.gbag.length) return;
@@ -396,7 +423,7 @@ function groupGo(gameId) {
   S.tw.forEach(id => { byId(id).ok = true; });
   S.turn = S.g.ok ? S.g.who : null;
   if (!S.tw.length) { groupEnd(); return; }
-  setPhase('ready', 3500);
+  setPhase('ready', 5000);
 }
 // Wettduell abrechnen: Mehr Treffer gewinnt, bei gleich vielen die Punkte. Wer gewinnt oder richtig getippt hat,
 // bekommt seinen Einsatz doppelt zurück. Bei Unentschieden gehen alle Einsätze zurück.
@@ -410,15 +437,14 @@ function betEnd() {
     const right = p === a || p === b ? p === w : p.call === 1 ? w === a : p.call === 2 ? w === b : false;
     if (right) { p.sc += 2 * bet; p.gain = bet; } else p.gain = -bet;
   });
-  S.turn = null; setPhase('gres', 6500);
+  S.turn = null; setPhase('gres', 9000);
 }
 function groupEnd() {
   const S = ses.S;
   S.p.forEach(p => {
     if (p.out) return;
-    if (S.tw.includes(p.id)) { settleTurn(p); if (S.g.jpWon && S.g.ok && p.id === S.g.who) p.gain = (p.gain || 0) + S.g.jpWon; } // hat geworfen: Auszahlung wie immer, dazu der gewonnene Topf
-    else if (p.id === S.g.who) p.gain = -(p.bet || 0);      // nicht geschafft: Einsatz weg
-    else p.gain = -(p.bet || 0);                            // der Aufzähler hat es geschafft: Einsatz der anderen ist weg
+    // Wer geworfen hat: Auszahlung wie immer, dazu der gewonnene Topf. Die Verlierer sind schon abgerechnet (groupSettle).
+    if (S.tw.includes(p.id)) { settleTurn(p); if (S.g.jpWon && S.g.ok && p.id === S.g.who) p.gain = (p.gain || 0) + S.g.jpWon; }
   });
   S.turn = null; toScores(6500);
 }
@@ -597,8 +623,20 @@ function nextTurn() {
   // Aufgaben mit viel Zieherei oder Lesestoff bekommen mehr Zeit
   setPhase('quiz', (S.q.t === 'tf' ? 26 : S.q.parts && S.q.parts.length > 4 ? 32 : RULES.quizSecs) * 1000);
 }
+// Pause (nur Spielleiter): Solange sie läuft, schiebt sich das Ende der Phase mit, bei allen bleibt die Uhr stehen
+export function togglePause() { const S = ses.S, H = ses.H; if (!S || !ses.isHost || S.ph === 'lobby' || S.ph === 'end') return; S.pz = S.pz ? 0 : 1; H.pzAt = Date.now(); dirty = true; hooks.ui(); }
+function hostSend(now) {
+  const S = ses.S, H = ses.H;
+  S.left = Math.max(0, H.end - now); ses.deadline = H.end;
+  if (dirty || now - lastSent > 600) {
+    dirty = false; lastSent = now; send('state', S);
+    tab('co-host', JSON.stringify({ S, H, t: now })); // übersteht ein Neuladen der Seite
+  }
+}
 function hostTick() {
-  const S = ses.S, H = ses.H; if (!S) return; const now = Date.now(), over = now >= H.end, tp = byId(S.turn);
+  const S = ses.S, H = ses.H; if (!S) return; const now = Date.now();
+  if (S.pz) { H.end += now - (H.pzAt || now); H.pzAt = now; hostSend(now); return; }
+  const over = now >= H.end, tp = byId(S.turn);
   if (S.ph === 'intro') { if (over) nextRound(); }
   else if (S.ph === 'bet') {
     if (over || S.p.every(p => p.bet != null)) {
@@ -631,11 +669,11 @@ function hostTick() {
     let go = S.ph === 'gintro' && over;
     if (S.ph === 'gbid' && (over || alive.every(p => p.bet != null))) {
       S.p.forEach(p => { if (p.bet == null) p.bet = 0; p.call = H.calls[p.id] ? H.calls[p.id].n : 0; });
-      if (S.g.kind === 'call' || S.g.kind === 'bet') go = true; else setPhase('gintro', 5500);
+      if (S.g.kind === 'call' || S.g.kind === 'bet') go = true; else setPhase('gintro', RULES.groupIntroSecs * 1000);
     }
     if (go) {
       if (S.g.kind === 'chain') { S.p.forEach(p => { p.gv = false; }); setPhase('gwin', 86400000); }
-      else if (S.g.kind === 'est') { S.g.q = H.estQ.f; S.g.u = H.estQ.u || ''; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gest', 35000); }
+      else if (S.g.kind === 'est') { S.g.q = H.estQ.f; S.g.u = H.estQ.u || ''; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gest', RULES.estSecs * 1000); }
       else if (S.g.kind === 'order') {
         // Vier Einträge mischen, bis sie nicht schon richtig liegen
         const q = H.ordQ; let o; do { o = [0, 1, 2, 3].sort(() => Math.random() - 0.5); } while (o.every((k, j) => k === j));
@@ -656,7 +694,7 @@ function hostTick() {
         // Blitzzählen: Ein Bild mit Coins und ein paar Störern blitzt kurz auf, dann schätzen alle die Zahl der Coins
         const n = 9 + Math.floor(Math.random() * 14); H.estQ = { f: 'Wie viele Coins waren zu sehen?', a: n, u: 'Coins' };
         S.g.q = H.estQ.f; S.g.u = 'Coins'; S.g.fl = { seed: Math.floor(Math.random() * 1e9), n, x: 4 + Math.floor(Math.random() * 5) };
-        H.est = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gest', 30000);
+        H.est = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gest', RULES.estSecs * 1000);
       }
       else if (S.g.kind === 'seq') {
         // Lichtfolge: Sechs Lichter blinken einmal vor, dann tippen alle nach. Wer am weitesten kommt, gewinnt.
@@ -833,13 +871,11 @@ function hostTick() {
     else if (y + n >= judges.length) res = y >= n; // kein Zeitlimit: entschieden wird nur durch die Stimmen
     if (res !== null) { S.g.ok = res; setPhase('gres', 3500); }
   } else if (S.ph === 'gres') {
-    // Ohne Sieger (keiner richtig, keiner gestoppt) wandern die Einsätze in den Topf. Wer gewinnt, bekommt den Topf sofort.
-    if (S.g.kind !== 'bet' && !S.g.who && S.g.jpIn == null) { potIn(); H.end = Math.max(H.end, now + 5500); }
-    if (S.g.kind !== 'bet' && S.g.who && S.g.ok && S.jp > 0 && !S.g.jpWon) { const w = byId(S.g.who); if (w) { w.sc += S.jp; S.g.jpWon = S.jp; S.jp = 0; H.end = Math.max(H.end, now + 5500); dirty = true; } }
     // Der Sieger wählt aus drei ausgelosten Spielen
     if (now >= H.end) { if (S.g.kind === 'bet') toScores(6000); else if (S.g.who) { S.g.opts = GAME_IDS.slice().sort(() => Math.random() - 0.5).slice(0, 3); setPhase('gpick', 15000); } else toScores(7000); }
   }
-  else if (S.ph === 'gpick') { if (over) { const o = S.g.opts || GAME_IDS; groupGo(o[Math.floor(Math.random() * o.length)]); } }
+  else if (S.ph === 'gpick') { if (over) { const o = S.g.opts || GAME_IDS; pickDone(o[Math.floor(Math.random() * o.length)]); } }
+  else if (S.ph === 'gimp') { if (over) groupGo(S.g.pick); }
   else if (S.ph === 'ready') {
     if (over) {
       if (coins()) { S.p.forEach(p => { p.done = !S.tw.includes(p.id); }); setPhase('throw', three() ? 26000 : RULES.throwSecs * 1000); }
@@ -877,11 +913,7 @@ function hostTick() {
       if (!started) nextRound();
     }
   }
-  S.left = Math.max(0, H.end - now); ses.deadline = H.end;
-  if (dirty || now - lastSent > 600) {
-    dirty = false; lastSent = now; send('state', S);
-    tab('co-host', JSON.stringify({ S, H, t: now })); // übersteht ein Neuladen der Seite
-  }
+  hostSend(now);
 }
 
 /* ---------- Mitspieler ---------- */
@@ -908,6 +940,7 @@ function clientTick() {
   if (S.ph === 'gstop' && ses.my.stop != null && !p.gv) send('act', { t: 'gstp', id: me.id, r: S.r, e: ses.my.stop });
   if (S.ph === 'gcap' && ses.my.cap && !p.gv) send('act', { t: 'gcp', id: me.id, r: S.r, a: ses.my.cap.a, b: ses.my.cap.b, s: ses.my.cap.s });
   if (S.ph === 'gpk' && ses.my.pk && S.g && S.g.pk && S.g.pk.st === 'act' && S.g.pk.turn === me.id && S.g.pk.hn === ses.my.pk.h) send('act', { t: 'gpk', id: me.id, r: S.r, h: ses.my.pk.h, a: ses.my.pk.a });
+  if (S.ph === 'gimp' && ses.my.imp != null && S.g && S.g.imp && S.g.imp.id === me.id) send('act', { t: 'gimp', id: me.id, r: S.r, g: ses.my.imp });
   if (S.ph === 'gcv' && ses.my.cv != null && !p.gv) send('act', { t: 'gcv', id: me.id, r: S.r, k: ses.my.cv });
   if (S.ph === 'gest' && ses.my.est != null && !p.gv) send('act', { t: 'gest', id: me.id, r: S.r, n: ses.my.est });
   if (S.ph === 'pbid' && ses.my.bet != null && p.bet == null) send('act', { t: 'pbid', id: me.id, r: S.r, v: ses.my.bet });
@@ -927,7 +960,7 @@ export function quit() {
 export function sync() {
   const S = ses.S, p = mine(); if (!S) return;
   const tk = tkey(); let k = (ses.code || '') + ':' + S.m + ':' + S.r + (S.g ? ':g' : S.pr ? ':p' : '') + (S.g && S.g.sqr ? ':s' + S.g.sqr : ''); // mit Raumcode: sonst gilt in einem neuen Raum der Einsatz aus Runde 1 des alten
-  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null, est: null, ord: null, stop: null, pz: null, sz: null, cap: null, cv: null, pk: null };
+  if (ses.my.k !== k) ses.my = { k, bet: null, ans: null, arr: null, call: null, vote: null, tie: null, du: null, est: null, ord: null, stop: null, pz: null, sz: null, cap: null, cv: null, pk: null, imp: null };
   if (S.ph === 'throw' && p && (!ses.T || ses.T.k !== tk)) {
     const sits = coins() && !(S.tw || []).includes(me.id); k = tk;
     ses.T = { k, r: S.r, balls: coins() ? (three() ? 3 : 1) : S.balls, thr: 0, made: 0, pts: 0, streak: 0, mu: 0, done: sits };
@@ -956,6 +989,7 @@ export function resume() {
 export function placeGroupBid(call, v) { const S = ses.S, p = mine(); if (!S || !p || S.ph !== 'gbid' || ses.my.bet != null) return; ses.my.call = clamp(call | 0, 0, 999); ses.my.bet = clamp(v | 0, 1, p.sc); act({ t: 'gbid', r: S.r, call: ses.my.call, v: ses.my.bet }); hooks.ui(); }
 export function vote(y) { const S = ses.S; if (!S || S.ph !== 'gdo' || ses.my.vote != null) return; ses.my.vote = !!y; act({ t: 'gvote', r: S.r, y: !!y }); hooks.ui(); }
 export function pickGame(g) { const S = ses.S; if (!S || S.ph !== 'gpick') return; act({ t: 'gpick', r: S.r, g }); hooks.ui(); }
+export function imposter(g) { const S = ses.S; if (!S || S.ph !== 'gimp' || !S.g || !S.g.imp || S.g.imp.id !== me.id || ses.my.imp != null) return; ses.my.imp = g || ''; act({ t: 'gimp', r: S.r, g: ses.my.imp }); hooks.ui(); }
 export function catchAnswer(y) { const S = ses.S; if (!S || S.ph !== 'cask') return; act({ t: 'cyes', r: S.r, y: !!y }); hooks.ui(); }
 export function placeTie(call) { const S = ses.S; if (!S || S.ph !== 'gtie' || !S.g || (ses.my.tie && ses.my.tie.k === S.g.tr)) return; ses.my.tie = { k: S.g.tr, n: clamp(call | 0, S.g.tn, 999) }; act({ t: 'gtie', r: S.r, k: S.g.tr, call: ses.my.tie.n }); hooks.ui(); }
 export function duelAnswer(v) { const S = ses.S; if (!S || S.ph !== 'dask' || !S.du || S.du.a !== me.id || ses.my.du != null) return; ses.my.du = Math.max(0, v | 0); act({ t: 'dyes', r: S.r, v: ses.my.du }); hooks.ui(); }

@@ -23,5 +23,5 @@ export const AUSSAGEN = [
   { s: 'Kolibris können rückwärts fliegen.', w: true }, { s: 'Ein Tennisball ist größer als ein Golfball.', w: true },
   { s: 'Island liegt südlich von Irland.', w: false }, { s: 'Die Sahara ist die größte Wüste der Erde, wenn man Eiswüsten mitzählt.', w: false },
   { s: 'Der Vatikan ist der kleinste Staat der Welt.', w: true }, { s: 'Koalas sind Bären.', w: false },
-  { s: 'Ein Regenbogen hat immer Rot außen.', w: true }, { s: 'Brasilien ist das größte Land Südamerikas.', w: true }
+  { s: 'Brasilien ist das größte Land Südamerikas.', w: true }
 ];

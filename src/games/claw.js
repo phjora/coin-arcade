@@ -1,14 +1,14 @@
 // Greifautomat: Der Greifer fährt gleichmäßig hin und her. Ein Tipp stoppt ihn, dann senkt er sich und packt zu.
 // Nichts ist gewürfelt: Ob der Greifer hält, hängt allein davon ab, wie mittig er über dem Preis steht.
 // Der Stern ist klein und verdoppelt, die Kugeln sind groß und geben den Einsatz zurück.
-import { clamp, seeded } from '../util.js?v=261227-1847';
-import { sfx, buzz } from '../audio.js?v=261227-1847';
-import { cx, fx, pop, burst, pdisc, DT, DISP } from '../stage.js?v=261227-1847';
+import { clamp, seeded } from '../util.js?v=261227-1950';
+import { sfx, buzz } from '../audio.js?v=261227-1950';
+import { cx, fx, pop, burst, pdisc, DT, DISP } from '../stage.js?v=261227-1950';
 
 // Kasten, Schiene, Boden und der Fahrweg des Greifers
 const L = 9, R = 91, YR = 33, YF = 133, XA = 16, XB = 84, REST = 15, SLOTS = [20, 35, 50, 65, 80];
 // Halteweite je Seite: Stern eng, Kugel weit. Bis zur Streifweite hebt der Greifer den Preis an und verliert ihn wieder.
-const GS = 1.7, GB = 3.1, TS = 4.6, TB = 6.4, RS = 4.6, RB = 6;
+const GS = 1.3, GB = 2.3, TS = 4.6, TB = 6.4, RS = 4.6, RB = 6;
 let emit = () => {};
 let lvl = 1, ph = 0, armed = false, gold = false, hinted = false, claw = null, replayQ = [], label = '', labelT = 0, demoT = 0, nextLay = null, restX = 50;
 let prizes = []; // [x, art] – art 1 = Stern, 0 = Kugel
@@ -19,7 +19,7 @@ function layout() {
   prizes = order.slice(0, n + 1).map((s, k) => [SLOTS[s] + Math.round((rnd() * 2 - 1) * 1.5), k === 0 ? 1 : 0]).sort((a, b) => a[0] - b[0]);
 }
 // Eine Fahrt von Rand zu Rand dauert mit jeder Stufe kürzer
-const sweep = () => Math.max(0.85, 1.45 - 0.1 * (lvl - 1));
+const sweep = () => Math.max(0.7, 1.15 - 0.08 * (lvl - 1));
 const xNow = () => { const q = (ph / (2 * sweep())) % 1, m = q < 0.5 ? q * 2 : 2 - q * 2; return XA + (XB - XA) * m; };
 const layData = () => ({ lay: 1, pz: prizes.map(p => p.slice()), g: gold });
 function setLay(q) { prizes = q.pz.map(p => p.slice()); gold = q.g; }

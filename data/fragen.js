@@ -27,7 +27,6 @@ export const FRAGEN = [
   { f: "Wie heißt die Währung in Japan?", a: ["Yen", "Won", "Yuan", "Baht"], r: 0 },
   { f: "Wer schrieb „Faust“?", a: ["Johann Wolfgang von Goethe", "Friedrich Schiller", "Gotthold Ephraim Lessing", "Franz Kafka"], r: 0 },
   { f: "Wie heißt der höchste Berg der Erde?", a: ["Mount Everest", "K2", "Kilimandscharo", "Mont Blanc"], r: 0 },
-  { f: "Wie viele Farben hat der Regenbogen nach klassischer Zählung?", a: ["7", "5", "6", "8"], r: 0 },
   { f: "Welcher Ozean ist der größte?", a: ["Pazifik", "Atlantik", "Indischer Ozean", "Arktischer Ozean"], r: 0 },
   { f: "Wie heißt die Hauptstadt von Bayern?", a: ["München", "Nürnberg", "Augsburg", "Regensburg"], r: 0 },
   { f: "Wie lange dauert ein Handballspiel regulär?", a: ["60 Minuten", "40 Minuten", "80 Minuten", "90 Minuten"], r: 0 },

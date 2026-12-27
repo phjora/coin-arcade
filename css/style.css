@@ -453,3 +453,24 @@ select.field{font-size:15px;padding:11px 8px}
 .pkhelp{font-size:14px;color:#d9d6f2}
 .pkhelp summary{cursor:pointer;padding:6px 0;color:var(--cyan)}
 .pkhelp ol{margin:4px 0;padding-left:22px}
+
+/* Große Überschrift der Karte: klein die Einordnung, groß das Minispiel oder die Art der gemeinsamen Runde */
+.head{display:grid;gap:6px;justify-items:center;text-align:center}
+.head .hk{font-family:var(--display);font-size:8px;line-height:1.4;text-transform:uppercase;letter-spacing:.06em;color:var(--cyan)}
+.head .hn{font-family:var(--display);font-weight:400;font-size:19px;line-height:1.35;text-transform:uppercase;color:var(--go);text-shadow:3px 3px 0 var(--pink);overflow-wrap:anywhere}
+.ctr{text-align:center}
+p.ctr{font-size:17px;font-weight:500}
+p.small.ctr{font-size:13px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+/* Banner „Alle gleichzeitig“: Der Name der Aufgabe steht groß darunter */
+.turnbar.sim{display:grid;gap:6px;justify-items:center;text-align:center;font-size:15px;line-height:1.35;padding:10px}
+.turnbar.sim .simtag{font-size:8px;margin:0}
+/* Pause: Schild über dem ganzen Spiel, nur der Spielleiter hat den Knopf zum Weiterspielen */
+#pause{position:absolute;inset:0;z-index:80;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;text-align:center;background:rgba(5,4,13,.9);font-size:17px}
+#pause strong{font-family:var(--display);font-weight:400;font-size:30px;text-transform:uppercase;color:var(--go);text-shadow:4px 4px 0 var(--pink)}
+#pause .btn{flex:none;padding:16px 18px}
+.hbtn{flex:none;white-space:nowrap}
+#hmute{font-size:15px;padding:0 6px}
+#hpause{font-size:11px;letter-spacing:-.1em}
+#hudrow .hbtn{min-width:32px;height:34px;padding:0 5px}
+#htime{min-width:2.2em}

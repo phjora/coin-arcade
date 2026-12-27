@@ -15,6 +15,10 @@ export const RULES = {
   mix: { normal: 0.2, emoji: 0.14, flag: 0.1, brand: 0.08, memo: 0.1, tf: 0.1, word: 0.08, odd: 0.08, gone: 0.06, cups: 0.06 },
   // Gemeinsame Runde nach jeder Runde: Ansage und Einsatz, der Höchste muss aufzählen
   group: true, groupBidSecs: 45, groupSecs: 60,
+  // Pausen in der gemeinsamen Runde, damit alle mitbekommen, was passiert: Ansage der Aufgabe, Ergebnis. Dazu die Zeit für Schätzfrage und Blitzzählen.
+  groupIntroSecs: 8, groupResSecs: 11, estSecs: 20,
+  // Imposter: Gewinnt der Erste die gemeinsame Runde, darf der Letzte einmal pro Partie dessen Spielwahl überschreiben
+  imposter: true,
   // Zweierrunde der beiden Letzten zur Halbzeit (ab drei Spielern)
   pair: true,
   // Aufholwürfe für den Letzten in der zweiten Hälfte der Partie
