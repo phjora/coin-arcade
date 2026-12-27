@@ -1,25 +1,26 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261227-1831';
-import { connect, netKind } from './transport.js?v=261227-1831';
-import { RULES, GAME_IDS } from './config.js?v=261227-1831';
-import { FRAGEN } from '../data/fragen.js?v=261227-1831';
-import { EMOJI } from '../data/emoji.js?v=261227-1831';
-import { ANSAGEN } from '../data/ansagen.js?v=261227-1831';
-import { WORTKETTE } from '../data/wortkette.js?v=261227-1831';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261227-1831';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261227-1831';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261227-1831';
-import { PUZZLE } from '../data/puzzle.js?v=261227-1831';
-import { MARKEN } from '../data/marken.js?v=261227-1831';
-import { OBJ, sizePair } from './sketch.js?v=261227-1831';
-import { AUSSAGEN } from '../data/aussagen.js?v=261227-1831';
-import { WOERTER } from '../data/woerter.js?v=261227-1831';
-import { FLAGGEN } from '../data/flaggen.js?v=261227-1831';
-import { ORTE } from '../data/orte.js?v=261227-1831';
-import { LAENDER } from '../data/europa.js?v=261227-1831';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261227-1831';
-import { SZENEN } from '../data/szenen.js?v=261227-1831';
+import { store, tab, clamp } from './util.js?v=261227-1836';
+import { connect, netKind } from './transport.js?v=261227-1836';
+import { RULES, GAME_IDS } from './config.js?v=261227-1836';
+import { FRAGEN } from '../data/fragen.js?v=261227-1836';
+import { EMOJI } from '../data/emoji.js?v=261227-1836';
+import { ANSAGEN } from '../data/ansagen.js?v=261227-1836';
+import { WORTKETTE } from '../data/wortkette.js?v=261227-1836';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261227-1836';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261227-1836';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261227-1836';
+import { PUZZLE } from '../data/puzzle.js?v=261227-1836';
+import { MARKEN } from '../data/marken.js?v=261227-1836';
+import { OBJ, sizePair } from './sketch.js?v=261227-1836';
+import { FIND_TARGETS, findLayout, findHit } from './find.js?v=261227-1836';
+import { AUSSAGEN } from '../data/aussagen.js?v=261227-1836';
+import { WOERTER } from '../data/woerter.js?v=261227-1836';
+import { FLAGGEN } from '../data/flaggen.js?v=261227-1836';
+import { ORTE } from '../data/orte.js?v=261227-1836';
+import { LAENDER } from '../data/europa.js?v=261227-1836';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261227-1836';
+import { SZENEN } from '../data/szenen.js?v=261227-1836';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -134,6 +135,7 @@ function hostAct(d) {
       H.oa[p.id] = { ok: o.every((k, j) => S.g.items[k] === H.ordQ.o[j]), at: H.cseq++ }; p.gv = true;
     }
   }
+  else if (d.t === 'gfd') { if (S.ph === 'gpuz' && d.r === S.r && !p.out && !H.pzWin && S.g.fd && isFinite(+d.x) && isFinite(+d.y) && findHit(findLayout(S.g.fd), +d.x, +d.y)) { H.pzWin = p.id; p.gv = true; } }
   else if (d.t === 'gpz') { const a = d.a; if (S.ph === 'gpuz' && d.r === S.r && !p.out && !H.pzWin && S.g.pz && Array.isArray(a) && a.length === S.g.pz.c * S.g.pz.r && a.every((k, j) => k === j)) { H.pzWin = p.id; p.gv = true; } }
   else if (d.t === 'gsz' && S.g && S.g.kind === 'map') { if (S.ph === 'gsz' && d.r === S.r && !p.out && !p.gv && isFinite(+d.lo) && isFinite(+d.la)) { H.mp[p.id] = { lo: clamp(+d.lo, -13, 44), la: clamp(+d.la, 33, 73), at: H.cseq++ }; p.gv = true; } }
   else if (d.t === 'gsz') { if (S.ph === 'gsz' && d.r === S.r && !p.out && !p.gv && isFinite(+d.u)) { H.sz[p.id] = { u: clamp(+d.u, 0.05, 5), at: H.cseq++ }; p.gv = true; } }
@@ -276,7 +278,7 @@ function ensureBag() {
   try { H.gbag = JSON.parse(store('co-gbag') || '[]'); } catch (e) { H.gbag = []; }
   if (!Array.isArray(H.gbag) || !H.gbag.length) fillBag();
 }
-function fillBag() { const H = ses.H; do { H.gbag = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size', 'bet', 'map', 'count', 'seq', 'cap'].sort(() => Math.random() - 0.5); } while (H.gbag[0] === H.gkind); }
+function fillBag() { const H = ses.H; do { H.gbag = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size', 'bet', 'map', 'count', 'seq', 'cap', 'find'].sort(() => Math.random() - 0.5); } while (H.gbag[0] === H.gkind); }
 // Sprechblasen brauchen mindestens drei, die mitschreiben: Zu zweit gäbe es niemanden, der unparteiisch abstimmt.
 // Liegt die Runde zu zweit oben, rutscht sie im Stapel hinter die nächste andere Art und kommt später dran.
 function nextKind() {
@@ -339,6 +341,7 @@ function startGroup() {
   else if (kind === 'map') S.g.topic = 'Wo liegt das?';
   else if (kind === 'count') S.g.topic = 'Blitzzählen';
   else if (kind === 'seq') S.g.topic = 'Lichtfolge';
+  else if (kind === 'find') S.g.topic = 'Suchbild';
   else if (kind === 'cap') S.g.topic = 'Sprechblasen';
   else if (kind === 'bet') {
     // Wettduell: Zwei werden ausgelost und spielen ein ausgelostes Spiel. Die anderen tippen auf den Sieger.
@@ -556,6 +559,11 @@ function hostTick() {
         const n = S.g.pz.c * S.g.pz.r; let o; do { o = Array.from({ length: n }, (_, k) => k).sort(() => Math.random() - 0.5); } while (o.every((k, j) => k === j) || (o.some((k, j) => k === j) && Math.random() < 0.9));
         S.g.pz.perm = o; H.pzWin = null; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gpuz', 120000);
       }
+      else if (S.g.kind === 'find') {
+        // Suchbild: Ein Ding wird gezeigt, wer es im Wimmelbild zuerst antippt, gewinnt sofort
+        S.g.fd = { seed: Math.floor(Math.random() * 1e9), t: draw(FIND_TARGETS.map(t => ({ t })), 'find').t };
+        H.pzWin = null; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gpuz', 60000);
+      }
       else if (S.g.kind === 'bet') { S.tw = [S.g.a, S.g.b].filter(id => byId(id)); S.tw.forEach(id => { byId(id).ok = true; }); S.turn = null; setPhase('ready', 4000); }
       else if (S.g.kind === 'count') {
         // Blitzzählen: Ein Bild mit Coins und ein paar Störern blitzt kurz auf, dann schätzen alle die Zahl der Coins
@@ -601,8 +609,8 @@ function hostTick() {
     }
   } else if (S.ph === 'gpuz') {
     // Wer zuerst fertig ist, gewinnt sofort
-    if (H.pzWin) { S.g.who = H.pzWin; S.g.ok = true; S.turn = H.pzWin; setPhase('gres', 5000); }
-    else if (over) { S.g.who = null; S.g.ok = false; S.turn = null; setPhase('gres', 4500); }
+    if (H.pzWin) { S.g.who = H.pzWin; S.g.ok = true; S.turn = H.pzWin; setPhase('gres', S.g.kind === 'find' ? 8000 : 5000); }
+    else if (over) { S.g.who = null; S.g.ok = false; S.turn = null; setPhase('gres', S.g.kind === 'find' ? 8000 : 4500); }
   } else if (S.ph === 'gsz' && S.g.kind === 'map') {
     const alive = S.p.filter(p => !p.out);
     if (over || alive.every(p => p.gv)) {
@@ -806,7 +814,7 @@ function clientTick() {
   if (S.ph === 'gtie' && S.g && ses.my.tie && ses.my.tie.k === S.g.tr && !p.gt) send('act', { t: 'gtie', id: me.id, r: S.r, k: S.g.tr, call: ses.my.tie.n });
   if (S.ph === 'gwin' && ses.my.vote != null && !p.gv) send('act', { t: 'gwv', id: me.id, r: S.r, w: ses.my.vote });
   if (S.ph === 'gord' && ses.my.ord != null && !p.gv) send('act', { t: 'gord', id: me.id, r: S.r, o: ses.my.ord });
-  if (S.ph === 'gpuz' && ses.my.pz != null && !p.gv) send('act', { t: 'gpz', id: me.id, r: S.r, a: ses.my.pz });
+  if (S.ph === 'gpuz' && ses.my.pz != null && !p.gv) send('act', S.g && S.g.kind === 'find' ? { t: 'gfd', id: me.id, r: S.r, x: ses.my.pz[0], y: ses.my.pz[1] } : { t: 'gpz', id: me.id, r: S.r, a: ses.my.pz });
   if (S.ph === 'gsz' && ses.my.sz != null && !p.gv) send('act', typeof ses.my.sz === 'object' ? { t: 'gsz', id: me.id, r: S.r, lo: ses.my.sz.lo, la: ses.my.sz.la } : { t: 'gsz', id: me.id, r: S.r, u: ses.my.sz });
   if (S.ph === 'gstop' && ses.my.stop != null && !p.gv) send('act', { t: 'gstp', id: me.id, r: S.r, e: ses.my.stop });
   if (S.ph === 'gcap' && ses.my.cap && !p.gv) send('act', { t: 'gcp', id: me.id, r: S.r, a: ses.my.cap.a, b: ses.my.cap.b, s: ses.my.cap.s });
@@ -869,6 +877,7 @@ export function sendOrder(o) { const S = ses.S; if (!S || S.ph !== 'gord' || ses
 export function sendStop(e) { const S = ses.S; if (!S || S.ph !== 'gstop' || ses.my.stop != null) return; ses.my.stop = Math.round(e); act({ t: 'gstp', r: S.r, e: ses.my.stop }); hooks.ui(); }
 export function alarm(y, x) { const S = ses.S; if (!S || S.ph !== 'gwin') return; act({ t: 'gal', r: S.r, y: !!y, x: !!x }); hooks.ui(); }
 export function cancelGroup() { const S = ses.S; if (!S || !ses.isHost) return; act({ t: 'gx', r: S.r }); hooks.ui(); }
+export function sendFind(x, y) { const S = ses.S; if (!S || S.ph !== 'gpuz' || ses.my.pz != null) return; ses.my.pz = [Math.round(x), Math.round(y)]; act({ t: 'gfd', r: S.r, x: ses.my.pz[0], y: ses.my.pz[1] }); hooks.ui(); }
 export function sendPuzzle(a) { const S = ses.S; if (!S || S.ph !== 'gpuz' || ses.my.pz != null) return; ses.my.pz = a.slice(); act({ t: 'gpz', r: S.r, a: ses.my.pz }); hooks.ui(); }
 // Größenvergleich: Zwischenstand für die Zuschauer (ohne die eigene Karte neu aufzubauen) und Abgabe in der gemeinsamen Runde
 export function sizeLive(u) { const S = ses.S; if (!S || S.ph !== 'quiz' || S.turn !== me.id || ses.my.ans != null) return; act({ t: 'arr', r: S.r, o: u }); }

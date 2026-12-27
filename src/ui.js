@@ -1,17 +1,18 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261227-1831';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261227-1831';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261227-1831';
-import { RULES, GAME_IDS } from './config.js?v=261227-1831';
-import { GAMES, SOON } from './games/index.js?v=261227-1831';
-import { OBJ, drawObj } from './sketch.js?v=261227-1831';
-import { PUZZLE } from '../data/puzzle.js?v=261227-1831';
-import { SZENEN } from '../data/szenen.js?v=261227-1831';
-import { GRENZE } from '../data/orte.js?v=261227-1831';
-import { EUROPA } from '../data/europa.js?v=261227-1831';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261227-1831';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261227-1831';
-import { confettiRain, fx } from './stage.js?v=261227-1831';
+import { $, h, clamp, store } from './util.js?v=261227-1836';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261227-1836';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sendFind, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261227-1836';
+import { RULES, GAME_IDS } from './config.js?v=261227-1836';
+import { GAMES, SOON } from './games/index.js?v=261227-1836';
+import { OBJ, drawObj } from './sketch.js?v=261227-1836';
+import { FW, FH, findLayout, findHit, drawFind, findName } from './find.js?v=261227-1836';
+import { PUZZLE } from '../data/puzzle.js?v=261227-1836';
+import { SZENEN } from '../data/szenen.js?v=261227-1836';
+import { GRENZE } from '../data/orte.js?v=261227-1836';
+import { EUROPA } from '../data/europa.js?v=261227-1836';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261227-1836';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261227-1836';
+import { confettiRain, fx } from './stage.js?v=261227-1836';
 
 let prac = null;
 let ctx = {};
@@ -56,7 +57,7 @@ function scoreTable() {
   }, 1500);
   return ul;
 }
-const KINDS = { call: 'Ansage', chain: 'Wortkette', est: 'Schätzfrage', order: 'Reihenfolge', stop: 'Stoppuhr', puzzle: 'Puzzle', size: 'Größenvergleich', bet: 'Wettduell', map: 'Wo liegt das?', count: 'Blitzzählen', seq: 'Lichtfolge', cap: 'Sprechblasen' };
+const KINDS = { call: 'Ansage', chain: 'Wortkette', est: 'Schätzfrage', order: 'Reihenfolge', stop: 'Stoppuhr', puzzle: 'Puzzle', size: 'Größenvergleich', bet: 'Wettduell', map: 'Wo liegt das?', count: 'Blitzzählen', seq: 'Lichtfolge', cap: 'Sprechblasen', find: 'Suchbild' };
 function ranking(showGain, crown, moves) {
   const S = ses.S, ul = h('ol', 'plist'), unit = isCoins() ? ' C' : ' P';
   S.p.slice().sort((a, b) => b.sc - a.sc).forEach((p, i) => {
@@ -405,6 +406,7 @@ const INTRO = {
   stop: 'Ein Countdown läuft, du siehst nur die ersten drei Zahlen. Stopp blind bei null.',
   seq: 'Sechs Lichter blinken vor. Tipp sie in derselben Reihenfolge nach. Schaffen es mehrere, kommt ein Licht dazu.',
   puzzle: 'Setz das Bild zusammen. Wer zuerst fertig ist, gewinnt.',
+  find: 'Gleich kommt ein Bild voller Zeichnungen. Eine davon sollst du finden und antippen. Wer sie zuerst findet, gewinnt.',
   size: 'Zieh ein Objekt auf die richtige Größe. Wer am nächsten dran ist, gewinnt.',
   map: 'Tipp auf der Karte, wo die Stadt oder das Land liegt. Wer am nächsten dran ist, gewinnt.',
   cap: 'Du bekommst ein Bild und schreibst einen Witz dazu. Fällt dir nichts ein, kannst du zweimal ein anderes Bild nehmen. Danach stimmen alle ab.'
@@ -536,6 +538,7 @@ function buildGroup(kids, p) {
     betBuilt = ses.my.k;
     return;
   }
+  if (S.ph === 'gpuz' && g.kind === 'find') { buildFind(kids, p); return; }
   if (S.ph === 'gpuz') {
     const z = g.pz, n = z.c * z.r;
     kids.push(simBar('Puzzle'));
@@ -621,7 +624,7 @@ function buildGroup(kids, p) {
     betBuilt = ses.my.k;
     return;
   }
-  if (S.ph === 'gres' && (g.kind === 'order' || g.kind === 'stop' || g.kind === 'puzzle' || g.kind === 'size' || g.kind === 'map' || g.kind === 'seq')) {
+  if (S.ph === 'gres' && (g.kind === 'order' || g.kind === 'stop' || g.kind === 'puzzle' || g.kind === 'size' || g.kind === 'map' || g.kind === 'seq' || g.kind === 'find')) {
     const w = g.who ? S.p.find(x => x.id === g.who) : null, mineW = g.who === me.id, ul = h('ul', 'plist'), list = S.p.filter(x => !x.out);
     kids.push(w ? turnBar() : h('div', 'turnbar all', g.topic)); if (w) kids.push(winBox(w, (mineW ? 'gewinnst' : 'gewinnt') + ' die Runde'));
     if (g.kind === 'order') {
@@ -638,6 +641,8 @@ function buildGroup(kids, p) {
       const off = x => x.call == null ? 1e9 : Math.abs(Math.log(x.call / g.ans)), pct = x => { const d = Math.round((x.call / g.ans - 1) * 100); return (d >= 0 ? '+' : '−') + Math.abs(d) + ' %'; };
       kids.push(sizeCanvas(g.sz.a, g.sz.b, w ? w.call : 1, { truth: g.ans, showPick: !!w }));
       list.sort((a, b) => off(a) - off(b)).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am nächsten' : '')), h('span', 'pt', x.call == null ? '–' : pct(x))])));
+    } else if (g.kind === 'find') {
+      kids.push(h('h2', null, w ? (mineW ? 'Du hast es zuerst gefunden!' : w.n + ' hat es zuerst gefunden') : 'Keiner hat es gefunden'), findCanvas(g.fd, true).c, h('p', 'small', 'Der grüne Kreis zeigt, wo es war.'));
     } else if (g.kind === 'puzzle') {
       kids.push(h('h2', null, w ? (mineW ? 'Du warst am schnellsten!' : w.n + ' war am schnellsten') : 'Keiner ist fertig geworden'));
     } else {
@@ -798,6 +803,41 @@ function objGrid(ids, mark) {
 }
 let goneKey = '', goneT0 = 0;
 // Blitzzählen: Coins und Störer auf einem Raster aus 8 x 6 Feldern, aus der Zahl seed auf jedem Handy gleich. small = Auflösung
+// Suchbild: das Wimmelbild. mark = gesuchtes Ding einkreisen (fürs Ergebnis).
+function findCanvas(fd, mark) {
+  const c = h('canvas', 'fdcv' + (mark ? ' res' : '')); c.width = FW * 2; c.height = FH * 2; const g = c.getContext('2d'); g.scale(2, 2);
+  const items = findLayout(fd); drawFind(g, items, mark);
+  return { c, g, items };
+}
+// Kleines Bild des gesuchten Dings mit Namen, damit jeder weiß, wonach er sucht
+function findWanted(fd) {
+  const c = h('canvas', 'fdtg'); c.width = 128; c.height = 128; const g = c.getContext('2d'); g.scale(2, 2);
+  const q = findLayout(fd).find(x => x.t), k = Math.min(52 / q.h, 52 / q.w); drawObj(g, q.id, 32, 58, q.h * k, '#f4f1ff', 2);
+  return h('div', 'fdrow', null, [c, h('div', null, null, [h('strong', null, 'Such ' + findName(fd.t)), h('span', null, 'Genau so eine Zeichnung ist einmal im Bild, die Farbe kann anders sein.')])]);
+}
+let fdLock = 0;
+function buildFind(kids, p) {
+  const S = ses.S, fd = S.g.fd;
+  kids.push(simBar('Suchbild'), findWanted(fd));
+  const v = findCanvas(fd, false);
+  if (!p || p.out) { kids.push(v.c, h('p', 'small', 'Du schaust zu.')); return; }
+  if (ses.my.pz != null) { kids.push(h('h2', null, 'Gefunden!'), h('p', null, 'Warte kurz …')); return; }
+  const msg = h('p', 'small', 'Tipp im Bild darauf. Wer es zuerst findet, gewinnt. Daneben getippt heißt zwei Sekunden Pause.');
+  v.c.classList.add('live');
+  v.c.onpointerdown = e => {
+    audio(); e.preventDefault();
+    if (performance.now() < fdLock) return;
+    const r = v.c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * FW, y = (e.clientY - r.top) / r.height * FH;
+    if (findHit(v.items, x, y)) { sfx.gold(); buzz(30); sendFind(x, y); return; }
+    // Daneben: rotes Kreuz an der Stelle und kurze Sperre, damit wildes Tippen nichts bringt
+    fdLock = performance.now() + 2000; sfx.thunk(); buzz(60);
+    const g = v.g; g.strokeStyle = '#ff3b5c'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 9, y - 9); g.lineTo(x + 9, y + 9); g.moveTo(x + 9, y - 9); g.lineTo(x - 9, y + 9); g.stroke();
+    v.c.classList.add('lock'); msg.textContent = 'Daneben! Zwei Sekunden Pause …'; msg.classList.add('bad');
+    setTimeout(() => { if (!v.c.isConnected) return; drawFind(g, v.items, false); v.c.classList.remove('lock'); msg.textContent = 'Weiter gehts. Tipp auf die gesuchte Zeichnung.'; msg.classList.remove('bad'); }, 2000);
+  };
+  kids.push(v.c, msg);
+  betBuilt = ses.my.k;
+}
 function flashCanvas(fl, small) {
   const W = 320, H = 240, c = h('canvas', 'flcv' + (small ? ' res' : '')); c.width = W; c.height = H; const g = c.getContext('2d');
   let a = fl.seed >>> 0; const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
