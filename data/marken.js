@@ -4,7 +4,6 @@
 // Figuren aus Serien, Spielen und Filmen (Teletubbies, Mario, Hogwarts, Turtles) sind kein Allgemeinwissen.
 const R = '#d81e2c', B = '#1f6fe0', G = '#ffcc00', GR = '#149954', S = '#16161d', O = '#ff8a1f', V = '#7a3fc4', P = '#ff5fa8', BR = '#7a4a22', SI = '#c9ccd6', BZ = '#b0703a';
 export const MARKEN = [
-  { f: 'Olympische Ringe von links nach rechts', c: [B, G, S, GR, R] },
   { f: 'Ampel von oben nach unten', c: [R, G, GR], d: 'h slim' },
   { f: 'Medaillen: Platz 1, 2 und 3', c: [G, SI, BZ] },
   { f: 'Eine Banane reift: von unreif bis überreif', c: [GR, G, BR] },

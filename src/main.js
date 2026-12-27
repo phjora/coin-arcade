@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store, hashStr } from './util.js?v=261227-1950';
-import { NAME, GAME_IDS } from './config.js?v=261227-1950';
-import { VERSION } from './version.js?v=261227-1950';
-import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261227-1950';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261227-1950';
-import { GAMES } from './games/index.js?v=261227-1950';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume, togglePause } from './session.js?v=261227-1950';
-import { recordThrow } from './stats.js?v=261227-1950';
-import { ui, bindUI } from './ui.js?v=261227-1950';
+import { $, store, hashStr } from './util.js?v=261227-1953';
+import { NAME, GAME_IDS } from './config.js?v=261227-1953';
+import { VERSION } from './version.js?v=261227-1953';
+import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261227-1953';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261227-1953';
+import { GAMES } from './games/index.js?v=261227-1953';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume, togglePause } from './session.js?v=261227-1953';
+import { recordThrow } from './stats.js?v=261227-1953';
+import { ui, bindUI } from './ui.js?v=261227-1953';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -55,7 +55,7 @@ for (const id of GAME_IDS) GAMES[id].init(onGame);
 // Stufe für den aktuellen Wurf. Wirft in der Coin-Partie genau einer, gilt sein Zuschlag (der Führende wirft schwerer), auch bei den Zuschauern.
 function lvlNow(S) {
   let l = +S.lvl || 1; const tw = S.tw || [];
-  if (S.mode === 'coins' && tw.length === 1) { const p = S.p.find(x => x.id === tw[0]); if (p && p.hc) l += p.hc; }
+  if (S.mode === 'coins' && tw.length === 1) { const p = S.p.find(x => x.id === tw[0]); if (p && p.hc) l = Math.min(Math.max(l, 6), l + p.hc); }
   return l;
 }
 function canThrow() {

@@ -474,3 +474,12 @@ p.small.ctr{font-size:13px}
 #hpause{font-size:11px;letter-spacing:-.1em}
 #hudrow .hbtn{min-width:32px;height:34px;padding:0 5px}
 #htime{min-width:2.2em}
+/* Lobby: Minispiele einzeln an- und abwählen */
+.togs{display:flex;flex-wrap:wrap;gap:6px}
+.tog{background:var(--wall2);border:2px solid #4b4780;color:#8f8ab8;padding:8px 9px;font-weight:700;font-size:13px;cursor:pointer}
+.tog.on{border-color:var(--cyan);background:#1b1838;color:var(--chalk)}
+/* Platz in der Spielerleiste und in der Liste der Einsätze */
+.ptile .rk{flex:0 0 auto;font-family:var(--display);font-size:9px;color:#8f8ab8}
+.ptile.turn .rk{color:#0d0b1e}
+.ptile{gap:5px}
+.plist.order .nm small{display:block;font-size:12px;font-weight:400;opacity:.75}

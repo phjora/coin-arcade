@@ -1,16 +1,16 @@
 // Minigolf von oben: ein Schlag, der Ball muss ins Loch. Am Ball nach hinten ziehen: Die Richtung des Zugs bestimmt
 // die Schussrichtung, die Länge die Stärke. Ein Pfeil zeigt beides an. Loch und Abschlag liegen jedes Mal anders weit
 // auseinander, mit der Stufe kommen feste Hindernisse dazu (wandernde waren leichter als feste und sind wieder raus).
-import { clamp, seeded } from '../util.js?v=261227-1950';
-import { sfx, buzz } from '../audio.js?v=261227-1950';
-import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261227-1950';
+import { clamp, seeded } from '../util.js?v=261227-1953';
+import { sfx, buzz } from '../audio.js?v=261227-1953';
+import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261227-1953';
 
 // Bahn (innen) und Ballradius. Abschlag (x0, sy) und Loch (hx, hy) liegen jedes Mal woanders.
 const L = 12, R = 88, T = 24, B = 147, BR = 2.2;
 const FR = 36;                    // Rollreibung: Bremsen pro Sekunde
 const VMIN = 40, VMAX = 130;      // Tempo bei kürzestem und längstem Zug
-const VC = 50;                    // schneller als das rollt der Ball über das Loch
-const NEAR = 9;                   // bleibt der Ball so nah am Loch liegen, gibt es den Einsatz zurück
+const VC = 44;                    // schneller als das rollt der Ball über das Loch
+const NEAR = 7.5;                   // bleibt der Ball so nah am Loch liegen, gibt es den Einsatz zurück
 const PULL = 42;                  // Zuglänge für volle Stärke
 
 let emit = () => {};
@@ -29,10 +29,10 @@ function bankFree(side, bx, w, my) {
 let rnd = Math.random;
 function layout() {
   const r = rnd();
-  hr = Math.max(3.3, 4.3 - 0.2 * (lvl - 1));
+  hr = Math.max(3.1, 3.9 - 0.2 * (lvl - 1));
   x0 = 50 + Math.round((rnd() * 2 - 1) * 28); hx = 50 + Math.round((rnd() * 2 - 1) * 29); sy = 116 + Math.round(rnd() * 22);
   blocks = [];
-  kind = lvl < 3 ? 'open' : r < 0.5 ? 'gate' : 'bank';
+  kind = lvl < 2 ? 'open' : r < 0.5 ? 'gate' : 'bank';
   // Entfernung wechselt von Schlag zu Schlag: nah, mittel oder weit. Mit Hindernis braucht es etwas Platz.
   hy = Math.round(kind === 'open' ? 38 + rnd() * (sy - 38 - 36) : 38 + rnd() * Math.max(4, sy - 38 - 62));
   const my = (sy + hy) / 2, lx = x0 + (hx - x0) * 0.5;
