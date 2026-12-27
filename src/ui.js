@@ -1,17 +1,17 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261222-0637';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261222-0637';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261222-0637';
-import { RULES, GAME_IDS } from './config.js?v=261222-0637';
-import { GAMES, SOON } from './games/index.js?v=261222-0637';
-import { OBJ, drawObj } from './sketch.js?v=261222-0637';
-import { PUZZLE } from '../data/puzzle.js?v=261222-0637';
-import { SZENEN } from '../data/szenen.js?v=261222-0637';
-import { GRENZE } from '../data/orte.js?v=261222-0637';
-import { EUROPA } from '../data/europa.js?v=261222-0637';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261222-0637';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261222-0637';
-import { confettiRain, fx } from './stage.js?v=261222-0637';
+import { $, h, clamp, store } from './util.js?v=261227-1831';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261227-1831';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, introGo, answer, arrange, placeGroupBid, vote, pickGame, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sizeLive, sendSize, sendPin, questionStats } from './session.js?v=261227-1831';
+import { RULES, GAME_IDS } from './config.js?v=261227-1831';
+import { GAMES, SOON } from './games/index.js?v=261227-1831';
+import { OBJ, drawObj } from './sketch.js?v=261227-1831';
+import { PUZZLE } from '../data/puzzle.js?v=261227-1831';
+import { SZENEN } from '../data/szenen.js?v=261227-1831';
+import { GRENZE } from '../data/orte.js?v=261227-1831';
+import { EUROPA } from '../data/europa.js?v=261227-1831';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261227-1831';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261227-1831';
+import { confettiRain, fx } from './stage.js?v=261227-1831';
 
 let prac = null;
 let ctx = {};

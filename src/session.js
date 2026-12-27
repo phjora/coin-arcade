@@ -1,25 +1,25 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261222-0637';
-import { connect, netKind } from './transport.js?v=261222-0637';
-import { RULES, GAME_IDS } from './config.js?v=261222-0637';
-import { FRAGEN } from '../data/fragen.js?v=261222-0637';
-import { EMOJI } from '../data/emoji.js?v=261222-0637';
-import { ANSAGEN } from '../data/ansagen.js?v=261222-0637';
-import { WORTKETTE } from '../data/wortkette.js?v=261222-0637';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261222-0637';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261222-0637';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261222-0637';
-import { PUZZLE } from '../data/puzzle.js?v=261222-0637';
-import { MARKEN } from '../data/marken.js?v=261222-0637';
-import { OBJ, sizePair } from './sketch.js?v=261222-0637';
-import { AUSSAGEN } from '../data/aussagen.js?v=261222-0637';
-import { WOERTER } from '../data/woerter.js?v=261222-0637';
-import { FLAGGEN } from '../data/flaggen.js?v=261222-0637';
-import { ORTE } from '../data/orte.js?v=261222-0637';
-import { LAENDER } from '../data/europa.js?v=261222-0637';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261222-0637';
-import { SZENEN } from '../data/szenen.js?v=261222-0637';
+import { store, tab, clamp } from './util.js?v=261227-1831';
+import { connect, netKind } from './transport.js?v=261227-1831';
+import { RULES, GAME_IDS } from './config.js?v=261227-1831';
+import { FRAGEN } from '../data/fragen.js?v=261227-1831';
+import { EMOJI } from '../data/emoji.js?v=261227-1831';
+import { ANSAGEN } from '../data/ansagen.js?v=261227-1831';
+import { WORTKETTE } from '../data/wortkette.js?v=261227-1831';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261227-1831';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261227-1831';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261227-1831';
+import { PUZZLE } from '../data/puzzle.js?v=261227-1831';
+import { MARKEN } from '../data/marken.js?v=261227-1831';
+import { OBJ, sizePair } from './sketch.js?v=261227-1831';
+import { AUSSAGEN } from '../data/aussagen.js?v=261227-1831';
+import { WOERTER } from '../data/woerter.js?v=261227-1831';
+import { FLAGGEN } from '../data/flaggen.js?v=261227-1831';
+import { ORTE } from '../data/orte.js?v=261227-1831';
+import { LAENDER } from '../data/europa.js?v=261227-1831';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261227-1831';
+import { SZENEN } from '../data/szenen.js?v=261227-1831';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -274,7 +274,20 @@ function potIn() { const S = ses.S; let t = 0; S.p.forEach(p => { t += p.bet || 
 function ensureBag() {
   const H = ses.H; if (H.gbag && H.gbag.length) return;
   try { H.gbag = JSON.parse(store('co-gbag') || '[]'); } catch (e) { H.gbag = []; }
-  if (!Array.isArray(H.gbag) || !H.gbag.length) { do { H.gbag = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size', 'bet', 'map', 'count', 'seq', 'cap'].sort(() => Math.random() - 0.5); } while (H.gbag[0] === H.gkind); }
+  if (!Array.isArray(H.gbag) || !H.gbag.length) fillBag();
+}
+function fillBag() { const H = ses.H; do { H.gbag = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size', 'bet', 'map', 'count', 'seq', 'cap'].sort(() => Math.random() - 0.5); } while (H.gbag[0] === H.gkind); }
+// Sprechblasen brauchen mindestens drei, die mitschreiben: Zu zweit gäbe es niemanden, der unparteiisch abstimmt.
+// Liegt die Runde zu zweit oben, rutscht sie im Stapel hinter die nächste andere Art und kommt später dran.
+function nextKind() {
+  const H = ses.H; ensureBag();
+  if (H.gbag[0] === 'cap' && ses.S.p.filter(p => p.sc > 0).length < 3) {
+    if (H.gbag.length < 2) fillBag();
+    const i = H.gbag.findIndex(k => k !== 'cap'), k = H.gbag.splice(i, 1)[0];
+    H.gbag = H.gbag.filter(x => x !== 'cap'); H.gbag.unshift(k); H.gbag.splice(1, 0, 'cap');
+    store('co-gbag', JSON.stringify(H.gbag));
+  }
+  return H.gbag[0];
 }
 // Gemischt: Die Reihenfolge der Minispiele wird für jede Partie neu gewürfelt. Erst wenn alle dran waren, kommt eines wieder,
 // und nie dasselbe zweimal hintereinander.
@@ -295,7 +308,7 @@ function nextInfo() {
   const S = ses.S, H = ses.H, lastRound = S.r >= S.n, bl = !lastRound && coins() && isBlind(S.r + 1), round = lastRound ? { t: 'end' } : { t: 'round', r: S.r + 1, game: bl ? '' : gameFor(S.r + 1), bl: bl ? 1 : 0 };
   if (!coins()) return round;
   const alive = S.p.filter(p => p.sc > 0).length; if (!alive || (S.p.length > 1 && alive < 2)) return { t: 'end' };
-  if (!S.sg && RULES.group && alive >= 2) { ensureBag(); return { t: 'group', kind: H.gbag[0] }; }
+  if (!S.sg && RULES.group && alive >= 2) return { t: 'group', kind: nextKind() };
   if ((S.sg || 0) < 2 && !S.pr && RULES.pair && S.r === Math.ceil(S.n / 2) && S.p.length >= 3) return { t: 'pair' };
   return round;
 }
@@ -314,7 +327,7 @@ function startGroup() {
   const alive = S.p.filter(p => !p.out); if (!RULES.group || alive.length < 2) return false;
   resetRound(); S.p.forEach(p => { if (p.out) p.bet = 0; });
   // Jede Art kommt einmal dran, bevor eine wiederkommt (gemischter Stapel, der über Partien hinweg weiterläuft)
-  ensureBag();
+  nextKind();
   const kind = H.gbag.shift(); H.gkind = kind; store('co-gbag', JSON.stringify(H.gbag));
   H.calls = {}; H.cseq = 0; H.votes = {}; H.wv = {}; H.est = {};
   S.g = { kind, topic: '', who: null, n: 0, ok: null, y: 0, no: 0 }; S.turn = null; S.tw = []; S.cu = null; S.du = null; S.pr = null;
