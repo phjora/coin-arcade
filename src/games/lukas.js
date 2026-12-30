@@ -1,8 +1,8 @@
 // Hau den Lukas: Eine Säule aus Leuchtblöcken füllt und leert sich wie ein Pegel. Im richtigen Moment tippen,
 // dann schlägt der Hammer zu und das Licht schießt so hoch, wie der Pegel gerade stand. Ganz oben läutet die Glocke.
-import { clamp } from '../util.js?v=261227-2002';
-import { sfx, buzz } from '../audio.js?v=261227-2002';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261227-2002';
+import { clamp } from '../util.js?v=261230-1512';
+import { sfx, buzz } from '../audio.js?v=261230-1512';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1512';
 
 // Säule unten und oben, 25 Blöcke: die obersten zwei läuten die Glocke, die drei darunter sind "knapp"
 const X = 54, YB = 136, YT = 44, N = 25, SH = (YB - YT) / N, BELL = 23 / N, NEAR = 20 / N;
@@ -21,7 +21,7 @@ function land(p, o) {
     if (!p.quiet) { sfx.gold(); fx.hype = 1; fx.shake = 2; if (p.own) { buzz([30, 40, 60]); fx.slow = 0.2; fx.flash = 1; fx.flashC = '#f9f871'; } }
   } else if (!p.quiet && near) sfx.score();
   if (!p.quiet) pop(bell ? 'GLOCKE ' + (p.own ? (o.coins ? '×2' : '+' + pts) : '') : near ? 'KNAPP ' + (p.own ? (o.coins ? '×1' : '+' + pts) : '') : p.m < 0.35 ? 'Zu schwach' : 'Daneben', 50, bell ? 60 : 96, bell ? '#f9f871' : near ? '#2de2e6' : '#f4f1ff', bell ? 6.5 : 5, 1.2);
-  if (p.own && (bell || near)) emit('score', { pts, ok: bell, mult });
+  if (bell || near) emit(p.own ? 'score' : 'rscore', { pts, ok: bell, mult });
 }
 
 export const lukas = {
@@ -47,6 +47,7 @@ export const lukas = {
   down() { if (!armed || puck) return; const m = mark(); hinted = true; armed = false; strike(m, gold, true, false); buzz(20); emit('launch', { m, g: gold }); },
   move() {}, up() {}, cancel() {},
   queueReplay(d) { if (d && isFinite(d.m) && replayQ.length < 6) replayQ.push({ n: String(d.n || '').slice(0, 14), m: clamp(+d.m, 0, 1), g: !!d.g }); },
+  auto() { return { m: Math.random() < 0.42 ? BELL + Math.random() * (1 - BELL) : Math.random() < 0.45 ? NEAR + Math.random() * (BELL - NEAR) * 0.98 : 0.35 + Math.random() * (NEAR - 0.36), g: false }; },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     ph += DT; ring = Math.max(0, ring - DT * 1.6); hit = Math.max(0, hit - DT * 3); labelT = Math.max(0, labelT - DT);
@@ -56,7 +57,7 @@ export const lukas = {
     p.t += DT;
     if (p.st === 'up') { if (p.t >= 0.55) { p.st = 'top'; p.t = 0; land(p, o); } }
     else if (p.st === 'top') { if (p.t >= 0.35) { p.st = 'down'; p.t = 0; } }
-    else if (p.t >= 0.5) { puck = null; if (p.own) emit('end', { ok: !!p.ok }); }
+    else if (p.t >= 0.5) { puck = null; emit(p.own ? 'end' : 'rend', { ok: !!p.ok }); }
   },
   draw(o) {
     const R = (x, y, w, h, c) => { cx.fillStyle = c; cx.fillRect(x, y, w, h); };

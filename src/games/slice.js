@@ -1,8 +1,8 @@
 // Schnippeln: Eine Welle aus sechs Früchten und ein paar Bomben fliegt hoch. Durch die Früchte wischen, Bomben meiden.
 // Je mehr Früchte, desto besser. Eine Bombe beendet den Versuch sofort.
-import { clamp } from '../util.js?v=261227-2002';
-import { sfx, buzz } from '../audio.js?v=261227-2002';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261227-2002';
+import { clamp } from '../util.js?v=261230-1512';
+import { sfx, buzz } from '../audio.js?v=261230-1512';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1512';
 
 const G = 150, Y0 = 172, N = 6;
 // Früchte als Pixelbilder, 9 x 9: # = Schale, o = Glanzlicht oder Fruchtfleisch, x = Blatt oder Stiel, . = leer
@@ -60,7 +60,7 @@ function finish(w, o) {
     if (k >= N) { if (w.g) sfx.gold(); else sfx.swish(); fx.hype = 1; if (w.own) { fx.slow = 0.2; fx.flash = 1; fx.flashC = '#f9f871'; } } else if (ok) sfx.score();
     pop((k >= N ? 'ALLE ' : '') + k + ' VON ' + N + (w.own ? '  ' + (o.coins ? '×' + String(mult).replace('.', ',') : '+' + pts) : ''), 50, 84, k >= N ? '#f9f871' : ok ? '#2de2e6' : '#f4f1ff', k >= N ? 6.5 : 5.4, 1.3);
   }
-  if (w.own && k > 0) emit('score', { pts, ok, mult });
+  if (k > 0) emit(w.own ? 'score' : 'rscore', { pts, ok, mult });
 }
 function drawFruit(x, y, r, c, type) {
   const K = KINDS[type || 0], u = 2 * r / 9, x0 = x - r, y0 = y - r;
@@ -111,14 +111,15 @@ export const slice = {
   queueReplay(d) {
     if (!d) return;
     if (d.sl) { if (wave && !wave.own) cut(d.i | 0, +d.dx || 1, +d.dy || 0); return; }
-    if (replayQ.length < 4 && isFinite(d.seed)) replayQ.push({ n: String(d.n || '').slice(0, 14), seed: d.seed >>> 0, lvl: clamp(+d.lvl || 1, 1, 9), g: !!d.g });
+    if (replayQ.length < 4 && isFinite(d.seed)) replayQ.push({ n: String(d.n || '').slice(0, 14), seed: d.seed >>> 0, lvl: clamp(+d.lvl || 1, 1, 9), g: !!d.g, bot: d.bot === 2 });
   },
+  auto() { return { seed: Math.floor(Math.random() * 1e9), lvl, g: false, bot: 2 }; },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     labelT = Math.max(0, labelT - DT);
     for (const t of trail) t.l -= DT * 4; if (trail.length && trail[0].l <= 0) trail.shift();
     for (const hf of halves) { hf.l -= DT; hf.vy += G * DT; hf.x += hf.vx * DT; hf.y += hf.vy * DT; hf.a += hf.w * DT; } if (halves.length) halves = halves.filter(hf => hf.l > 0 && hf.y < 190);
-    if (!wave && replayQ.length && o.replays) { const q = replayQ.shift(); wave = make(q.seed, q.lvl, q.g, false, false); label = q.n; labelT = 2.4; }
+    if (!wave && replayQ.length && o.replays) { const q = replayQ.shift(); wave = make(q.seed, q.lvl, q.g, false, false); if (q.bot) wave.objs.forEach(z => { z.bt = !z.bomb && Math.random() < 0.9 ? 0.75 + Math.random() * 0.6 : 0; }); label = q.n; labelT = 2.4; }
     if (!wave && o.demo) { demoT -= DT; if (demoT <= 0) { demoT = 1; wave = make(Math.floor(Math.random() * 1e9), 1, false, false, true); } }
     if (armed && !wave) {
       armT -= DT;
@@ -127,12 +128,13 @@ export const slice = {
     const w = wave; if (!w) return;
     if (w.st === 'run') {
       w.t += DT;
+      w.objs.forEach((z, i) => { if (!z.bt || z.cut || w.t - z.t0 < z.bt) return; const q = at(z, w.t), near = q && w.objs.some(y => { if (!y.bomb || y.cut) return false; const c = at(y, w.t); return c && Math.hypot(c.x - q.x, c.y - q.y) < 9; }); if (near && Math.random() < 0.997) return; z.bt = 0; const dx = Math.random() - 0.5, dy = Math.random() - 0.5; if (q) { trail.push({ x: q.x - dx * 26, y: q.y - dy * 26, l: 1 }, { x: q.x + dx * 26, y: q.y + dy * 26, l: 1 }); cut(i, dx, dy); emit('botcut', { sl: 1, i, dx, dy }); } });
       if (w.quiet && Math.random() < 0.012) { const i = Math.floor(Math.random() * N); if (at(w.objs[i], w.t)) cut(i, 1, 0.3); } // Startseite: schnippelt von allein
       const open = w.objs.some(q => !q.cut && (w.t < q.t0 || at(q, w.t)));
       if (w.objs.filter(q => !q.bomb).every(q => q.cut) || (!open && w.t > w.end)) finish(w, o);
     } else {
       w.at += DT;
-      if (w.at > (w.st === 'boom' ? 1 : 0.8)) { wave = null; if (w.own) emit('end', { ok: w.st === 'done' && w.k >= N - 1 }); }
+      if (w.at > (w.st === 'boom' ? 1 : 0.8)) { wave = null; emit(w.own ? 'end' : 'rend', { ok: w.st === 'done' && w.k >= N - 1 }); }
     }
   },
   draw(o) {

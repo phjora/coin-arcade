@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
 // ein Bogen im Wisch gibt dem Ball Drall. Die Pins stehen im klassischen Dreieck und stoßen sich gegenseitig um. Am leichtesten: zwei Pins dicht beieinander. Dann drei Pins, Splits und ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp, seeded } from '../util.js?v=261227-2002';
-import { sfx, buzz } from '../audio.js?v=261227-2002';
-import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261227-2002';
+import { clamp, seeded } from '../util.js?v=261230-1512';
+import { sfx, buzz } from '../audio.js?v=261230-1512';
+import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261230-1512';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;
@@ -28,9 +28,11 @@ const SETS = {
   split: [[5, 7], [5, 10], [2, 6], [3, 4], [4, 9], [6, 8], [4, 6]]                                           // Splits: der erste muss in den zweiten fliegen
 };
 // Neue Aufstellung je nach Stufe
-// Zufall für die Aufstellung: normalerweise echter Zufall, im Duell für alle derselbe (seed)
-let rnd = Math.random;
+// Zufall für die Aufstellung: im Training echter Zufall, in einer Partie für alle derselbe (seed). Dann bleibt nach dem Wurf
+// die Endlage liegen (fixed), bis der nächste Wurf seine eigene Aufstellung bekommt.
+let rnd = Math.random, fixed = false, stale = false;
 function layout() {
+  stale = false;
   const r = rnd(), pick = lvl >= 5 ? (r < 0.3 ? 'one' : r < 0.6 ? 'bank' : 'split') : lvl >= 3 ? (r < 0.45 ? 'rack' : r < 0.75 ? 'one' : 'bank') : 'pair';
   kind = pick; block = null;
   if (SETS[pick]) {
@@ -49,7 +51,7 @@ function layout() {
   pins.forEach(p => { p.down = false; p.fall = 0; p.dir = 0; p.nx = 0; p.ny = 0; });
 }
 const layData = () => ({ lay: 1, x0, k: kind, pins: pins.map(p => [p.x, p.y]), bl: block ? block.x : null, mv: block && block.mv ? block.mv : null, bph, g: gold });
-function setLay(L) { x0 = L.x0; kind = L.k; pins = L.pins.map(q => ({ x: q[0], y: q[1], down: false, fall: 0, dir: 0, nx: 0, ny: 0 })); block = L.bl == null ? null : { x: L.bl, y: 53, mv: L.mv }; bph = L.bph; gold = L.g; ghost = true; }
+function setLay(L) { stale = false; x0 = L.x0; kind = L.k; pins = L.pins.map(q => ({ x: q[0], y: q[1], down: false, fall: 0, dir: 0, nx: 0, ny: 0 })); block = L.bl == null ? null : { x: L.bl, y: 53, mv: L.mv }; if (Math.abs(L.bph - bph) > 0.4) bph = L.bph; gold = L.g; ghost = true; }
 function cleanLay(d) {
   if (!Array.isArray(d.pins) || !d.pins.length || d.pins.length > 3) return null;
   return { x0: clamp(+d.x0 || 0, -8, 8), k: String(d.k || 'one'), pins: d.pins.map(q => [clamp(+q[0] || 0, -9, 9), clamp(+q[1] || 95, 80, 100)]), bl: d.bl == null ? null : clamp(+d.bl, -9, 9), mv: Array.isArray(d.mv) ? [clamp(+d.mv[0] || 0, 0, 7), clamp(+d.mv[1] || 0, 0, 4)] : null, bph: +d.bph || 0, g: !!d.g };
@@ -70,7 +72,7 @@ function fly(p, nx, ny, b, depth) {
     const l = Math.hypot(rx, ry) || 1; fly(q, rx / l, ry / l, b, depth + 1);
   }
 }
-function kick(shot, g, own, quiet) { ball = { x0: shot.x0, a: shot.a, c: shot.c, p: shot.p, g: !!g, own, quiet, s: 0, st: 'roll', at: 0, rot: 0, x: shot.x0, gut: 0 }; if (!quiet) sfx.throw(); }
+function kick(shot, g, own, quiet) { stale = true; ball = { x0: shot.x0, a: shot.a, c: shot.c, p: shot.p, g: !!g, own, quiet, s: 0, st: 'roll', at: 0, rot: 0, x: shot.x0, gut: 0 }; if (!quiet) sfx.throw(); }
 function finish(b, o) {
   const all = pins.every(p => p.down), any = pins.some(p => p.down);
   b.st = 'after'; b.at = 0; b.ok = all;
@@ -81,7 +83,7 @@ function finish(b, o) {
       fx.hype = 1; if (b.own && (!easy() || b.g)) { fx.slow = 0.2; fx.flash = 1; fx.flashC = b.g ? '#f9f871' : '#2de2e6'; }
       pop((b.g ? 'GOLD ' : easy() ? 'TREFFER ' : 'TRICKSCHUSS ') + (b.own ? (o.coins ? '×2' : '+' + pts) : ''), 50, 44, b.g ? '#f9f871' : easy() ? '#f4f1ff' : '#2de2e6', easy() ? 6 : 5.6);
     }
-    if (b.own) emit('score', { pts, ok: true, mult: 2 });
+    emit(b.own ? 'score' : 'rscore', { pts, ok: true, mult: 2 });
   } else if (!b.quiet) pop(b.why || (any ? 'Einer steht noch' : 'Daneben'), 50, 44, '#f4f1ff', 4.8, 1.1);
 }
 // Kugel mit drei Löchern, dreht sich stufenlos
@@ -134,9 +136,11 @@ export const bowling = {
     g.fillStyle = '#f9f871'; g.font = '400 2.6px ' + DISP; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TRICK SHOT', 50, a[1] - 18.6);
   },
   // n = Startwert für gleiche Aufstellungen bei allen, null = wieder echter Zufall
-  seed(n) { rnd = n == null ? Math.random : seeded(n); if (!ball && !armed) layout(); },
+  seed(n) { rnd = n == null ? Math.random : seeded(n); fixed = n != null; if (!ball && !armed) { layout(); ghost = fixed; } },
   reset() { ghost = false; nextLay = null; ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
+  // Wurf eines Bots: fresh stellt neu auf, falls die letzte Aufstellung schon bespielt ist
+  fresh() { if (stale) layout(); },
   resetPhase() { nextLay = null; },
   // Nach der Wiederholung eines fremden Wurfs liegen die Pins noch. Wer selbst dran ist, bekommt immer eine frische Aufstellung,
   // sonst zählte jeder Wurf als abgeräumt.
@@ -171,6 +175,11 @@ export const bowling = {
     if (replayQ.length >= 6 || !isFinite(d.a) || !isFinite(d.c)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), L, a: clamp(+d.a, -50, 50), c: clamp(+d.c, -90, 90), p: clamp(+d.p || 0, 0, 1) });
   },
+  auto() {
+    // Gerade auf den vordersten Pin (etwas zur Seite des nächsten), hinter einer festen Bande mit Drall außen herum
+    const t = pins[0], n = pins[1], aim = t.x + (n ? clamp((t.x - n.x) * 0.25, -1.4, 1.4) : 0) + (Math.random() + Math.random() - 1) * 2.6, s = t.y / 100, bend = block && !block.mv ? (x0 > block.x ? -1 : 1) * (55 + Math.random() * 22) : (Math.random() - 0.5) * 6;
+    return Object.assign(layData(), { lay: 0, g: false, a: (aim - x0 - 0.5 * bend * s * s) / s, c: bend, p: 0.35 + Math.random() * 0.4 });
+  },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     deckFx = Math.max(0, deckFx - DT * 3); labelT = Math.max(0, labelT - DT);
@@ -193,7 +202,7 @@ export const bowling = {
       if (b.s >= reach) { if (reach < 1) b.why = 'Zu lasch'; finish(b, o); }
     } else {
       b.at += DT;
-      if (b.at > 0.9) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) { layout(); emit('end', { ok: !!b.ok }); } }
+      if (b.at > 0.9) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) { if (!fixed) layout(); emit('end', { ok: !!b.ok }); } else emit('rend', { ok: !!b.ok }); }
     }
   },
   draw(o) {

@@ -1,13 +1,13 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store, hashStr } from './util.js?v=261227-2002';
-import { NAME, GAME_IDS } from './config.js?v=261227-2002';
-import { VERSION } from './version.js?v=261227-2002';
-import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261227-2002';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261227-2002';
-import { GAMES } from './games/index.js?v=261227-2002';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume, togglePause } from './session.js?v=261227-2002';
-import { recordThrow } from './stats.js?v=261227-2002';
-import { ui, bindUI } from './ui.js?v=261227-2002';
+import { $, store, hashStr } from './util.js?v=261230-1512';
+import { NAME, GAME_IDS } from './config.js?v=261230-1512';
+import { VERSION } from './version.js?v=261230-1512';
+import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261230-1512';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261230-1512';
+import { GAMES } from './games/index.js?v=261230-1512';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume, togglePause, tkey, sendShotAs, botDone } from './session.js?v=261230-1512';
+import { recordThrow } from './stats.js?v=261230-1512';
+import { ui, bindUI } from './ui.js?v=261230-1512';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -31,12 +31,18 @@ const wantGame = () => {
 };
 const streak = () => ses.mode === 'practice' ? prac.streak : ses.T ? ses.T.streak : 0;
 
+let botShot = null;
+const shoot = (d, n) => sendShot(gameId, Object.assign({}, d, { tn: n | 0 }));
 function onGame(type, d) {
   const T = ses.T, pr = ses.mode === 'practice';
-  if (type === 'layout') { if (!pr && T && throwing()) sendShot(gameId, d); return; }
+  // Wiederholungen melden ihr Ergebnis auch. Gebraucht wird es nur für Bots, deren Wurf der Spielleiter gerade zeigt.
+  if (type === 'rscore') { if (botShot) botShot.res = d; return; }
+  if (type === 'rend') { if (botShot) { const b = botShot; botShot = null; botDone(b.id, b.res); } return; }
+  if (type === 'botcut') { if (botShot) sendShotAs(botShot, gameId, d); return; }
+  if (type === 'layout') { if (!pr && T && throwing()) shoot(d, T.thr); return; }
   if (type === 'launch') {
     if (pr) prac.thr++;
-    else if (T) { T.thr++; sendShot(gameId, d); sendRes(); }
+    else if (T) { T.thr++; shoot(d, T.thr - 1); sendRes(); }
   } else if (type === 'score') {
     if (pr) { prac.pts += d.pts; if (d.ok) { prac.streak++; if (prac.streak > prac.best) { prac.best = prac.streak; store('co-best-' + gameId, String(prac.best)); } } }
     else if (T) { T.pts += d.pts; if (d.ok) { T.made++; T.streak++; } T.mu = Math.max(T.mu || 0, Math.round((d.mult || 0) * 2)); sendRes(); }
@@ -52,10 +58,27 @@ function onGame(type, d) {
 }
 for (const id of GAME_IDS) GAMES[id].init(onGame);
 
+// Wer wirft als Nächstes oder gerade? Vor dem Countdown steht nur der Spieler fest, der dran ist.
+const thrower = S => { const tw = S.ph === 'ready' || S.ph === 'throw' ? S.tw || [] : [], id = tw.length > 1 ? (tw.includes(me.id) ? me.id : '') : tw[0] || S.turn; return id ? S.p.find(x => x.id === id) : null; };
+// Startwert für die Aufstellung (Billard, Minigolf, Greifautomat, Bowling, Fußball): aus Partie, Runde, Spieler und Wurfnummer.
+// Damit liegt auf allen Handys von Anfang an dasselbe Bild, und zwischen Karte, Countdown und Wurf ändert sich nichts mehr.
+// null = Phase ohne eigenen Wurf, dann bleibt liegen, was liegt.
+const LAYPH = ['bet', 'bint', 'quiz', 'reveal', 'gimp', 'cask', 'dask', 'ready', 'throw'];
+// Nummer des Wurfs: beim Werfer der eigene Stand, bei Zuschauern der Stand dessen, der allein wirft
+const shotNo = (S, T) => { if (S.ph !== 'throw' || !T) return 0; const w = (S.tw || []).length === 1 && S.tw[0] !== me.id ? thrower(S) : null; return Math.min(w ? w.thr || 0 : T.thr, T.balls - 1); };
+function layKey(S, lv) {
+  if (!LAYPH.includes(S.ph)) return null;
+  const T = ses.S && ses.T && ses.T.k === tkey() ? ses.T : null, solo = !S.g && !S.pr && !S.cu && !S.du, early = S.ph === 'bet' || S.ph === 'bint';
+  return [S.c, S.m, S.r, S.game, S.g ? 'g' : S.pr ? 'p' : S.cu ? 'c' : S.du ? 'd' : 'x', solo ? (early ? 0 : Math.max(0, S.ti | 0)) : 0, shotNo(S, T), lv].join(':');
+}
+// Aufstellungen und Würfe der anderen: tn = Nummer des Wurfs. Eine verspätete Aufstellung zu einem schon gesehenen Wurf wird verworfen.
+let seenK = '', seenN = -1;
+const twKey = S => [S.m, S.r, S.game, S.turn, (S.tw || []).join()].join(':');
+
 // Stufe für den aktuellen Wurf. Wirft in der Coin-Partie genau einer, gilt sein Zuschlag (der Führende wirft schwerer), auch bei den Zuschauern.
 function lvlNow(S) {
-  let l = +S.lvl || 1; const tw = S.tw || [];
-  if (S.mode === 'coins' && tw.length === 1) { const p = S.p.find(x => x.id === tw[0]); if (p && p.hc) l = Math.min(Math.max(l, 6), l + p.hc); }
+  let l = +S.lvl || 1;
+  if (S.mode === 'coins' && !(['ready', 'throw'].includes(S.ph) && (S.tw || []).length > 1)) { const p = thrower(S); if (p && p.hc) l = Math.min(Math.max(l, 6), l + p.hc); }
   return l;
 }
 function canThrow() {
@@ -68,7 +91,22 @@ function nextIsGold() {
 }
 
 hooks.ui = ui;
-hooks.shot = m => { if (m.g === gameId && m.d && typeof m.d === 'object') game.queueReplay(Object.assign({}, m.d, { n: m.n })); };
+hooks.shot = m => {
+  const S = ses.S; if (!S || m.g !== gameId || !m.d || typeof m.d !== 'object') return;
+  const k = twKey(S), n = +m.d.tn || 0; if (k !== seenK) { seenK = k; seenN = -1; }
+  if (m.d.lay) { if ((S.tw || []).length !== 1 || n <= seenN) return; } else if (!m.d.sl) seenN = Math.max(seenN, n);
+  game.queueReplay(Object.assign({}, m.d, { n: m.n }));
+};
+// Wurf eines Bots auf dem Handy des Spielleiters: neu aufstellen, kurz zielen, dann läuft er wie die Wiederholung eines Mitspielers
+hooks.bot = (p, n) => {
+  if (document.hidden || !game || !ses.S || gameId !== ses.S.game || throwing() || !game.auto || game.busy()) return false;
+  const b = botShot = { id: p.id, n: p.n, res: null }, id = gameId; if (game.fresh) game.fresh();
+  setTimeout(() => {
+    if (botShot !== b || gameId !== id || !ses.S || ses.S.ph !== 'throw') return;
+    const d = game.auto(); sendShotAs(b, id, Object.assign({}, d, { tn: n | 0, bot: 1 })); game.queueReplay(Object.assign({}, d, { n: p.n }));
+  }, 650);
+  return true;
+};
 hooks.newThrow = sits => { useGame(wantGame()); game.resetPhase(); if (!sits) sfx.go(); };
 
 // Jeder Knopf gibt ein kurzes Tippen zurück
@@ -97,18 +135,20 @@ function frame(t) {
   const S = ses.S, inGame = ses.mode === 'game' && S, pr = ses.mode === 'practice';
   const idle = ses.mode !== 'game' && ses.mode !== 'practice';
   const live = pr || (inGame && S.ph === 'throw'), ready = inGame && (S.ph === 'ready' || S.ph === 'tres');
-  game.setLevel(pr ? 1 + Math.max(0, prac.streak - 2) * 0.5 : (live || ready) ? lvlNow(S) : idle ? 1 : 0);
+  const lv = pr ? 1 + Math.max(0, prac.streak - 2) * 0.5 : inGame && (live || ready || game.seed) ? lvlNow(S) : idle ? 1 : 0;
+  game.setLevel(lv);
+  // Darts: Die Mitte richtet sich nach den Coins des Werfers (Stand vor dem Einsatz)
+  if (game.coins && !(inGame && S.ph === 'tres')) { const w = inGame && S.mode === 'coins' ? thrower(S) : null; game.coins(w ? (w.sc + (w.bet || 0)) / Math.max(1, S.start) : null); }
   if (!live && !ready) game.clearReplays();
   // Schon beim Countdown schickt, wer gleich dran ist, seine Aufstellung an die Zuschauer (Fußball, Bowling)
   const rk = inGame && S.ph === 'ready' && (S.tw || []).includes(me.id) ? S.m + ':' + S.r + ':' + S.tw.join() + ':' + S.game : '';
-  if (rk && rk !== laySent && game.lay) { laySent = rk; layAt = performance.now(); sendShot(gameId, game.lay()); }
+  if (rk && rk !== laySent && game.lay) { laySent = rk; layAt = performance.now(); shoot(game.lay(), 0); }
   // Eine einzelne Nachricht kann verloren gehen oder beim Zuschauer zu früh ankommen. Deshalb bis zum Wurf alle 1,2 s wiederholen.
-  if (game.lay && inGame && (rk || (S.ph === 'throw' && throwing() && game.armed())) && performance.now() - layAt > 1200) { layAt = performance.now(); sendShot(gameId, game.lay()); }
-  // Werfen mehrere zugleich (Duell, Wettduell), bekommen alle dieselben Aufstellungen: aus Partie, Runde und Wurfnummer gewürfelt
+  if (game.lay && inGame && (rk || (S.ph === 'throw' && throwing() && game.armed())) && performance.now() - layAt > 1200) { layAt = performance.now(); shoot(game.lay(), S.ph === 'throw' && ses.T ? ses.T.thr : 0); }
+  // In einer Partie bekommen alle dieselben Aufstellungen, im Training und im Menü sind sie zufällig
   if (game.seed && !game.armed() && !game.busy()) {
-    const multi = inGame && (ready || live) && (S.tw || []).length > 1 && S.tw.includes(me.id), T = ses.T;
-    const sk = multi ? [S.c, S.m, S.r, S.game, S.g ? 'g' : S.du ? 'd' : 'x', throwing() && T ? T.thr : 0].join(':') : '';
-    if (sk !== seedKey) { seedKey = sk; game.seed(sk ? hashStr(sk) : null); }
+    const sk = inGame ? layKey(S, lv) : '';
+    if (sk !== null && sk !== seedKey) { seedKey = sk; game.seed(sk ? hashStr(sk) : null); }
   }
   const want = canThrow();
   if (tapx) { const on = !!game.tap && game.armed(); if (tapx.hidden === on) tapx.hidden = !on; }

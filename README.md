@@ -18,8 +18,9 @@ Der Mehrspieler läuft über Supabase Realtime (Projekt „tyt“, nur Broadcast
 - `src/transport.js`: einzige Stelle, die den Transport kennt (lokal oder Supabase Realtime)
 - `src/stage.js`: Leinwand, Kulisse, Effekte
 - `src/games/`: je Minispiel eine Datei mit gleicher Schnittstelle
+- `src/bots.js`: Bots als Mitspieler, gesteuert vom Handy des Spielleiters. Ihre Würfe erzeugt `auto()` im jeweiligen Minispiel
 - `src/ui.js`: Leiste und Karten
-- `data/fragen.js`: Fragen mit vier Antworten (derzeit Platzhalter)
+- `data/fragen.js`: Fragen mit vier Antworten. In allen Listen gilt `s` = Schwierigkeit (1 leicht, 2 mittel, 3 schwer; bei den Aussagen `lv`). Neue Einträge immer hinten anhängen, sonst stimmen gemerkte Fragen und Auswertung nicht mehr
 - `data/flaggen.js`: Flaggen-Puzzle
 - `data/emoji.js`: Emoji-Rätsel
 - `data/marken.js`: Farben sortieren (Farbe merken wird erzeugt und braucht keine Daten)
@@ -30,6 +31,7 @@ Der Mehrspieler läuft über Supabase Realtime (Projekt „tyt“, nur Broadcast
 ## Veröffentlichen
 
     node tools/stamp.mjs
-    git commit -am "…" && git push
+    git add -A
+    git commit -m "…" && git push
 
 Das Stempeln hängt eine Versionsnummer an alle Dateien, damit Handys nach einem Update keine alten Dateien mischen. Die Nummer steht auf der Startseite.

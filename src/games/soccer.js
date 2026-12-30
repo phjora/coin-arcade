@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Von Mauer, Torwart, Pfosten und Latte prallt der Ball zurück. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp, seeded } from '../util.js?v=261227-2002';
-import { sfx, buzz } from '../audio.js?v=261227-2002';
-import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261227-2002';
+import { clamp, seeded } from '../util.js?v=261230-1512';
+import { sfx, buzz } from '../audio.js?v=261230-1512';
+import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261230-1512';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
@@ -25,9 +25,11 @@ const Xof = (b, t) => b.x0 + b.a * t + 0.5 * b.c * t * t;
 const Hof = (b, t) => Math.max(0, b.v * t - 0.5 * G * t * t);
 
 // Neue Aufstellung: Freistoßpunkt links, mittig oder rechts, dazu Mauer und Torwart.
-// Zufall für die Aufstellung: normalerweise echter Zufall, im Duell für alle derselbe (seed)
-let rnd = Math.random;
+// Zufall für die Aufstellung: im Training echter Zufall, in einer Partie für alle derselbe (seed). Dann bleibt nach dem Wurf
+// die Endlage liegen (fixed), bis der nächste Wurf seine eigene Aufstellung bekommt.
+let rnd = Math.random, fixed = false, stale = false;
 function layout() {
+  stale = false;
   // Stufe 1 bis 6: weiter weg, größere Mauer, Torwart mit mehr Reichweite. Der Abstand schwankt zusätzlich von Schuss zu Schuss.
   const diff = clamp((lvl - 1) / 5, 0, 1);
   dist = clamp(rnd() * 0.45 + diff * 0.55, 0, 1); dq = 2.2 / (1 - 0.3 * dist) - 1;
@@ -40,7 +42,7 @@ function layout() {
   // Der Torwart steht auf der Seite, die die Mauer nicht deckt
   gkX = clamp((P > 0 ? -1 : 1) * (5 + rnd() * 13), -24, 24);
 }
-function setLay(L) { dist = L.d; dq = 2.2 / (1 - 0.3 * dist) - 1; kw = L.kw; x0 = L.x0; wallX = L.wx; wallN = L.wn; gkX = L.gx; ghost = true; gold = L.g; }
+function setLay(L) { stale = false; dist = L.d; dq = 2.2 / (1 - 0.3 * dist) - 1; kw = L.kw; x0 = L.x0; wallX = L.wx; wallN = L.wn; gkX = L.gx; ghost = true; gold = L.g; }
 function result(b, ok, text, color) {
   b.st = 'after'; b.at = 0; b.ok = ok;
   if (!b.quiet && text) pop(text, 50, 58, color || '#f4f1ff', ok ? 6.5 : 4.8, ok ? 1.3 : 1.1);
@@ -75,12 +77,12 @@ function atGoal(b, o) {
       if (b.own) { buzz(corner ? [30, 40, 60] : 40); if (corner || b.g) { fx.slow = 0.2; fx.flash = 1; fx.flashC = b.g ? '#f9f871' : '#2de2e6'; } }
     }
     result(b, true, (b.g ? 'GOLD ' : corner ? 'WINKEL ' : 'TOR ') + (b.own ? (o.coins ? '×2' : '+' + pts) : ''), b.g ? '#f9f871' : corner ? '#2de2e6' : '#f4f1ff');
-    if (b.own) emit('score', { pts, ok: true, mult: 2 });
+    emit(b.own ? 'score' : 'rscore', { pts, ok: true, mult: 2 });
   } else if (Math.abs(Math.abs(X) - GW) < BR && H < GH + BR) { if (!b.quiet) { sfx.rim(); fx.shake = 1.6; if (b.own) buzz(15); } rebound(b, -0.42, (Math.abs(X) < GW ? -1 : 1) * Math.sign(X) * 24 + side(b) * 0.3, 0); result(b, false, 'Pfosten'); }
   else if (Math.abs(H - GH) < BR && Math.abs(X) < GW + BR) { if (!b.quiet) { sfx.rim(); fx.shake = 1.6; if (b.own) buzz(15); } rebound(b, -0.46, side(b), H < GH ? -38 : 30); result(b, false, 'Latte'); }
   else { b.past = true; b.over = H >= GH; result(b, false, b.over ? 'Drüber' : 'Vorbei'); }
 }
-function kick(shot, g, own, quiet) { ball = { x0: shot.x0, a: shot.a, c: shot.c, v: shot.v, g: !!g, own, quiet, t: 0, st: 'fly', at: 0, rot: 0 }; if (!quiet) sfx.throw(); }
+function kick(shot, g, own, quiet) { stale = true; ball = { x0: shot.x0, a: shot.a, c: shot.c, v: shot.v, g: !!g, own, quiet, t: 0, st: 'fly', at: 0, rot: 0 }; if (!quiet) sfx.throw(); }
 
 // Ball mit Flecken, dreht sich stufenlos
 function drawBall(x, y, r, rot, g, alpha) {
@@ -142,9 +144,11 @@ export const soccer = {
     g.strokeStyle = '#2de2e6'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(B.X0, GY); g.lineTo(B.X1, GY); g.stroke();
   },
   // n = Startwert für gleiche Aufstellungen bei allen, null = wieder echter Zufall
-  seed(n) { rnd = n == null ? Math.random : seeded(n); if (!ball && !armed) layout(); },
+  seed(n) { rnd = n == null ? Math.random : seeded(n); fixed = n != null; if (!ball && !armed) { layout(); ghost = fixed; } },
   reset() { ghost = false; nextLay = null; ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
+  // Wurf eines Bots: fresh stellt neu auf, falls die letzte Aufstellung schon bespielt ist
+  fresh() { if (stale) layout(); },
   resetPhase() { nextLay = null; },
   // Aktuelle Aufstellung für die Zuschauer
   lay() { return { lay: 1, x0, wx: wallX, wn: wallN, gx: gkX, d: dist, kw, g: gold }; },
@@ -185,10 +189,12 @@ export const soccer = {
     if (replayQ.length >= 6 || !d || !isFinite(d.a) || !isFinite(d.c) || !isFinite(d.v)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), x0: clamp(+d.x0 || 0, -11, 11), a: clamp(+d.a, -220, 220), c: clamp(+d.c, -220, 220), v: clamp(+d.v, 38, 140), d: clamp(+d.d || 0, 0, 1), kw: clamp(+d.kw || 11, 8, 16), wx: clamp(+d.wx || 0, -30, 30), wn: clamp(d.wn | 0, 3, 5), gx: clamp(+d.gx || 0, -24, 24), g: !!d.g });
   },
+  // Auf die freie Torseite, mit Effet um die Mauer oder drüber
+  auto() { const X = -Math.sign(gkX) * (GW * 0.62) + (Math.random() + Math.random() - 1) * 12, c = (Math.random() - 0.5) * 130; return { x0, a: X - x0 - 0.5 * c, c, v: 68 + Math.random() * 22, wx: wallX, wn: wallN, gx: gkX, d: dist, kw, g: false }; },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     netFx = Math.max(0, netFx - DT * 2); wallFx = Math.max(0, wallFx - DT * 4); gkFx = Math.max(0, gkFx - DT * 4); labelT = Math.max(0, labelT - DT);
-    if (!ball && replayQ.length && o.replays) { const q = replayQ.shift(); dist = q.d; dq = 2.2 / (1 - 0.3 * dist) - 1; kw = q.kw; x0 = q.x0; wallX = q.wx; wallN = q.wn; gkX = q.gx; kick(q, q.g, false, false); label = q.n; labelT = 2; }
+    if (!ball && replayQ.length && o.replays) { const q = replayQ.shift(); dist = q.d; dq = 2.2 / (1 - 0.3 * dist) - 1; kw = q.kw; x0 = q.x0; wallX = q.wx; wallN = q.wn; gkX = q.gx; ghost = false; kick(q, q.g, false, false); label = q.n; labelT = 2; }
     if (o.demo && !ball) { demoT -= DT; if (demoT <= 0) { demoT = 1.4; layout(); kick({ x0, a: x0 * dq + (Math.random() * 2 - 1) * 35, c: (Math.random() * 2 - 1) * 50, v: 60 + Math.random() * 30 }, Math.random() < 0.2, false, true); } }
     const b = ball; if (!b) return;
     b.rot += DT * (6 + b.c * 0.08);
@@ -199,7 +205,7 @@ export const soccer = {
     } else {
       b.at += DT;
       if (b.reb) { const q = b.reb; q.t = Math.max(0.05, q.t + q.vt * DT); q.x += q.vx * DT; q.vh -= 190 * DT; q.h += q.vh * DT; if (q.h < 0) { q.h = -q.h * 0.5; q.vh = -q.vh * 0.5; q.vx *= 0.7; q.vt *= 0.7; } }
-      if (b.at > (b.reb ? 1.15 : 0.85)) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) { layout(); emit('end', { ok: !!b.ok }); } }
+      if (b.at > (b.reb ? 1.15 : 0.85)) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) { if (!fixed) layout(); emit('end', { ok: !!b.ok }); } else emit('rend', { ok: !!b.ok }); }
     }
   },
   draw(o) {

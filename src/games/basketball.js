@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js?v=261227-2002';
-import { sfx, buzz } from '../audio.js?v=261227-2002';
-import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261227-2002';
+import { clamp } from '../util.js?v=261230-1512';
+import { sfx, buzz } from '../audio.js?v=261230-1512';
+import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261230-1512';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 
@@ -62,7 +62,7 @@ function scored(b, own, quiet, coins) {
   }
   burst(hx, HY + 6, swish ? 26 : 14, b.gold ? ['#f9f871', '#ffffff', '#ff2e88'] : ['#ff2e88', '#2de2e6', '#f9f871', '#f4f1ff'], { w: RW });
   if (!quiet) pop((b.gold ? 'GOLD ' : swish ? 'SWISH ' : '') + (own ? (coins ? '×2' : '+' + pts) : ''), hx, HY - 9, b.gold ? '#f9f871' : swish ? '#2de2e6' : '#f4f1ff', swish || b.gold ? 6.5 : 6);
-  if (own) emit('score', { pts, ok: true, mult: 2 });
+  emit(own ? 'score' : 'rscore', { pts, ok: true, mult: 2 });
 }
 
 // Netz als Seilgeflecht: oben am Ring fest, hängt, schwingt und wird vom Ball verdrängt. Rein optisch.
@@ -160,6 +160,11 @@ export const basketball = {
     if (replayQ.length >= 6 || !d || !isFinite(d.vx) || !isFinite(d.vy)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), vx: clamp(+d.vx, -200, 200), vy: clamp(+d.vy, -480, -320), vz: clamp(+d.vz || 1, 0.3, 2.5), ph: +d.ph || 0, g: !!d.g });
   },
+  // Bot: zielt dorthin, wo der Korb bei der Ankunft hängt, und trifft das mal besser, mal schlechter
+  auto() {
+    const s = flickToShot(0, -(528 + (Math.random() + Math.random() - 1) * 60)), T_ = 1 / s.vz, ph = hoopPh, hx = 50 + hoopA * Math.sin(ph + hoopS * T_);
+    return { vx: (hx - BX) / T_ + (Math.random() + Math.random() - 1) * 14, vy: s.vy, vz: s.vz, ph, g: false };
+  },
   clearReplays() { replayQ.length = 0; },
   // o: moving (Korb läuft), replays (Wiederholungen abspielen), demo (Startseite), hot (Serie), quiet (kein Ton)
   step(o) {
@@ -188,7 +193,7 @@ export const basketball = {
           ball = null;
           if (!b.scored) pop(b.short ? 'Zu kurz' : b.hard ? 'Zu fest' : 'Daneben', 50, 98, '#f4f1ff', 4.6, 1.1);
           emit('end', { ok: b.scored });
-        } else replay = null;
+        } else { replay = null; emit('rend', { ok: b.scored }); }
       }
     }
     netStep(hoopX(), ball, replay);

@@ -2,7 +2,7 @@
 export const NAME = 'Coin-Op';
 
 // Reihenfolge = Reihenfolge bei "Gemischt".
-export const GAME_IDS = ['basketball', 'darts', 'soccer', 'bowling', 'slice', 'lukas', 'golf', 'claw', 'pool'];
+export const GAME_IDS = ['basketball', 'darts', 'soccer', 'bowling', 'slice', 'lukas', 'golf', 'claw', 'pool', 'cans', 'fish'];
 
 // Regeln der Coin-Partie. Die mit "Annahme" markierten Werte sind noch nicht bestätigt.
 export const RULES = {
@@ -14,15 +14,25 @@ export const RULES = {
   // Der Größenvergleich läuft nur als gemeinsame Runde (wer am nächsten dran ist, gewinnt). Mit size: 0.1 käme er auch als Einzelfrage
   mix: { normal: 0.2, emoji: 0.14, flag: 0.1, brand: 0.08, memo: 0.1, tf: 0.1, word: 0.08, odd: 0.08, gone: 0.06, cups: 0.06 },
   // Gemeinsame Runde nach jeder Runde: Ansage und Einsatz, der Höchste muss aufzählen
+  // Fester Einsatz für alle: groupBet Coins, wer weniger hat, setzt alles (bei 10 Startcoins 2). Nur beim Wettduell ist der Einsatz frei.
+  groupBet: 10,
   group: true, groupBidSecs: 45, groupSecs: 60,
   // Pausen in der gemeinsamen Runde, damit alle mitbekommen, was passiert: Ansage der Aufgabe, Ergebnis. Dazu die Zeit für Schätzfrage und Blitzzählen.
-  groupIntroSecs: 8, groupResSecs: 11, estSecs: 20,
+  groupIntroSecs: 10, groupResSecs: 11, estSecs: 20,
+  spamSecs: 10, // Spammen: so lange wird gedrückt
   // Imposter: Gewinnt der Erste die gemeinsame Runde, darf der Letzte einmal pro Partie dessen Spielwahl überschreiben
   imposter: true,
-  // Gemeinsame Runde: Die Hälfte des Einsatzes bekommt nur zurück, wer richtig lag, aber nicht gewonnen hat. Was als richtig gilt:
-  // Schätzen und Blitzzählen höchstens 10 % daneben, Karte höchstens so viele Kilometer, Stoppuhr höchstens so viele Millisekunden.
+  // Anzeigen, die stehen bleiben, bis alle auf „Weiter“ getippt haben (spätestens nach so vielen Sekunden):
+  // bint = Einsätze, reveal = Auflösung, tres = Wurfergebnis, gres = Ergebnis der gemeinsamen Runde, scores = Zwischenstand
+  hold: { bint: 25, reveal: 9, tres: 9, gres: 30, scores: 40, pres: 15, cres: 10, dres: 15 },
+  // Schwierigkeit der Fragen (1 leicht, 2 mittel, 3 schwer) nach Coins im Verhältnis zu den Startcoins:
+  // unter dem ersten Wert leicht, ab dem zweiten schwer, dazwischen mittel. In der gemeinsamen Runde zählt der Durchschnitt aller.
+  levels: [1, 1.5],
+  // Gemeinsame Runde: Alle Einsätze liegen im Topf. Wer die Aufgabe gewinnt, wirft um den ganzen Topf, sein halber Einsatz ist ihm sicher.
+  // Auch wer richtig lag, aber nicht gewonnen hat, bekommt den halben Einsatz zurück. Was als richtig gilt:
+  // Schätzen und Blitzzählen höchstens 10 % daneben (bei Jahreszahlen höchstens 10 Jahre), Karte höchstens so viele Kilometer, Stoppuhr höchstens so viele Millisekunden.
   // Größenvergleich: siehe sizeTol. Reihenfolge und Lichtfolge: alles richtig. Alle anderen Arten kennen kein Richtig, dort gibt es nichts zurück.
-  groupRight: { est: 0.1, mapDe: 80, mapEu: 300, stop: 500 },
+  groupRight: { est: 0.1, year: 10, mapDe: 80, mapEu: 300, stop: 500 },
   // Zweierrunde der beiden Letzten zur Halbzeit (ab drei Spielern)
   pair: true,
   // Aufholwürfe für den Letzten in der zweiten Hälfte der Partie
@@ -39,8 +49,8 @@ export const RULES = {
   memoGap: 0.03,
   // Größenvergleich: Faktor, um den man danebenliegen darf (1.33 = ein Drittel)
   sizeTol: 1.33,
-  betSecs: 20,
-  quizSecs: 20,
+  betSecs: 45,
+  quizSecs: 25,
   throwSecs: 14              // Annahme: ein Wurf pro richtiger Antwort
 };
 

@@ -1,9 +1,9 @@
 // Billard von oben: ein Stoß. Die weiße Kugel muss die pinke in eine Tasche schieben. Gezogen wird wie beim Minigolf:
 // nach hinten ziehen holt Schwung, loslassen stößt. Der Queue zieht sichtbar mit zurück, eine Hilfslinie zeigt, wo die
 // Weiße die Pinke trifft. Mit der Stufe werden der Schnittwinkel größer, die Wege länger und die Taschen enger.
-import { clamp, seeded } from '../util.js?v=261227-2002';
-import { sfx, buzz } from '../audio.js?v=261227-2002';
-import { cx, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261227-2002';
+import { clamp, seeded } from '../util.js?v=261230-1512';
+import { sfx, buzz } from '../audio.js?v=261230-1512';
+import { cx, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1512';
 
 // Tisch (Spielfläche innen) und Kugelradius
 const L = 13, R = 87, T = 28, B = 144, MY = (T + B) / 2, BR = 2.5;
@@ -20,10 +20,13 @@ const POCKETS = [
 let emit = () => {};
 let lvl = 1, pr = 6, c0 = { x: 50, y: 124 }, o0 = { x: 50, y: 70 };
 let shot = null, armed = false, gold = false, drag = null, hinted = false, replayQ = [], label = '', labelT = 0, demoT = 0, nextLay = null;
-// Zufall für die Aufstellung: normalerweise echter Zufall, im Duell für alle derselbe (seed)
-let rnd = Math.random;
+// Zufall für die Aufstellung: im Training echter Zufall, in einer Partie für alle derselbe (seed). Dann bleibt nach dem Wurf
+// die Endlage liegen (fixed), bis der nächste Wurf seine eigene Aufstellung bekommt.
+let rnd = Math.random, fixed = false, stale = false, rest = null;
 const inside = (p, m) => p.x > L + m && p.x < R - m && p.y > T + m && p.y < B - m;
 function layout() {
+  stale = false;
+  rest = null;
   pr = Math.max(5.4, 6 - 0.15 * (lvl - 1));
   const maxCut = [8, 13, 18, 24, 30][Math.min(4, lvl - 1)] * Math.PI / 180;
   for (let i = 0; i < 80; i++) {
@@ -39,14 +42,14 @@ function layout() {
   o0 = { x: 30, y: 50 }; c0 = { x: 56, y: 104 };
 }
 const layData = () => ({ lay: 1, cx: c0.x, cy: c0.y, ox: o0.x, oy: o0.y, pr, g: gold });
-function setLay(q) { c0 = { x: q.cx, y: q.cy }; o0 = { x: q.ox, y: q.oy }; pr = q.pr; gold = q.g; }
+function setLay(q) { stale = false; rest = null; c0 = { x: q.cx, y: q.cy }; o0 = { x: q.ox, y: q.oy }; pr = q.pr; gold = q.g; }
 function cleanLay(d) {
   if (!d || !isFinite(d.cx) || !isFinite(d.ox)) return null;
   return { cx: clamp(+d.cx, L + BR, R - BR), cy: clamp(+d.cy, T + BR, B - BR), ox: clamp(+d.ox, L + BR, R - BR), oy: clamp(+d.oy, T + BR, B - BR), pr: clamp(+d.pr || 6, 4, 6.5), g: !!d.g };
 }
 const mk = p => ({ x: p.x, y: p.y, vx: 0, vy: 0, sunk: 0, at: null });
 function hit(vx, vy, g, own, quiet) {
-  shot = { c: mk(c0), o: mk(o0), g: !!g, own, quiet, st: 'roll', t: 0, at: 0, touched: false, ok: false };
+  stale = true; shot = { c: mk(c0), o: mk(o0), g: !!g, own, quiet, st: 'roll', t: 0, at: 0, touched: false, ok: false };
   shot.c.vx = vx; shot.c.vy = vy; if (!quiet) sfx.thunk();
 }
 // Ein Teilschritt für eine Kugel: bremsen, rollen, in eine Tasche fallen oder an der Bande abprallen
@@ -79,7 +82,7 @@ function finish(s, o) {
     if (!s.quiet) { sfx.gold(); fx.hype = 1; fx.shake = 1.6; if (s.own) { buzz([30, 40, 60]); fx.slow = 0.2; fx.flash = 1; fx.flashC = '#f9f871'; } }
   } else if (near && !s.quiet) sfx.score(); else if (foul && !s.quiet) sfx.wrong();
   if (!s.quiet) pop(sunk ? 'VERSENKT ' + (s.own ? (o.coins ? '×2' : '+' + pts) : '') : foul ? 'Weiße versenkt' : near ? 'KNAPP ' + (s.own ? (o.coins ? '×1' : '+' + pts) : '') : !s.touched ? 'Nicht getroffen' : 'Daneben', 50, sunk ? 62 : 92, sunk ? '#f9f871' : near ? '#2de2e6' : '#f4f1ff', sunk ? 6.2 : 4.8, 1.2);
-  if (s.own && (sunk || near)) emit('score', { pts, ok: sunk, mult });
+  if (sunk || near) emit(s.own ? 'score' : 'rscore', { pts, ok: sunk, mult });
 }
 // Aus dem Zug wird der Stoß: Richtung entgegen dem Zug, Stärke nach der Länge. Zu kurze Züge zählen nicht.
 function aim(show) {
@@ -108,12 +111,14 @@ export const pool = {
   odds: 'Versenkt ×2 · Knapp ×1',
   init(e) { emit = e; },
   backdrop() {},
-  seed(n) { rnd = n == null ? Math.random : seeded(n); if (!shot && !armed) layout(); },
+  seed(n) { rnd = n == null ? Math.random : seeded(n); fixed = n != null; if (!shot && !armed) layout(); },
   reset() { nextLay = null; shot = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
+  // Wurf eines Bots: fresh stellt neu auf, falls die letzte Aufstellung schon bespielt ist
+  fresh() { if (stale) layout(); },
   resetPhase() { nextLay = null; },
   lay() { return layData(); },
-  arm(g) { armed = true; gold = !!g; emit('layout', layData()); },
+  arm(g) { if (rest) layout(); armed = true; gold = !!g; emit('layout', layData()); },
   disarm() { armed = false; drag = null; },
   armed: () => armed,
   busy: () => !!shot,
@@ -131,6 +136,7 @@ export const pool = {
     if (replayQ.length >= 6 || !isFinite(d.vx) || !isFinite(d.vy)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), q, vx: clamp(+d.vx, -VMAX, VMAX), vy: clamp(+d.vy, -VMAX, VMAX) });
   },
+  auto() { const c = firstAim(), a = Math.atan2(c.y - c0.y, c.x - c0.x) + (Math.random() + Math.random() - 1) * 0.07, v = 90 + Math.random() * 45; return Object.assign(layData(), { lay: 0, g: false, vx: Math.cos(a) * v, vy: Math.sin(a) * v }); },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     labelT = Math.max(0, labelT - DT);
@@ -144,7 +150,7 @@ export const pool = {
       if ((still(s.c) && still(s.o)) || s.t > 9) finish(s, o);
     } else {
       s.at += DT;
-      if (s.at > 1) { shot = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (s.own) { layout(); emit('end', { ok: !!s.ok }); } }
+      if (s.at > 1) { shot = null; rest = fixed ? s : null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (s.own) { if (!fixed) layout(); emit('end', { ok: !!s.ok }); } else emit('rend', { ok: !!s.ok }); }
     }
   },
   draw(o) {
@@ -159,10 +165,10 @@ export const pool = {
     cx.fillStyle = 'rgba(255,211,230,.75)';
     for (const q of POCKETS) for (let i = 0; i < 26; i++) { const a = i * Math.PI * 2 / 26, x = q.x + Math.cos(a) * NEAR, y = q.y + Math.sin(a) * NEAR; if (x > L + 0.6 && x < R - 0.6 && y > T + 0.6 && y < B - 0.6) { cx.beginPath(); cx.arc(x, y, 0.35, 0, 7); cx.fill(); } }
     for (const q of POCKETS) { pdisc(q.x, q.y, pr + 0.9, '#3d2410'); pdisc(q.x, q.y, pr, '#05040d'); }
-    const s = shot;
+    const s = shot || rest;
     if (s) {
       for (const [b, col] of [[s.o, '#ff2e88'], [s.c, s.g ? '#f9f871' : '#f4f1ff']]) {
-        if (b.sunk >= 2) continue; const k = b.sunk ? clamp(1 - (b.sunk - 1), 0, 1) : 1, fade = s.st === 'done' ? clamp(1 - (s.at - 0.6) / 0.4, 0, 1) : 1;
+        if (b.sunk >= 2) continue; const k = b.sunk ? clamp(1 - (b.sunk - 1), 0, 1) : 1, fade = s.st === 'done' && !fixed ? clamp(1 - (s.at - 0.6) / 0.4, 0, 1) : 1;
         const x = b.sunk ? b.x + (b.at.x - b.x) * (1 - k) : b.x, y = b.sunk ? b.y + (b.at.y - b.y) * (1 - k) : b.y;
         cx.globalAlpha = fade; drawBall(x, y, BR * (0.4 + 0.6 * k), col); cx.globalAlpha = 1;
       }

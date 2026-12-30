@@ -45,7 +45,10 @@ export const EUROPA = [
   [[-6.9, 34.0], [-5.9, 35.8], [-5.3, 35.9], [-3.0, 35.3], [-1.0, 35.7], [3.0, 36.8], [7.8, 36.9], [9.9, 37.3], [11.1, 37.1], [10.6, 35.8], [11.0, 34.0]]
 ];
 // f: Frage, lo/la: Mitte des Landes (oder der Insel)
-const L = (n, lo, la, art, pl) => ({ f: (pl ? 'Wo liegen ' : 'Wo liegt ') + (art ? art + ' ' : '') + n + '?', lo, la });
+// Schwierigkeit: große, bekannte Länder leicht, Balkan und Baltikum schwer, der Rest mittel
+const LEICHT = ['Portugal', 'Spanien', 'Frankreich', 'Italien', 'Schweiz', 'Österreich', 'Deutschland', 'Polen', 'Großbritannien', 'Schweden', 'Norwegen', 'Griechenland', 'Türkei', 'Irland'];
+const SCHWER = ['Slowenien', 'Bosnien und Herzegowina', 'Serbien', 'Montenegro', 'Albanien', 'Nordmazedonien', 'Moldau', 'Belarus', 'Litauen', 'Lettland', 'Estland', 'Luxemburg', 'Slowakei'];
+const L = (n, lo, la, art, pl) => ({ s: LEICHT.includes(n) ? 1 : SCHWER.includes(n) ? 3 : 2, f: (pl ? 'Wo liegen ' : 'Wo liegt ') + (art ? art + ' ' : '') + n + '?', lo, la });
 export const LAENDER = [
   L('Portugal', -8.0, 39.6), L('Spanien', -3.6, 40.2), L('Frankreich', 2.5, 46.6), L('Italien', 12.6, 42.8), L('Schweiz', 8.2, 46.8, 'die'), L('Österreich', 14.1, 47.6),
   L('Deutschland', 10.4, 51.1), L('Belgien', 4.6, 50.6), L('Niederlande', 5.6, 52.2, 'die', true), L('Dänemark', 9.3, 56.0), L('Norwegen', 9.0, 61.0), L('Schweden', 15.5, 61.5),

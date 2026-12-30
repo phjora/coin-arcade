@@ -1,9 +1,9 @@
 // Greifautomat: Der Greifer fährt gleichmäßig hin und her. Ein Tipp stoppt ihn, dann senkt er sich und packt zu.
 // Nichts ist gewürfelt: Ob der Greifer hält, hängt allein davon ab, wie mittig er über dem Preis steht.
 // Der Stern ist klein und verdoppelt, die Kugeln sind groß und geben den Einsatz zurück.
-import { clamp, seeded } from '../util.js?v=261227-2002';
-import { sfx, buzz } from '../audio.js?v=261227-2002';
-import { cx, fx, pop, burst, pdisc, DT, DISP } from '../stage.js?v=261227-2002';
+import { clamp, seeded } from '../util.js?v=261230-1512';
+import { sfx, buzz } from '../audio.js?v=261230-1512';
+import { cx, fx, pop, burst, pdisc, DT, DISP } from '../stage.js?v=261230-1512';
 
 // Kasten, Schiene, Boden und der Fahrweg des Greifers
 const L = 9, R = 91, YR = 33, YF = 133, XA = 16, XB = 84, REST = 15, SLOTS = [20, 35, 50, 65, 80];
@@ -13,10 +13,13 @@ let emit = () => {};
 let watchT = 0; // Zuschauer: So lange fährt der Greifer mit, nachdem der Spieler zuletzt seinen Stand geschickt hat
 let lvl = 1, ph = 0, armed = false, gold = false, hinted = false, claw = null, replayQ = [], label = '', labelT = 0, demoT = 0, nextLay = null, restX = 50;
 let prizes = []; // [x, art] – art 1 = Stern, 0 = Kugel
-// Zufall für die Aufstellung: normalerweise echter Zufall, im Duell für alle derselbe (seed)
-let rnd = Math.random;
+// Zufall für die Aufstellung: im Training echter Zufall, in einer Partie für alle derselbe (seed). Dann bleibt nach dem Wurf
+// die Endlage liegen (fixed), bis der nächste Wurf seine eigene Aufstellung bekommt.
+let rnd = Math.random, fixed = false, stale = false;
 function layout() {
-  const order = SLOTS.map((_, i) => i).sort(() => rnd() - 0.5), n = lvl >= 3 ? 2 : 3;
+  stale = false;
+  const order = SLOTS.map((_, i) => i); for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const n = lvl >= 3 ? 2 : 3;
   prizes = order.slice(0, n + 1).map((s, k) => [SLOTS[s] + Math.round((rnd() * 2 - 1) * 1.5), k === 0 ? 1 : 0]).sort((a, b) => a[0] - b[0]);
 }
 // Eine Fahrt von Rand zu Rand dauert mit jeder Stufe kürzer
@@ -24,7 +27,7 @@ const sweep = () => Math.max(0.7, 1.15 - 0.08 * (lvl - 1));
 const xNow = () => { const q = (ph / (2 * sweep())) % 1, m = q < 0.5 ? q * 2 : 2 - q * 2; return XA + (XB - XA) * m; };
 // p = wo der Greifer in seiner Fahrt gerade ist, run = er fährt (der Spieler ist am Zug). Damit sehen Zuschauer ihn live fahren.
 const layData = () => ({ lay: 1, pz: prizes.map(p => p.slice()), g: gold, p: ph, run: armed ? 1 : 0 });
-function setLay(q) { prizes = q.pz.map(p => p.slice()); gold = q.g; if (q.p != null) ph = q.p; watchT = q.run ? 2.5 : 0; }
+function setLay(q) { stale = false; prizes = q.pz.map(p => p.slice()); gold = q.g; if (q.p != null && Math.abs(q.p - ph) > 0.35) ph = q.p; watchT = q.run ? 2.5 : 0; }
 function cleanLay(d) {
   if (!d || !Array.isArray(d.pz) || d.pz.length < 1 || d.pz.length > 5) return null;
   return { pz: d.pz.map(p => [clamp(+p[0] || 50, XA, XB), p[1] ? 1 : 0]), g: !!d.g, p: isFinite(+d.p) ? +d.p : null, run: !!d.run };
@@ -36,7 +39,7 @@ function judge(x) {
   const star = prizes[k][1] === 1;
   return { k, q: d <= (star ? GS : GB) ? 2 : d <= (star ? TS : TB) ? 1 : 0 };
 }
-function drop(x, g, own, quiet) { const j = judge(x); claw = { x, g: !!g, own, quiet, st: 'down', t: 0, k: j.k, q: j.q, lift: 0, fall: 0, ok: false }; if (!quiet) sfx.thunk(); }
+function drop(x, g, own, quiet) { stale = true; const j = judge(x); claw = { x, g: !!g, own, quiet, st: 'down', t: 0, k: j.k, q: j.q, lift: 0, fall: 0, ok: false }; if (!quiet) sfx.thunk(); }
 function land(c, o) {
   const star = c.q === 2 && prizes[c.k][1] === 1, ball = c.q === 2 && !star, pts = (star ? 3 : ball ? 1 : 0) * (c.g ? 2 : 1), mult = star ? 2 : ball ? 1 : 0;
   c.ok = star;
@@ -45,7 +48,7 @@ function land(c, o) {
     if (!c.quiet) { sfx.gold(); fx.hype = 1; fx.shake = 2; if (c.own) { buzz([30, 40, 60]); fx.slow = 0.2; fx.flash = 1; fx.flashC = '#f9f871'; } }
   } else if (!c.quiet && ball) sfx.score();
   if (!c.quiet) pop(star ? 'STERN ' + (c.own ? (o.coins ? '×2' : '+' + pts) : '') : ball ? 'KUGEL ' + (c.own ? (o.coins ? '×1' : '+' + pts) : '') : c.q === 1 ? 'Abgerutscht' : 'Daneben', 50, star ? 60 : 92, star ? '#f9f871' : ball ? '#2de2e6' : '#f4f1ff', star ? 6.5 : 5, 1.2);
-  if (c.own && (star || ball)) emit('score', { pts, ok: star, mult });
+  if (star || ball) emit(c.own ? 'score' : 'rscore', { pts, ok: star, mult });
 }
 // Tiefe, bis zu der sich der Greifer senkt: Die Nabe steht dann knapp über dem Preis, die Finger umfassen ihn
 const depth = c => YF - (c.q && c.k >= 0 ? 2 * (prizes[c.k][1] ? RS : RB) + 3 : 9) - YR;
@@ -58,9 +61,11 @@ export const claw_ = {
   odds: 'Stern ×2 · Kugel ×1',
   init(e) { emit = e; },
   backdrop() {},
-  seed(n) { rnd = n == null ? Math.random : seeded(n); if (!claw && !armed) layout(); },
+  seed(n) { rnd = n == null ? Math.random : seeded(n); fixed = n != null; if (!claw && !armed) layout(); },
   reset() { watchT = 0; nextLay = null; claw = null; replayQ = []; labelT = 0; armed = false; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
+  // Wurf eines Bots: fresh stellt neu auf, falls die letzte Aufstellung schon bespielt ist
+  fresh() { if (stale) layout(); },
   resetPhase() { nextLay = null; watchT = 0; },
   lay() { return layData(); },
   arm(g) { armed = true; gold = !!g; emit('layout', layData()); },
@@ -77,6 +82,7 @@ export const claw_ = {
     if (replayQ.length >= 6 || !isFinite(d.x)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), q, x: clamp(+d.x, XA, XB) });
   },
+  auto() { const s = prizes.find(p => p[1] === 1), b = prizes.filter(p => !p[1]), star = s && (!b.length || Math.random() < 0.6), p = star ? s : b[Math.floor(Math.random() * b.length)]; return Object.assign(layData(), { lay: 0, g: false, x: clamp((p ? p[0] : 50) + (Math.random() + Math.random() - 1) * (star ? 3 : 4.4), XA, XB) }); },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     ph += DT; labelT = Math.max(0, labelT - DT); watchT = Math.max(0, watchT - DT);
@@ -95,9 +101,9 @@ export const claw_ = {
       if (e >= 1) { c.st = 'show'; c.t = 0; land(c, o); }
     }
     else if (c.t >= (c.q === 2 ? 0.85 : 0.45)) {
-      restX = c.x; claw = null;
+      restX = c.x; claw = null; if (fixed && c.q === 2) prizes = prizes.filter((_, i) => i !== c.k);
       if (nextLay && !armed) { setLay(nextLay); nextLay = null; }
-      if (c.own) { layout(); emit('end', { ok: !!c.ok }); }
+      if (c.own) { if (!fixed) layout(); emit('end', { ok: !!c.ok }); } else emit('rend', { ok: !!c.ok });
     }
   },
   draw(o) {

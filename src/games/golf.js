@@ -1,9 +1,9 @@
 // Minigolf von oben: ein Schlag, der Ball muss ins Loch. Am Ball nach hinten ziehen: Die Richtung des Zugs bestimmt
 // die Schussrichtung, die Länge die Stärke. Ein Pfeil zeigt beides an. Loch und Abschlag liegen jedes Mal anders weit
 // auseinander, mit der Stufe kommen feste Hindernisse dazu (wandernde waren leichter als feste und sind wieder raus).
-import { clamp, seeded } from '../util.js?v=261227-2002';
-import { sfx, buzz } from '../audio.js?v=261227-2002';
-import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261227-2002';
+import { clamp, seeded } from '../util.js?v=261230-1512';
+import { sfx, buzz } from '../audio.js?v=261230-1512';
+import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1512';
 
 // Bahn (innen) und Ballradius. Abschlag (x0, sy) und Loch (hx, hy) liegen jedes Mal woanders.
 const L = 12, R = 88, T = 24, B = 147, BR = 2.2;
@@ -25,9 +25,12 @@ function bankFree(side, bx, w, my) {
   let xm = x0 + (mh - x0) * k; if (side < 0 ? xm < wall : xm > wall) xm = 2 * wall - xm;
   return Math.abs(xm - bx) > w / 2 + BR + 2.5;
 }
-// Zufall für die Aufstellung: normalerweise echter Zufall, im Duell für alle derselbe (seed)
-let rnd = Math.random;
+// Zufall für die Aufstellung: im Training echter Zufall, in einer Partie für alle derselbe (seed). Dann bleibt nach dem Wurf
+// die Endlage liegen (fixed), bis der nächste Wurf seine eigene Aufstellung bekommt.
+let rnd = Math.random, fixed = false, stale = false, rest = null;
 function layout() {
+  stale = false;
+  rest = null;
   const r = rnd();
   hr = Math.max(3.1, 3.9 - 0.2 * (lvl - 1));
   x0 = 50 + Math.round((rnd() * 2 - 1) * 28); hx = 50 + Math.round((rnd() * 2 - 1) * 29); sy = 116 + Math.round(rnd() * 22);
@@ -49,7 +52,7 @@ function layout() {
   }
 }
 const layData = () => ({ lay: 1, x0, sy, hx, hy, hr, k: kind, bl: blocks.map(b => b.slice()), g: gold });
-function setLay(q) { x0 = q.x0; sy = q.sy; hx = q.hx; hy = q.hy; hr = q.hr; kind = q.k; blocks = q.bl.map(b => b.slice()); gold = q.g; }
+function setLay(q) { stale = false; rest = null; x0 = q.x0; sy = q.sy; hx = q.hx; hy = q.hy; hr = q.hr; kind = q.k; blocks = q.bl.map(b => b.slice()); gold = q.g; }
 function cleanLay(d) {
   if (!d || !Array.isArray(d.bl) || d.bl.length > 3) return null;
   return {
@@ -57,7 +60,7 @@ function cleanLay(d) {
     bl: d.bl.map(b => [clamp(+b[0] || 50, L, R), clamp(+b[1] || 86, 50, 120), clamp(+b[2] || 10, 1, 56), clamp(+b[3] || 5, 3, 10)]), g: !!d.g
   };
 }
-function hit(vx, vy, g, own, quiet) { ball = { x: x0, y: sy, vx, vy, g: !!g, own, quiet, st: 'roll', t: 0, at: 0, far: false }; if (!quiet) sfx.thunk(); }
+function hit(vx, vy, g, own, quiet) { stale = true; ball = { x: x0, y: sy, vx, vy, g: !!g, own, quiet, st: 'roll', t: 0, at: 0, far: false }; if (!quiet) sfx.thunk(); }
 function bounce(b) { if (!b.quiet) { sfx.board(); if (b.own) buzz(10); } }
 function finish(b, o, sunk) {
   const d = Math.hypot(b.x - hx, b.y - hy), near = !sunk && d < NEAR, pts = (sunk ? 2 : near ? 1 : 0) * (b.g ? 2 : 1), mult = sunk ? 2 : near ? 1 : 0;
@@ -67,7 +70,7 @@ function finish(b, o, sunk) {
     if (!b.quiet) { sfx.gold(); fx.hype = 1; fx.shake = 1.6; if (b.own) { buzz([30, 40, 60]); fx.slow = 0.2; fx.flash = 1; fx.flashC = '#f9f871'; } }
   } else if (near && !b.quiet) sfx.score(); else if (!b.quiet) sfx.floor();
   if (!b.quiet) pop(sunk ? 'EINGELOCHT ' + (b.own ? (o.coins ? '×2' : '+' + pts) : '') : near ? 'KNAPP ' + (b.own ? (o.coins ? '×1' : '+' + pts) : '') : b.far ? 'Zu fest' : b.y > hy + NEAR ? 'Zu kurz' : 'Daneben', 50, sunk ? 62 : 100, sunk ? '#f9f871' : near ? '#2de2e6' : '#f4f1ff', sunk ? 6.2 : 4.8, 1.2);
-  if (b.own && (sunk || near)) emit('score', { pts, ok: sunk, mult });
+  if (sunk || near) emit(b.own ? 'score' : 'rscore', { pts, ok: sunk, mult });
 }
 // Ein Teilschritt: rollen, an Banden und Balken abprallen, am Loch hängen bleiben oder hineinfallen
 function roll(b, dt) {
@@ -99,12 +102,14 @@ export const golf = {
   init(e) { emit = e; },
   backdrop() {},
   // n = Startwert für gleiche Aufstellungen bei allen, null = wieder echter Zufall
-  seed(n) { rnd = n == null ? Math.random : seeded(n); if (!ball && !armed) layout(); },
+  seed(n) { rnd = n == null ? Math.random : seeded(n); fixed = n != null; if (!ball && !armed) layout(); },
   reset() { nextLay = null; ball = null; replayQ = []; labelT = 0; armed = false; drag = null; layout(); },
   setLevel(l) { lvl = Math.max(1, l || 1); },
+  // Wurf eines Bots: fresh stellt neu auf, falls die letzte Aufstellung schon bespielt ist
+  fresh() { if (stale) layout(); },
   resetPhase() { nextLay = null; },
   lay() { return layData(); },
-  arm(g) { armed = true; gold = !!g; emit('layout', layData()); },
+  arm(g) { if (rest) layout(); armed = true; gold = !!g; emit('layout', layData()); },
   disarm() { armed = false; drag = null; },
   armed: () => armed,
   busy: () => !!ball,
@@ -122,6 +127,13 @@ export const golf = {
     if (replayQ.length >= 6 || !isFinite(d.vx) || !isFinite(d.vy)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), q, vx: clamp(+d.vx, -VMAX, VMAX), vy: clamp(+d.vy, -VMAX, VMAX) });
   },
+  auto() {
+    // Direkt aufs Loch, bei einem Balken im Weg über die freie Bande
+    let tx = hx, d = Math.hypot(hx - x0, hy - sy); const q = blocks[0];
+    if (kind === 'bank' && q) { const side = bankFree(-1, q[0], q[2], q[1]) ? -1 : 1, wall = side < 0 ? L + BR : R - BR; tx = 2 * wall - hx; d = Math.hypot(tx - x0, hy - sy) * 1.06; }
+    const v = Math.sqrt(2 * FR * d) + 6 + Math.random() * 24, a = Math.atan2(hy - sy, tx - x0) + (Math.random() + Math.random() - 1) * 0.09;
+    return Object.assign(layData(), { lay: 0, g: false, vx: Math.cos(a) * v, vy: Math.sin(a) * v });
+  },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     holeFx = Math.max(0, holeFx - DT * 2); labelT = Math.max(0, labelT - DT);
@@ -135,7 +147,7 @@ export const golf = {
     } else {
       b.at += DT;
       if (b.st === 'sink') { b.x += (hx - b.x) * 0.3; b.y += (hy - b.y) * 0.3; }
-      if (b.at > 0.9) { ball = null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) { layout(); emit('end', { ok: !!b.ok }); } }
+      if (b.at > 0.9) { ball = null; rest = fixed ? b : null; if (nextLay && !armed) { setLay(nextLay); nextLay = null; } if (b.own) { if (!fixed) layout(); emit('end', { ok: !!b.ok }); } else emit('rend', { ok: !!b.ok }); }
     }
   },
   draw(o) {
@@ -153,11 +165,11 @@ export const golf = {
       const q = blocks[i], x = bxOf(i) - q[2] / 2, y = q[1] - q[3] / 2, c = '#ff2e88';
       R_(x - 0.8, y - 0.8, q[2] + 1.6, q[3] + 1.6, D); R_(x, y, q[2], q[3], c); R_(x, y, q[2], 1.2, '#ffffff'); R_(x, y + q[3] - 1.2, q[2], 1.2, 'rgba(0,0,0,.35)');
     }
-    const b = ball;
+    const b = ball || rest;
     // Fahne (hinter dem Ball, wenn er im Loch liegt)
     R_(hx - 0.5, hy - 15, 1, 15, '#f4f1ff'); R_(hx + 0.5, hy - 15, 6, 2, '#ff2e88'); R_(hx + 0.5, hy - 13, 4, 2, '#ff2e88'); R_(hx + 0.5, hy - 11, 2, 1.4, '#ff2e88');
     if (b) {
-      const k = b.st === 'sink' ? clamp(1 - b.at / 0.35, 0, 1) : 1, fade = b.st === 'rest' ? clamp(1 - (b.at - 0.5) / 0.4, 0, 1) : 1;
+      const k = b.st === 'sink' ? clamp(1 - b.at / 0.35, 0, 1) : 1, fade = b.st === 'rest' && !fixed ? clamp(1 - (b.at - 0.5) / 0.4, 0, 1) : 1;
       if (k > 0) { cx.globalAlpha = fade; drawBall(b.x, b.y, BR * k, b.g); cx.globalAlpha = 1; }
     } else if (!o.demo || armed) {
       drawBall(x0, sy, BR, gold && armed);
