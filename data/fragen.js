@@ -416,3 +416,60 @@ export const FRAGEN = [
   { f: 'Wofür steht das „H“ in HTML?', a: ['Hypertext', 'High', 'Home', 'Hybrid'], r: 0, s: 3 },
   { f: 'Welche Programmiersprache ist nach einer Komikertruppe benannt?', a: ['Python', 'Java', 'Ruby', 'Perl'], r: 0, s: 3 }
 ];
+// Kurzform: Frage | richtige Antwort | drei falsche
+const fr = (s, t) => t.split('\n').filter(Boolean).forEach(l => { const [f, ...a] = l.split('|'); FRAGEN.push({ f, a, r: 0, s }); });
+fr(1, `Welches Tier bellt?|Hund|Katze|Kuh|Schaf
+Womit fängt eine Spinne ihre Beute?|Mit einem Netz|Mit einer Angel|Mit Gift aus der Luft|Mit einem Käfig
+Wie heißt das Junge vom Schwein?|Ferkel|Kalb|Fohlen|Lamm
+Was trägt man bei Regen über dem Kopf?|Regenschirm|Sonnenbrille|Schal|Rucksack
+Welches Gerät hält Lebensmittel kalt?|Kühlschrank|Ofen|Toaster|Mixer
+Wer bringt nach altem Brauch an Ostern die Eier?|Der Osterhase|Der Nikolaus|Die Zahnfee|Das Christkind
+An welchem Tag kommt der Nikolaus?|6. Dezember|24. Dezember|1. Dezember|11. November
+Welche Sportart spielt man mit Schläger und gelbem Filzball?|Tennis|Badminton|Hockey|Golf
+Welche Farbe hat das Trikot der deutschen Fußballer traditionell bei Heimspielen?|Weiß|Rot|Grün|Gelb
+In welchem Land steht der Schiefe Turm von Pisa?|Italien|Spanien|Frankreich|Griechenland
+Welches Gemüse lässt beim Schneiden die Augen tränen?|Zwiebel|Karotte|Kartoffel|Kohlrabi
+Was macht ein Bäcker?|Brot|Schuhe|Möbel|Brillen
+Welches Tier trägt sein Haus auf dem Rücken?|Schnecke|Igel|Maus|Frosch
+Wo wohnt der Weihnachtsmann der Sage nach?|Am Nordpol|In der Wüste|Auf dem Mond|In den Alpen
+Welche Form hat ein Stoppschild?|Achteck|Dreieck|Kreis|Quadrat
+Wer wohnt in einem Haus mit sieben Zwergen?|Schneewittchen|Rapunzel|Aschenputtel|Dornröschen
+Welches Tier ist Dumbo?|Elefant|Maus|Bär|Reh
+Mit welchem Organ hörst du?|Ohr|Nase|Zunge|Haut
+Wie viele Minuten hat eine halbe Stunde?|30|15|45|60
+Welche Himmelsrichtung liegt gegenüber von Norden?|Süden|Osten|Westen|Südwesten
+Welches Getränk wird aus gerösteten Bohnen gemacht?|Kaffee|Tee|Saft|Limonade
+Was braucht man zum Angeln?|Haken|Hammer|Schaufel|Leiter
+Welcher Vogel gilt als Symbol des Friedens?|Taube|Rabe|Eule|Schwan
+Welche Nummer wählt man in Deutschland bei Feuer?|112|110|911|115
+Was steht auf einem Schachbrett in den Ecken?|Türme|Springer|Läufer|Könige`);
+fr(2, `Wie heißt der längste Fluss, der ganz in Deutschland fließt?|Weser|Rhein|Donau|Elbe
+Wie heißt das Zentrum einer Zelle mit dem Erbgut?|Zellkern|Zellwand|Plasma|Membran
+Aus welchem Metall bestehen klassische Stromkabel meist?|Kupfer|Blei|Zink|Silber
+Welche Band sang „Dancing Queen“?|ABBA|Boney M.|Queen|Bee Gees
+Wie heißt der Butler von Batman?|Alfred|James|Robin|Gordon
+In welcher Stadt spielt „Sherlock Holmes“?|London|Paris|Edinburgh|Dublin
+Wie viele Punkte zählt ein Touchdown im American Football?|6|3|7|5
+Wie lange dauert eine Verlängerung im Fußball insgesamt?|30 Minuten|15 Minuten|20 Minuten|45 Minuten
+In welcher Sportart gibt es den „Grünen Gürtel“?|Judo|Boxen|Fechten|Ringen
+Welches Tier ist das Wappentier von Berlin?|Bär|Adler|Löwe|Pferd
+Welches Vitamin steckt reichlich in Zitronen?|Vitamin C|Vitamin D|Vitamin A|Vitamin B12
+Wie heißt der größte Muskel des Menschen?|Großer Gesäßmuskel|Bizeps|Zwerchfell|Wadenmuskel
+Welcher Käse gehört klassisch auf griechischen Bauernsalat?|Feta|Mozzarella|Gouda|Brie
+Aus welchem Land kommt ursprünglich der Tango?|Argentinien|Spanien|Italien|Kuba
+Was misst man in Dezibel?|Lautstärke|Helligkeit|Gewicht|Tempo
+Welche Farbe hat ein Smaragd?|Grün|Rot|Blau|Gelb
+Was ist ein Haiku?|Japanische Gedichtform|Kampfsport|Fischgericht|Papierfaltkunst
+Wie nennt man die japanische Papierfaltkunst?|Origami|Ikebana|Manga|Karaoke`);
+fr(3, `
+Welcher Philosoph schrieb „Kritik der reinen Vernunft“?|Immanuel Kant|Friedrich Nietzsche|Georg W. F. Hegel|Arthur Schopenhauer
+Von wem stammt „Ich denke, also bin ich“?|René Descartes|Platon|Sokrates|Voltaire
+In welcher Stadt wurde 1648 der Westfälische Friede mit geschlossen?|Münster|Dortmund|Kassel|Köln
+Welcher Kaiser krönte sich 1804 selbst?|Napoleon Bonaparte|Franz II.|Wilhelm I.|Alexander I.
+Wie heißt die kleinste Einheit eines chemischen Elements?|Atom|Molekül|Ion|Quark
+Welches Organ filtert das Blut und bildet Urin?|Niere|Leber|Milz|Lunge
+In welchem Land liegt Angkor Wat?|Kambodscha|Thailand|Vietnam|Indonesien
+Welche Meerenge trennt Europa und Afrika?|Straße von Gibraltar|Bosporus|Ärmelkanal|Straße von Messina
+Wie heißt die Währung in Polen?|Złoty|Krone|Forint|Lew
+Wie heißt die Währung in Ungarn?|Forint|Złoty|Leu|Krone
+Welche Zahl steht für „M“ bei den römischen Zahlen?|1000|500|100|5000`);

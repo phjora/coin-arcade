@@ -540,3 +540,7 @@ h2.bad{color:#ff8fb8}
 #ticker.roster.two .ptile.done .be{flex-basis:32px;color:var(--cyan);font-size:12px}
 /* Bots in der Lobby */
 .plist .rm{background:none;border:2px solid #4b4780;color:#d9d6f2;padding:6px 10px;font-weight:700;font-size:13px;cursor:pointer}
+.plist li.szwin{background:#8cff9e;color:#0d0b1e}
+.plist li.szwin .nm,.plist li.szwin .pt{color:#0d0b1e}
+#okskip{margin-top:4px}
+#okskip[hidden]{display:none}

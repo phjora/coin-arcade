@@ -1,28 +1,28 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261230-1512';
-import { connect, netKind } from './transport.js?v=261230-1512';
-import { RULES, GAME_IDS } from './config.js?v=261230-1512';
-import { FRAGEN } from '../data/fragen.js?v=261230-1512';
-import { EMOJI } from '../data/emoji.js?v=261230-1512';
-import { ANSAGEN } from '../data/ansagen.js?v=261230-1512';
-import { WORTKETTE } from '../data/wortkette.js?v=261230-1512';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261230-1512';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261230-1512';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261230-1512';
-import { PUZZLE } from '../data/puzzle.js?v=261230-1512';
-import { MARKEN } from '../data/marken.js?v=261230-1512';
-import { OBJ, sizePair } from './sketch.js?v=261230-1512';
-import { newDeck, evalHand, handName, payout } from './poker.js?v=261230-1512';
-import { FIND_TARGETS, findLayout, findHit } from './find.js?v=261230-1512';
-import { AUSSAGEN } from '../data/aussagen.js?v=261230-1512';
-import { WOERTER } from '../data/woerter.js?v=261230-1512';
-import { FLAGGEN } from '../data/flaggen.js?v=261230-1512';
-import { ORTE } from '../data/orte.js?v=261230-1512';
-import { LAENDER } from '../data/europa.js?v=261230-1512';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261230-1512';
-import { SZENEN } from '../data/szenen.js?v=261230-1512';
-import { BOT_NAMES, botTick, botThrown } from './bots.js?v=261230-1512';
+import { store, tab, clamp } from './util.js?v=261230-1554';
+import { connect, netKind } from './transport.js?v=261230-1554';
+import { RULES, GAME_IDS } from './config.js?v=261230-1554';
+import { FRAGEN } from '../data/fragen.js?v=261230-1554';
+import { EMOJI } from '../data/emoji.js?v=261230-1554';
+import { ANSAGEN } from '../data/ansagen.js?v=261230-1554';
+import { WORTKETTE } from '../data/wortkette.js?v=261230-1554';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261230-1554';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261230-1554';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261230-1554';
+import { PUZZLE } from '../data/puzzle.js?v=261230-1554';
+import { MARKEN } from '../data/marken.js?v=261230-1554';
+import { OBJ, sizePair } from './sketch.js?v=261230-1554';
+import { newDeck, evalHand, handName, payout } from './poker.js?v=261230-1554';
+import { FIND_TARGETS, findLayout, findHit } from './find.js?v=261230-1554';
+import { AUSSAGEN } from '../data/aussagen.js?v=261230-1554';
+import { WOERTER } from '../data/woerter.js?v=261230-1554';
+import { FLAGGEN } from '../data/flaggen.js?v=261230-1554';
+import { ORTE } from '../data/orte.js?v=261230-1554';
+import { LAENDER } from '../data/europa.js?v=261230-1554';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261230-1554';
+import { SZENEN } from '../data/szenen.js?v=261230-1554';
+import { BOT_NAMES, botTick, botThrown } from './bots.js?v=261230-1554';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
@@ -117,7 +117,7 @@ export function createGame() {
   try { const t = new URLSearchParams(location.search).get('test'); if (TEST_KINDS.includes(t)) { ses.H.test = t; ses.S.test = t; } } catch (e) {}
   hostAct({ t: 'join', id: me.id, n: me.name }); enterRoom(code); hooks.ui();
 }
-function setPhase(ph, ms) { if (ph === 'throw') ses.H.lastG = ses.S.game; if (ph === 'gres' && ses.S.g) { groupSettle(); ms = Math.max(ms, RULES.groupResSecs * 1000); } if (RULES.hold[ph]) ms = RULES.hold[ph] * 1000; ses.S.pc = (ses.S.pc || 0) + 1; ses.S.p.forEach(p => { p.rd = false; }); ses.S.ph = ph; ses.H.end = Date.now() + ms; ses.deadline = ses.H.end; dirty = true; } // deadline sofort mitziehen: sonst hält die Anzeige beim Spielleiter die neue Phase kurz für abgelaufen
+function setPhase(ph, ms) { if (ph === 'throw') ses.H.lastG = ses.S.game; if (ph === 'gres' && ses.S.g) { groupSettle(); ms = Math.max(ms, RULES.groupResSecs * 1000); } if (RULES.hold[ph]) { ms = 86400000; ses.H.holdAt = Date.now(); } ses.S.pc = (ses.S.pc || 0) + 1; ses.S.p.forEach(p => { p.rd = false; }); ses.S.ph = ph; ses.H.end = Date.now() + ms; ses.deadline = ses.H.end; dirty = true; } // deadline sofort mitziehen: sonst hält die Anzeige beim Spielleiter die neue Phase kurz für abgelaufen
 export function setOpt(k, v) { const S = ses.S; if (!S || !ses.isHost || S.ph !== 'lobby') return; S[k] = (k === 'n' || k === 'start') ? +v : v; dirty = true; hooks.ui(); }
 // Wer neu lädt oder dessen Tab vom Handy geschlossen wurde, kommt mit neuer Kennung zurück. Meldet sich jemand mit einem
 // Namen, dessen bisheriger Platz seit ein paar Sekunden still ist, übernimmt er diesen Platz samt Coins.
@@ -434,7 +434,7 @@ function startGroup() {
   const kind = H.gbag.shift(); H.gkind = kind; store('co-gbag', JSON.stringify(H.gbag));
   H.calls = {}; H.cseq = 0; H.votes = {}; H.wv = {}; H.est = {};
   // Schwierigkeit nur bei Aufgaben, bei denen sie etwas ändert
-  const lv = groupLevel(); S.g = { kind, topic: '', who: null, n: 0, ok: null, y: 0, no: 0, lv: ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'map', 'count', 'seq'].includes(kind) ? lv : 0 }; S.turn = null; S.tw = []; S.cu = null; S.du = null; S.pr = null;
+  const mx = RULES.groupMix[groupLevel() - 1], z_ = Math.random(), lv = z_ < mx[0] ? 1 : z_ < mx[0] + mx[1] ? 2 : 3; S.g = { kind, topic: '', who: null, n: 0, ok: null, y: 0, no: 0, lv: ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'map', 'count', 'seq'].includes(kind) ? lv : 0 }; S.turn = null; S.tw = []; S.cu = null; S.du = null; S.pr = null;
   if (kind === 'call') S.g.topic = draw(ANSAGEN, 'call', lv).f;
   else if (kind === 'chain') { S.g.topic = 'Wortkette: ' + draw(WORTKETTE, 'chain', lv).f; const hu = humans(alive); S.g.start = hu[(S.r - 1) % hu.length].id; }
   else if (kind === 'order') { H.ordQ = draw(REIHENFOLGE, 'order', lv); S.g.topic = 'Reihenfolge'; }
@@ -677,7 +677,7 @@ function pickQuestion() {
   }
   if (kind === 'size') {
     // Größenvergleich: ein Objekt steht fest, das andere wird auf die richtige Größe gezogen
-    const z = sizePair(); H.qr = z.r; S.q = { t: 'size', f: 'Zieh ' + OBJ[z.b].akk + ' auf die richtige Größe.', a: z.a, b: z.b };
+    const z = sizePair(store); H.qr = z.r; S.q = { t: 'size', f: 'Zieh ' + OBJ[z.b].akk + ' auf die richtige Größe.', a: z.a, b: z.b };
     return;
   }
   if (kind === 'memo') {
@@ -729,8 +729,8 @@ function hostSend(now) {
 function hostTick() {
   const S = ses.S, H = ses.H; if (!S) return; const now = Date.now();
   if (S.pz) { H.end += now - (H.pzAt || now); H.pzAt = now; hostSend(now); return; }
-  // Alle haben „Weiter“ getippt: nicht länger warten. Auf Ausgeschiedene wird nicht gewartet.
-  if (RULES.hold[S.ph] && now < H.end) { const act_ = S.p.filter(p => !p.out); if (act_.length && act_.every(p => p.rd)) H.end = now; }
+  // Weiter geht es erst, wenn alle „Weiter“ getippt haben. Auf Ausgeschiedene wird nicht gewartet. Hat niemand mehr Coins, geht es nach kurzer Zeit weiter.
+  if (RULES.hold[S.ph] && now < H.end) { const act_ = S.p.filter(p => !p.out); if (act_.length ? act_.every(p => p.rd) : now - H.holdAt > 9000) H.end = now; }
   const over = now >= H.end, tp = byId(S.turn);
   if (S.ph === 'intro') { if (over) nextRound(); }
   else if (S.ph === 'bet') {
@@ -814,7 +814,7 @@ function hostTick() {
         S.g.mp = Math.random() < 0.5 ? 'eu' : 'de'; H.mapQ = S.g.mp === 'eu' ? draw(LAENDER, 'mapeu', S.g.lv) : draw(ORTE, 'map', S.g.lv); S.g.q = H.mapQ.f; H.mp = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gsz', 30000);
       }
       else if (S.g.kind === 'size') {
-        const z = sizePair(); H.szR = z.r; S.g.sz = { a: z.a, b: z.b }; S.g.q = 'Zieh ' + OBJ[z.b].akk + ' auf die richtige Größe.'; H.sz = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gsz', 30000);
+        const z = sizePair(store); H.szR = z.r; S.g.sz = { a: z.a, b: z.b }; S.g.q = 'Zieh ' + OBJ[z.b].akk + ' auf die richtige Größe.'; H.sz = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gsz', 30000);
       }
       // Spammen: 3 Sekunden Vorlauf, dann zählt jedes Handy selbst mit und meldet am Ende die Zahl
       else if (S.g.kind === 'spam') { H.st = {}; S.p.forEach(p => { p.gv = false; p.call = null; }); setPhase('gstop', (3 + RULES.spamSecs + 4) * 1000); }
@@ -1084,6 +1084,8 @@ export function sendRes() { const T = ses.T, S = ses.S; if (T && S) act({ t: 're
 // Wurf eines Bots an die anderen, unter seinem Namen
 export function sendShotAs(b, game, d) { send('act', { t: 'shot', id: b.id, n: b.n, g: game, d }); }
 export function sendShot(game, d) { send('act', { t: 'shot', id: me.id, n: me.name, g: game, d }); }
+// Spielleiter: ohne die Fehlenden weitermachen (ein Handy ist weg). Nur in den Anzeigen, die auf alle warten.
+export function forceOn() { const S = ses.S, H = ses.H; if (!ses.isHost || !S || !H || !RULES.hold[S.ph]) return; S.p.forEach(p => { p.rd = true; }); dirty = true; hooks.ui(); }
 export function goOn() { const S = ses.S; if (!S || !RULES.hold[S.ph]) return; ses.my.ok = S.pc; act({ t: 'ok', k: S.pc }); hooks.ui(); }
 export function placeBet(v) { const S = ses.S, p = mine(); if (!S || !p || S.ph !== 'bet' || ses.my.bet != null) return; ses.my.bet = clamp(v | 0, 1, p.sc); act({ t: 'bet', r: S.r, v: ses.my.bet }); hooks.ui(); }
 export function answer(i) { const S = ses.S; if (!S || S.ph !== 'quiz' || S.turn !== me.id || ses.my.ans != null) return; ses.my.ans = i; if (Array.isArray(i)) ses.my.arr = i; act({ t: 'ans', r: S.r, i }); hooks.ui(); }

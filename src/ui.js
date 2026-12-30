@@ -1,19 +1,19 @@
 // Oberfläche: Leiste oben und Karten unten. Alles DOM, die Leinwand gehört den Minispielen.
-import { $, h, clamp, store } from './util.js?v=261230-1512';
-import { audio, sfx, isMuted, buzz } from './audio.js?v=261230-1512';
-import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, goOn, introGo, answer, arrange, placeGroupBid, vote, pickGame, imposter, pool, toggleGame, togglePause, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sendFind, pokerMove, sizeLive, sendSize, sendPin, questionStats, groupBet, addBot, removeBot } from './session.js?v=261230-1512';
-import { RULES, GAME_IDS } from './config.js?v=261230-1512';
-import { GAMES, SOON } from './games/index.js?v=261230-1512';
-import { OBJ, drawObj } from './sketch.js?v=261230-1512';
-import { FW, FH, findLayout, findHit, drawFind, findName } from './find.js?v=261230-1512';
-import { RANKS, SUITS, CATS, suit, rank, evalHand, handName, startHint, HINT } from './poker.js?v=261230-1512';
-import { PUZZLE } from '../data/puzzle.js?v=261230-1512';
-import { SZENEN } from '../data/szenen.js?v=261230-1512';
-import { GRENZE } from '../data/orte.js?v=261230-1512';
-import { EUROPA } from '../data/europa.js?v=261230-1512';
-import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261230-1512';
-import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261230-1512';
-import { confettiRain, fx } from './stage.js?v=261230-1512';
+import { $, h, clamp, store } from './util.js?v=261230-1554';
+import { audio, sfx, isMuted, buzz } from './audio.js?v=261230-1554';
+import { ses, me, mine, sync, quit, startMatch, rematch, setOpt, placeBet, goOn, introGo, answer, arrange, placeGroupBid, vote, pickGame, imposter, pool, toggleGame, togglePause, catchAnswer, placeTie, duelAnswer, voteWinner, estimate, pairBet, pairPick, sendOrder, sendStop, sendCap, voteCap, cancelGroup, alarm, sendPuzzle, sendFind, pokerMove, sizeLive, sendSize, sendPin, questionStats, groupBet, forceOn, addBot, removeBot } from './session.js?v=261230-1554';
+import { RULES, GAME_IDS } from './config.js?v=261230-1554';
+import { GAMES, SOON } from './games/index.js?v=261230-1554';
+import { OBJ, drawObj, SZ, sizeMax } from './sketch.js?v=261230-1554';
+import { FW, FH, findLayout, findHit, drawFind, findName } from './find.js?v=261230-1554';
+import { RANKS, SUITS, CATS, suit, rank, evalHand, handName, startHint, HINT } from './poker.js?v=261230-1554';
+import { PUZZLE } from '../data/puzzle.js?v=261230-1554';
+import { SZENEN } from '../data/szenen.js?v=261230-1554';
+import { GRENZE } from '../data/orte.js?v=261230-1554';
+import { EUROPA } from '../data/europa.js?v=261230-1554';
+import { stats, resetStats, recordMatch, recordQuiz, recordDuel } from './stats.js?v=261230-1554';
+import { cloudOk, cloudLink, cloudSync, cloudConnect, cloudUnlink } from './cloud.js?v=261230-1554';
+import { confettiRain, fx } from './stage.js?v=261230-1554';
 
 let prac = null;
 let ctx = {};
@@ -219,7 +219,7 @@ const secs = ms => (ms >= 0 ? '+' : '−') + (Math.abs(ms) / 1000).toFixed(2).re
 // Größenvergleich: links steht das feste Objekt, rechts wird das andere durch Ziehen größer oder kleiner.
 // u = Höhe rechts geteilt durch Höhe links. truth = echtes Verhältnis (nur bei der Auflösung).
 let szVal = 1, szKey = '', szSent = 0;
-const meters = h_ => (h_ < 10 ? String(h_).replace('.', ',') : Math.round(h_)) + ' m';
+const meters = h_ => h_ < 1 ? String(Math.round(h_ * 1000) / 10).replace('.', ',') + ' cm' : (h_ < 10 ? String(h_).replace('.', ',') : Math.round(h_)) + ' m';
 // Karten in Pixeln: Deutschland (Städte) und Europa (Länder). o.map: welche Karte, o.pin: eigener Tipp, o.onPin: Karte ist antippbar,
 // o.ans: Lösung, o.pins: alle Tipps mit Namen
 const mk = (lo0, lo1, la1, la0, kx, cols, polys) => { const w = (lo1 - lo0) * kx, h = la0 - la1; return { lo0, la0, kx, cols, rows: Math.round(cols * h / w), w, h, polys, grid: null }; };
@@ -264,29 +264,54 @@ function mapCanvas(o) {
   }
   return cv;
 }
+// Größenvergleich, solange getippt wird: a steht fest, b wird gezogen
 function sizeCanvas(a, b, u, o) {
-  const c = document.createElement('canvas'), W = 320, H = 250, D = 2, base = 222, HA = 70; c.width = W * D; c.height = H * D; c.className = 'szcv' + (o.live ? ' live' : '');
+  const c = document.createElement('canvas'), W = 320, H = 250, D = 2, base = 222, HA = SZ.a, XB = 232, top = sizeMax(b), vmin = 14 / HA, vmax = top / HA; c.width = W * D; c.height = H * D; c.className = 'szcv' + (o.live ? ' live' : '');
   const g = c.getContext('2d');
   const paint = v => {
     g.setTransform(D, 0, 0, D, 0, 0); g.clearRect(0, 0, W, H);
     g.strokeStyle = 'rgba(45,226,230,.5)'; g.lineWidth = 1; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(8, base + 0.5); g.lineTo(W - 8, base + 0.5); g.stroke(); g.setLineDash([]);
-    drawObj(g, a, 92, base, HA, '#f4f1ff', 2);
-    if (o.truth) drawObj(g, b, 228, base, clamp(HA * o.truth, 8, 215), '#f9f871', 2.2);
-    if (!o.truth || o.showPick) drawObj(g, b, 228, base, clamp(HA * v, 8, 215), o.truth ? 'rgba(255,46,136,.75)' : '#ff2e88', 2);
+    const hb = clamp(HA * v, 14, top); drawObj(g, a, 86, base, HA, '#f4f1ff', 2); drawObj(g, b, XB, base, hb, '#ff2e88', 2);
     if (o.live) { // Griff: Linie an der Oberkante mit Pfeilen
-      const y = base - clamp(HA * v, 8, 215); g.strokeStyle = '#f9f871'; g.lineWidth = 1.5; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(170, y); g.lineTo(300, y); g.stroke(); g.setLineDash([]);
+      const y = base - hb; g.strokeStyle = '#f9f871'; g.lineWidth = 1.5; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(170, y); g.lineTo(300, y); g.stroke(); g.setLineDash([]);
       g.fillStyle = '#f9f871'; g.beginPath(); g.moveTo(304, y - 9); g.lineTo(310, y - 2); g.lineTo(298, y - 2); g.closePath(); g.fill(); g.beginPath(); g.moveTo(304, y + 9); g.lineTo(310, y + 2); g.lineTo(298, y + 2); g.closePath(); g.fill();
     }
-    g.fillStyle = '#f4f1ff'; g.font = '500 11px Rubik,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.fillText(OBJ[a].n + (o.truth ? ' · ' + meters(OBJ[a].h) : ''), 92, 240); g.fillStyle = o.truth ? '#f9f871' : '#ff2e88'; g.fillText(OBJ[b].n + (o.truth ? ' · ' + meters(OBJ[b].h) : ''), 228, 240);
+    g.font = '500 11px Rubik,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#f4f1ff'; g.fillText(OBJ[a].n, 84, 240, 148); g.fillStyle = '#ff5fa2'; g.fillText(OBJ[b].n, XB, 240, 148);
   };
-  paint(u);
+  paint(clamp(u, vmin, vmax));
   if (o.live) {
-    let on = false; const set = e => { const r = c.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * H, v = clamp((base - y) / HA, 0.12, 3.05); paint(v); o.onChange(v); };
+    let on = false; const set = e => { const r = c.getBoundingClientRect(), y = (e.clientY - r.top) / r.height * H, v = clamp((base - y) / HA, vmin, vmax); paint(v); o.onChange(v); };
     c.onpointerdown = e => { audio(); on = true; try { c.setPointerCapture(e.pointerId); } catch (_) {} set(e); };
     c.onpointermove = e => { if (on) set(e); };
     c.onpointerup = c.onpointercancel = () => { on = false; };
   }
+  return c;
+}
+// Abweichung in Worten: v = Tipp, t = richtiges Verhältnis
+const sizeOff = (v, t) => { const d = Math.round((v / t - 1) * 100); return d === 0 ? 'genau richtig' : Math.abs(d) + ' % zu ' + (d > 0 ? 'groß' : 'klein'); };
+// Auflösung: das Ding in echter Größe, bildfüllend herangezoomt, daneben für jeden Tipp eine Linie auf der getippten Höhe mit Namen.
+// tips = [{ n, v, win, me }]. Weit entfernte Tipps landen mit Pfeil am Bildrand, damit die übrigen gut zu unterscheiden bleiben.
+function sizeResult(b, truth, tips) {
+  const n = tips.length, W = 320, H = Math.max(250, n * 21 + 56), D = 2, base = H - 26, full = base - 16; const c = document.createElement('canvas'); c.width = W * D; c.height = H * D; c.className = 'szcv';
+  const g = c.getContext('2d'); g.setTransform(D, 0, 0, D, 0, 0);
+  const top = clamp(Math.max(1.12, ...tips.map(q => q.v / truth * 1.04)), 1.12, 1.9), hT = Math.min(full / top, 150 / OBJ[b].w), yOf = v => base - Math.min(full, hT * v / truth), X1 = 168, X2 = 196;
+  g.strokeStyle = 'rgba(45,226,230,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(6, base + 0.5); g.lineTo(X1, base + 0.5); g.stroke();
+  drawObj(g, b, 84, base, hT, '#f4f1ff', 2.2);
+  // Schilder von oben nach unten so verteilen, dass sie sich nicht überdecken
+  const ls = tips.map(q => ({ q, y: yOf(q.v), over: hT * q.v / truth > full })).concat([{ real: 1, y: yOf(truth) }]).sort((p, r) => p.y - r.y || (p.real ? 1 : -1)), gap = Math.min(21, (H - 14) / ls.length);
+  ls.forEach((l, i) => { l.ty = Math.max(l.y, i ? ls[i - 1].ty + gap : 11); }); for (let i = ls.length - 1, m = H - 11; i >= 0; i--) { ls[i].ty = Math.min(ls[i].ty, m); m = ls[i].ty - gap; }
+  g.textBaseline = 'middle'; g.textAlign = 'left';
+  const order = l => l.real ? 2 : l.q.win ? 1 : 0;
+  ls.slice().sort((p, r) => order(p) - order(r)).forEach(l => {
+    const col = l.real ? '#f9f871' : l.q.win ? '#8cff9e' : l.q.me ? '#2de2e6' : '#ff5fa2';
+    g.strokeStyle = col; g.lineWidth = l.real || l.q.win ? 2.4 : 1.3; if (!l.real && !l.q.win) g.setLineDash([4, 3]); g.beginPath(); g.moveTo(6, l.y); g.lineTo(X1, l.y); g.stroke(); g.setLineDash([]);
+    g.lineWidth = 1; g.beginPath(); g.moveTo(X1, l.y); g.lineTo(X2 - 4, l.ty); g.stroke();
+    const name = l.real ? 'Echt: ' + meters(OBJ[b].h) : (l.over ? '↑ ' : '') + (l.q.win ? '★ ' : '') + l.q.n, solid = l.real || l.q.win;
+    g.font = '700 11.5px Rubik,system-ui,sans-serif'; const w = Math.min(W - X2 - 2, g.measureText(name).width + 10);
+    if (solid) { g.fillStyle = col; g.fillRect(X2 - 4, l.ty - gap / 2 + 1.5, w, gap - 3); } g.fillStyle = solid ? '#0d0b1e' : col; g.fillText(name, X2 + 1, l.ty + 0.5, W - X2 - 8);
+  });
+  g.font = '500 11px Rubik,system-ui,sans-serif'; g.textAlign = 'center'; g.fillStyle = '#f4f1ff'; g.fillText(OBJ[b].n, 86, H - 9, 164);
   return c;
 }
 // Sprechblasen-Runde: Bild mit Figuren (links türkis, rechts pink), dazu je nach Bild zwei Sprechblasen, eine Sprechblase oder ein Satz darunter
@@ -359,7 +384,8 @@ function buildSizeQ(kids, q, reveal, mineNow) {
   const S = ses.S, k = S.m + ':' + S.r + ':' + S.turn; if (szKey !== k) { szKey = k; szVal = 1; }
   const live = !reveal && mineNow && ses.my.ans == null;
   const u = reveal ? (S.pick > 0 ? S.pick : 1) : mineNow ? szVal : typeof S.arr === 'number' ? S.arr : 1;
-  kids.push(sizeCanvas(q.a, q.b, u, { live, truth: reveal ? S.qa : 0, showPick: reveal && S.pick > 0, onChange: v => { szVal = v; const now = Date.now(); if (now - szSent > 250) { szSent = now; sizeLive(v); } } }));
+  if (reveal) { const tp = turnP(); kids.push(sizeResult(q.b, S.qa, S.pick > 0 ? [{ n: tp ? tp.n : '?', v: S.pick, win: tp && tp.ok, me: mineNow }] : [])); return; }
+  kids.push(sizeCanvas(q.a, q.b, u, { live, onChange: v => { szVal = v; const now = Date.now(); if (now - szSent > 250) { szSent = now; sizeLive(v); } } }));
   if (live) kids.push(h('p', 'small', 'Zieh im Bild nach oben oder unten. ' + OBJ[q.a].n + ' steht fest.'), btn('Fertig', '', () => { sfx.go(); answer(szVal); }));
   else if (!reveal && mineNow) kids.push(h('p', 'small', 'Abgegeben.'));
 }
@@ -655,9 +681,10 @@ function buildGroup(kids, p) {
       kids.push(h('h3', 'q', g.q || ''), mapCanvas({ map: g.mp, ans: g.ans, pins: (g.pins || []).map(q => ({ lo: q.lo, la: q.la, n: nameOf(q.id), me: q.id === me.id, win: q.id === g.who })) }));
       list.sort((a, b) => (a.call == null ? 1e9 : a.call) - (b.call == null ? 1e9 : b.call)).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am nächsten' : '')), h('span', 'pt', x.call == null ? '–' : x.call + ' km')])));
     } else if (g.kind === 'size') {
-      const off = x => x.call == null ? 1e9 : Math.abs(Math.log(x.call / g.ans)), pct = x => { const d = Math.round((x.call / g.ans - 1) * 100); return (d >= 0 ? '+' : '−') + Math.abs(d) + ' %'; };
-      kids.push(sizeCanvas(g.sz.a, g.sz.b, w ? w.call : 1, { truth: g.ans, showPick: !!w }));
-      list.sort((a, b) => off(a) - off(b)).forEach(x => ul.append(h('li', x.id === me.id ? 'me' : '', null, [h('span', 'nm', x.n + (x.id === g.who ? ' · am nächsten' : '')), h('span', 'pt', x.call == null ? '–' : pct(x))])));
+      const off = x => x.call == null ? 1e9 : Math.abs(Math.log(x.call / g.ans)); list.sort((a, b) => (b.id === g.who) - (a.id === g.who) || off(a) - off(b));
+      kids.push(sizeResult(g.sz.b, g.ans, list.filter(x => x.call != null).map(x => ({ n: x.n, v: x.call, win: x.id === g.who, me: x.id === me.id }))));
+      kids.push(h('p', 'small', OBJ[g.sz.b].n + ': ' + meters(OBJ[g.sz.b].h) + ' · ' + OBJ[g.sz.a].n + ': ' + meters(OBJ[g.sz.a].h)));
+      list.forEach((x, i) => ul.append(h('li', (x.id === me.id ? 'me' : '') + (x.id === g.who ? ' szwin' : ''), null, [h('span', 'nm', (x.call == null ? '' : (i + 1) + '. ') + x.n), h('span', 'pt', x.call == null ? 'kein Tipp' : sizeOff(x.call, g.ans))])));
     } else if (g.kind === 'find') {
       kids.push(h('h2', null, w ? (mineW ? 'Du hast es zuerst gefunden!' : w.n + ' hat es zuerst gefunden') : 'Keiner hat es gefunden'), findCanvas(g.fd, true).c, h('p', 'small', 'Der grüne Kreis zeigt, wo es war.'));
     } else if (g.kind === 'puzzle') {
@@ -1169,14 +1196,21 @@ function build() {
     row.append(btn('Verlassen', 'ghost', () => { if (ses.isHost || confirm('Wirklich verlassen? Für eine neue Partie müsstest du wieder beitreten.')) quit(); })); kids.push(row);
   }
   // Anzeigen zum Lesen bleiben stehen, bis alle „Weiter“ getippt haben. Text und Zustand aktualisiert okBar(), ohne die Karte neu zu bauen.
-  if (S && RULES.hold[S.ph] && p) { const b = btn('Weiter', '', goOn); b.id = 'okbtn'; kids.push(h('div', 'okbar', null, [b, h('span', 'oktxt', '')])); }
+  if (S && RULES.hold[S.ph] && p) { const b = btn('Weiter', '', goOn), sk = btn('', 'ghost', forceOn); b.id = 'okbtn'; sk.id = 'okskip'; sk.hidden = true; kids.push(h('div', 'okbar', null, [b, h('span', 'oktxt', ''), sk])); }
   c.replaceChildren(...kids); c.scrollTop = 0; okBar();
 }
+let okKey = '', okT0 = 0;
 function okBar() {
   const S = ses.S, b = $('okbtn'), p = mine(); if (!b || !S || !RULES.hold[S.ph]) return;
   const need = S.p.filter(x => !x.out), rdy = need.filter(x => x.rd).length, me_ = ses.my.ok === S.pc || (p && p.rd), out = p && p.out;
   b.hidden = !!me_ || !!out;
-  const t = (me_ || out ? 'Warte auf die anderen: ' : '') + rdy + ' von ' + need.length + ' bereit · geht von selbst weiter in ' + Math.max(0, Math.ceil((ses.deadline - Date.now()) / 1000)) + ' s';
+  // Es fehlen: höchstens drei Namen, sonst die Zahl. Ohne Zeitgrenze: Erst wenn alle getippt haben, geht es weiter.
+  const miss = need.filter(x => !x.rd && !(me_ && x.id === me.id)), who = miss.length > 3 ? miss.slice(0, 2).map(x => x.n).join(', ') + ' und ' + (miss.length - 2) + ' weitere' : miss.map(x => x.n).join(miss.length === 2 ? ' und ' : ', ');
+  const t = !miss.length ? 'Alle bereit' : me_ || out ? 'Warte auf ' + who : rdy + ' von ' + need.length + ' bereit. Weiter geht es, wenn alle getippt haben.';
+  // Notausgang für den Spielleiter, falls ein Handy weg ist
+  if (okKey !== S.c + ':' + S.pc) { okKey = S.c + ':' + S.pc; okT0 = Date.now(); }
+  const sk = $('okskip'), show = ses.isHost && (me_ || out) && miss.length > 0 && Date.now() - okT0 > RULES.skipSecs * 1000;
+  if (sk) { if (sk.hidden === !!show) sk.hidden = !show; const l = 'Ohne ' + (miss.length === 1 ? miss[0].n : miss.length + ' Spieler') + ' weiter'; if (show && sk.textContent !== l) sk.textContent = l; }
   if (b.nextSibling.textContent !== t) b.nextSibling.textContent = t;
 }
 // Ton und Effekte beim Wechsel der Phase

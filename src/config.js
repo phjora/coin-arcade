@@ -22,12 +22,16 @@ export const RULES = {
   spamSecs: 10, // Spammen: so lange wird gedrückt
   // Imposter: Gewinnt der Erste die gemeinsame Runde, darf der Letzte einmal pro Partie dessen Spielwahl überschreiben
   imposter: true,
-  // Anzeigen, die stehen bleiben, bis alle auf „Weiter“ getippt haben (spätestens nach so vielen Sekunden):
+  // Anzeigen, die stehen bleiben, bis ALLE auf „Weiter“ getippt haben. Es gibt keine Zeitgrenze. Fehlt nach skipSecs Sekunden noch jemand
+  // (Handy weg, Akku leer), kann der Spielleiter ohne ihn weitermachen.
   // bint = Einsätze, reveal = Auflösung, tres = Wurfergebnis, gres = Ergebnis der gemeinsamen Runde, scores = Zwischenstand
-  hold: { bint: 25, reveal: 9, tres: 9, gres: 30, scores: 40, pres: 15, cres: 10, dres: 15 },
+  hold: { bint: 1, reveal: 1, tres: 1, gres: 1, scores: 1, pres: 1, cres: 1, dres: 1 }, skipSecs: 20,
   // Schwierigkeit der Fragen (1 leicht, 2 mittel, 3 schwer) nach Coins im Verhältnis zu den Startcoins:
   // unter dem ersten Wert leicht, ab dem zweiten schwer, dazwischen mittel. In der gemeinsamen Runde zählt der Durchschnitt aller.
   levels: [1, 1.5],
+  // Der Durchschnitt bleibt fast immer bei den Startcoins. Damit nicht nur die leichten Aufgaben kommen, wird gemischt: Chance auf leicht,
+  // mittel, schwer, je nachdem, wie viele Coins die Gruppe im Schnitt hat.
+  groupMix: [[0.5, 0.35, 0.15], [0.25, 0.45, 0.3], [0.1, 0.4, 0.5]],
   // Gemeinsame Runde: Alle Einsätze liegen im Topf. Wer die Aufgabe gewinnt, wirft um den ganzen Topf, sein halber Einsatz ist ihm sicher.
   // Auch wer richtig lag, aber nicht gewonnen hat, bekommt den halben Einsatz zurück. Was als richtig gilt:
   // Schätzen und Blitzzählen höchstens 10 % daneben (bei Jahreszahlen höchstens 10 Jahre), Karte höchstens so viele Kilometer, Stoppuhr höchstens so viele Millisekunden.

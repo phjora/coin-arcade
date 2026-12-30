@@ -1,7 +1,7 @@
 // Suchbild: Ein Wimmelbild aus vielen Skizzen, genau eine davon ist das gesuchte Ding.
 // Das Bild entsteht auf jedem Handy aus derselben Angabe { seed, t }, damit alle dasselbe sehen
 // und der Spielleiter einen Treffer nachprüfen kann.
-import { OBJ, EXTRA, drawObj } from './sketch.js?v=261230-1512';
+import { OBJ, EXTRA, drawObj } from './sketch.js?v=261230-1554';
 
 export const FW = 360, FH = 480;
 const COLS = 8, ROWS = 11, CW = FW / COLS, CH = FH / ROWS; // 88 Zeichnungen, absichtlich eng und durcheinander
@@ -13,7 +13,7 @@ const FIG = {
 };
 const FIGS = ['mensch', 'kind', 'daumenhoch', 'daumenrunter', 'winken', 'zeigen', 'stopp', 'schulter', 'jubel', 'facepalm', 'kellner', 'handy'];
 // Mensch und Schulkind sehen sich als Strichfigur zu ähnlich, die werden nie gesucht
-const THINGS = Object.keys(OBJ).filter(k => k !== 'mensch' && k !== 'kind');
+const THINGS = Object.keys(OBJ).filter(k => k !== 'mensch' && k !== 'kind' && k !== 'nowitzki' && OBJ[k].d); // nur Skizzen: bunte Emojis fielen sofort auf
 export const FIND_TARGETS = THINGS.concat(Object.keys(FIG));
 export const findName = id => (OBJ[id] ? OBJ[id].akk : FIG[id]) || '';
 

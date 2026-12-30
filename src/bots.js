@@ -1,10 +1,10 @@
 // Bots: Mitspieler, die das Handy des Spielleiters steuert. Sie halten sich an dieselben Regeln und schicken dieselben Aktionen
 // wie ein Handy (act), nur mit etwas Bedenkzeit. Würfe laufen als echte Würfe im Minispiel (throwBot), damit alle sie sehen.
 // Sprechen können sie nicht: Bei Ansage und Wortkette zählen nur Menschen, auch beim Abstimmen.
-import { RULES } from './config.js?v=261230-1512';
-import { rank, suit } from './poker.js?v=261230-1512';
-import { findLayout, findTarget } from './find.js?v=261230-1512';
-import { SZENEN } from '../data/szenen.js?v=261230-1512';
+import { RULES } from './config.js?v=261230-1554';
+import { rank, suit } from './poker.js?v=261230-1554';
+import { findLayout, findTarget } from './find.js?v=261230-1554';
+import { SZENEN } from '../data/szenen.js?v=261230-1554';
 
 export const BOT_NAMES = ['Bot Ada', 'Bot Kurt', 'Bot Ida', 'Bot Rolf', 'Bot Pia', 'Bot Uli', 'Bot Evi', 'Bot Olaf', 'Bot Mia'];
 const R = Math.random, rnd = (a, b) => a + R() * (b - a), ri = (a, b) => Math.floor(rnd(a, b + 1)), pick = a => a[Math.floor(R() * a.length)];

@@ -1,8 +1,8 @@
 // Angeln: ein Reaktionsspiel. Der Schwimmer zuckt ein paar Mal zur Täuschung, dann taucht er ganz ab: Jetzt tippen.
 // Wer schnell ist, zieht einen dicken Fisch heraus, wer langsamer ist, einen kleinen. Zu früh oder zu spät ist der Fisch weg.
-import { clamp } from '../util.js?v=261230-1512';
-import { sfx, buzz } from '../audio.js?v=261230-1512';
-import { cx, pdisc, pell, parc, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1512';
+import { clamp } from '../util.js?v=261230-1554';
+import { sfx, buzz } from '../audio.js?v=261230-1554';
+import { cx, pdisc, pell, parc, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1554';
 
 const FX = 44, WY = 84, TIPX = 74, TIPY = 40; // Schwimmer, Wasserlinie an seiner Stelle, Spitze der Rute
 let emit = () => {};

@@ -1,8 +1,8 @@
 // Dosenwerfen: Sechs Dosen stehen als Pyramide auf dem Brett. Wischen nach oben: Das Tempo bestimmt die Höhe, die Richtung die Seite.
 // Der Ball reißt mit, was er berührt. Was darauf stand, verliert den Halt und fällt hinterher. Unten in der Mitte räumt alles ab.
-import { clamp } from '../util.js?v=261230-1512';
-import { sfx, buzz } from '../audio.js?v=261230-1512';
-import { cx, pdisc, pell, pdots, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261230-1512';
+import { clamp } from '../util.js?v=261230-1554';
+import { sfx, buzz } from '../audio.js?v=261230-1554';
+import { cx, pdisc, pell, pdots, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261230-1554';
 
 const HX = 50, HY = 132, R0 = 8.5, R1 = 6, DUR = 0.4;   // Ball: Startpunkt, Größe in der Hand und am Brett, Flugzeit
 const SY = 94, CW = 12.4, CH = 16, GAP = 13.2, FLOOR = 126; // Brett, Dosenmaße, Abstand, Boden vor der Bude

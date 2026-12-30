@@ -38,6 +38,85 @@ export const OBJ = {
   fernsehturm: { n: 'Berliner Fernsehturm', akk: 'den Berliner Fernsehturm', h: 368, w: 0.2, d: [[[-0.14, 0], [-0.06, 0.55]], [[0.14, 0], [0.06, 0.55]], { c: [0, 0.6, 0.055] }, [[-0.03, 0.655], [0, 1], [0.03, 0.655]], [[-0.05, 0.8], [0.05, 0.8]], [[-0.5, 0], [0.5, 0]]] },
   empire: { n: 'Empire State Building', akk: 'das Empire State Building', h: 443, w: 0.3, d: [[[-0.5, 0], [-0.5, 0.2], [-0.36, 0.2], [-0.36, 0.62], [-0.22, 0.62], [-0.22, 0.76], [-0.1, 0.76], [-0.06, 0.84], [0, 1], [0.06, 0.84], [0.1, 0.76], [0.22, 0.76], [0.22, 0.62], [0.36, 0.62], [0.36, 0.2], [0.5, 0.2], [0.5, 0], [-0.5, 0]], [[-0.12, 0.2], [-0.12, 0.6]], [[0.12, 0.2], [0.12, 0.6]], [[0, 0.05], [0, 0.7]]] },
 };
+// Dritte Ladung. Emojis als Bild: e = Emoji, h = echte Höhe in Metern (so, wie das Bild steht). Die Breite misst drawObj selbst aus.
+// Nur Dinge, bei denen „Höhe“ eindeutig ist, und nur Emojis, die auch ältere Handys kennen.
+const emo = (id, e, h, akk, n) => { OBJ[id] = { n: n || akk.replace(/^(den|die|das|eine[nr]?) /, ''), akk, h, w: 1, e }; };
+[['wuerfel', '🎲', 0.016, 'den Spielwürfel'], ['erdbeere', '🍓', 0.04, 'die Erdbeere'], ['kastanie', '🌰', 0.03, 'die Kastanie'], ['bauer', '♟️', 0.05, 'die Schachfigur (Bauer)'],
+  ['batterie', '🔋', 0.05, 'die AA-Batterie'], ['ei', '🥚', 0.057, 'das Hühnerei'], ['poolkugel', '🎱', 0.057, 'die Billardkugel'], ['tomate', '🍅', 0.06, 'die Tomate'], ['tennisball', '🎾', 0.067, 'den Tennisball'],
+  ['baseball', '⚾', 0.074, 'den Baseball'], ['orange', '🍊', 0.08, 'die Orange'], ['apfel', '🍎', 0.085, 'den Apfel'], ['birne', '🍐', 0.1, 'die Birne'], ['muffin', '🧁', 0.08, 'den Cupcake'], ['kueken', '🐤', 0.09, 'das Küken'],
+  ['klopapier', '🧻', 0.1, 'die Rolle Klopapier'], ['gluehbirne', '💡', 0.11, 'die Glühbirne'], ['wecker', '⏰', 0.12, 'den Wecker'], ['dose', '🥫', 0.11, 'die Konservendose'], ['pilz', '🍄', 0.15, 'den Fliegenpilz'],
+  ['smartphone', '📱', 0.15, 'das Smartphone'], ['eis', '🍦', 0.17, 'das Softeis in der Waffel'], ['mass', '🍺', 0.2, 'den Maßkrug'], ['volleyball', '🏐', 0.21, 'den Volleyball'], ['fussball', '⚽', 0.22, 'den Fußball'],
+  ['weinglas', '🍷', 0.21, 'das Weinglas'], ['basketball', '🏀', 0.24, 'den Basketball'], ['eichhorn', '🐿️', 0.22, 'das Eichhörnchen (sitzend)'], ['kuerbis', '🎃', 0.3, 'den Halloween-Kürbis'], ['ananas', '🍍', 0.3, 'die Ananas'],
+  ['teddy', '🧸', 0.35, 'den Teddybären', 'Teddybär'], ['sekt', '🍾', 0.32, 'die Sektflasche'], ['katze', '🐈', 0.35, 'die Hauskatze'], ['ranzen', '🎒', 0.42, 'den Schulranzen'], ['tulpe', '🌷', 0.4, 'die Tulpe'],
+  ['hahn', '🐓', 0.5, 'den Hahn'], ['loescher', '🧯', 0.5, 'den Feuerlöscher'], ['rose', '🌹', 0.6, 'die langstielige Rose'], ['uhu', '🦉', 0.65, 'den Uhu'], ['koffer', '🧳', 0.7, 'den Reisekoffer'],
+  ['klo', '🚽', 0.8, 'die Toilette mit Spülkasten'], ['schwein', '🐖', 0.9, 'das Hausschwein'], ['schaf', '🐑', 0.95, 'das Schaf'], ['stuhl', '🪑', 0.9, 'den Küchenstuhl'], ['fass', '🛢️', 0.88, 'das Ölfass'],
+  ['f1', '🏎️', 0.95, 'den Formel-1-Wagen'], ['pute', '🦃', 1, 'den Truthahn'], ['wagen', '🛒', 1, 'den Einkaufswagen'], ['roller', '🛴', 1.05, 'den Tretroller'], ['rad', '🚲', 1.05, 'das Fahrrad'],
+  ['vespa', '🛵', 1.15, 'den Motorroller'], ['motorrad', '🏍️', 1.2, 'das Motorrad'], ['zelt', '⛺', 1.3, 'das Campingzelt'], ['flamingo', '🦩', 1.4, 'den Flamingo'], ['nilpferd', '🦛', 1.5, 'das Nilpferd'],
+  ['auto', '🚗', 1.5, 'das Auto'], ['kaenguru', '🦘', 1.6, 'das Rote Riesenkänguru', 'Rotes Riesenkänguru'], ['kuh', '🐄', 1.5, 'die Kuh'], ['gorilla', '🦍', 1.7, 'den Gorilla'], ['nashorn', '🦏', 1.75, 'das Nashorn'],
+  ['lama', '🦙', 1.7, 'das Lama'], ['schneemann', '⛄', 1.7, 'den Schneemann'], ['taxi', '🚕', 1.65, 'das Taxi'], ['xmas', '🎄', 2, 'den Weihnachtsbaum im Wohnzimmer', 'Weihnachtsbaum'], ['sonnenblume', '🌻', 2, 'die Sonnenblume'],
+  ['zapfsaeule', '⛽', 2, 'die Zapfsäule'], ['kleinbus', '🚐', 2, 'den Kleinbus'], ['kamel', '🐪', 2.2, 'das Dromedar'], ['hirsch', '🦌', 2.2, 'den Hirsch mit Geweih'], ['rtw', '🚑', 2.8, 'den Rettungswagen'], ['traktor', '🚜', 3, 'den Traktor'],
+  ['linienbus', '🚌', 3.1, 'den Linienbus'], ['feuerwehr', '🚒', 3.3, 'das Feuerwehrauto'], ['lkw', '🚚', 3.8, 'den Lkw'], ['heli', '🚁', 3.9, 'den Rettungshubschrauber'], ['moai', '🗿', 4, 'die Steinfigur der Osterinsel', 'Osterinsel-Figur'],
+  ['dampflok', '🚂', 4.5, 'die Dampflok'], ['kaktus', '🌵', 12, 'den Riesenkaktus'], ['langhals', '🦕', 13, 'den Brachiosaurus'], ['palme', '🌴', 22, 'die Kokospalme'], ['fichte', '🌲', 40, 'die Fichte'], ['tokio', '🗼', 333, 'den Tokyo Tower']
+].forEach(a => emo(...a));
+OBJ.kaenguru.n = 'Känguru'; OBJ.kaenguru.akk = 'das Känguru';
+// Noch mehr Skizzen. S = Umriss, links und rechts gleich: Punkte der rechten Seite von unten nach oben. R = Rechteck. L = Linie.
+const S = p => p.concat(p.slice().reverse().map(q => [-q[0], q[1]]), [p[0]]), R = (x0, y0, x1, y1) => [[x0, y0], [x0, y1], [x1, y1], [x1, y0], [x0, y0]], L = (...p) => p, C = (x, y, r) => ({ c: [x, y, r] });
+const rows = (x, ys) => ys.map(y => L([-x, y], [x, y])), skz = (id, n, akk, h, w, d) => { OBJ[id] = { n, akk, h, w, d }; };
+const body = [C(0, 0.92, 0.075), L([0, 0.84], [0, 0.44]), L([0, 0.44], [-0.3, 0]), L([0, 0.44], [0.3, 0])];
+skz('stift', 'Bleistift', 'den Bleistift', 0.18, 0.07, [S([[0.5, 0], [0.5, 0.84], [0, 1]]), L([-0.5, 0.08], [0.5, 0.08]), L([-0.5, 0.84], [0.5, 0.84]), L([-0.17, 0.08], [-0.17, 0.84]), L([0.17, 0.08], [0.17, 0.84])]);
+skz('lego', 'Lego-Figur', 'die Lego-Figur', 0.04, 0.6, [R(-0.32, 0, 0.32, 0.36), L([0, 0], [0, 0.3]), S([[0.36, 0.36], [0.28, 0.7]]), R(-0.18, 0.72, 0.18, 0.94), R(-0.08, 0.94, 0.08, 1), L([0.28, 0.68], [0.5, 0.42]), L([-0.28, 0.68], [-0.5, 0.42]), C(-0.07, 0.85, 0.012), C(0.07, 0.85, 0.012)]);
+skz('bier', 'Bierflasche', 'die Bierflasche', 0.26, 0.24, [S([[0.5, 0], [0.5, 0.55], [0.22, 0.75], [0.2, 1]]), R(-0.5, 0.16, 0.5, 0.42), L([-0.2, 0.93], [0.2, 0.93])]);
+skz('wein', 'Weinflasche', 'die Weinflasche', 0.3, 0.26, [S([[0.5, 0], [0.5, 0.62], [0.18, 0.74], [0.18, 1]]), R(-0.5, 0.14, 0.5, 0.48), L([-0.18, 0.86], [0.18, 0.86])]);
+skz('zwerg', 'Gartenzwerg', 'den Gartenzwerg', 0.35, 0.5, [S([[0.4, 0], [0.42, 0.3], [0.28, 0.5]]), S([[0.3, 0.58], [0, 1]]), L([-0.26, 0.56], [-0.2, 0.36], [0, 0.26], [0.2, 0.36], [0.26, 0.56]), C(0, 0.52, 0.03), L([-0.42, 0.2], [0.42, 0.2])]);
+skz('oscar', 'Oscar-Statue', 'die Oscar-Statue', 0.34, 0.32, [R(-0.45, 0, 0.45, 0.12), S([[0.16, 0.12], [0.2, 0.3], [0.34, 0.68], [0.3, 0.78], [0.1, 0.82]]), C(0, 0.92, 0.08), L([0, 0.16], [0, 0.6])]);
+skz('wmpokal', 'WM-Pokal', 'den WM-Pokal im Fußball', 0.37, 0.36, [S([[0.36, 0], [0.34, 0.14], [0.2, 0.3], [0.24, 0.5], [0.44, 0.7]]), C(0, 0.83, 0.17), L([-0.36, 0.07], [0.36, 0.07])]);
+skz('henkelpott', 'Champions-League-Pokal', 'den Champions-League-Pokal', 0.74, 0.62, [S([[0.2, 0], [0.16, 0.1], [0.1, 0.16], [0.26, 0.4], [0.3, 0.9], [0.34, 1]]), L([0.3, 0.9], [0.5, 0.86], [0.46, 0.5], [0.24, 0.38]), L([-0.3, 0.9], [-0.5, 0.86], [-0.46, 0.5], [-0.24, 0.38])]);
+skz('huetchen', 'Verkehrshütchen', 'das Verkehrshütchen', 0.5, 0.7, [R(-0.5, 0, 0.5, 0.07), S([[0.36, 0.07], [0.06, 1]]), ...[[0.27, 0.36], [0.2, 0.56]].map(q => L([-q[0], q[1]], [q[0], q[1]]))]);
+skz('waschmaschine', 'Waschmaschine', 'die Waschmaschine', 0.85, 0.7, [R(-0.5, 0, 0.5, 1), L([-0.5, 0.82], [0.5, 0.82]), C(0, 0.42, 0.27), C(0, 0.42, 0.2), C(0.32, 0.91, 0.04)]);
+skz('tonne', 'Mülltonne', 'die Mülltonne', 1.07, 0.54, [S([[0.36, 0], [0.46, 0.88]]), R(-0.5, 0.88, 0.5, 0.96), C(-0.3, 0.05, 0.05), L([-0.2, 0.2], [-0.24, 0.78]), L([0.2, 0.2], [0.24, 0.78])]);
+skz('meerjungfrau', 'Kleine Meerjungfrau in Kopenhagen', 'die Kleine Meerjungfrau in Kopenhagen', 1.25, 0.8, [C(0.04, 0.9, 0.09), L([0.04, 0.81], [0, 0.4]), L([0, 0.72], [-0.24, 0.42]), L([0.06, 0.72], [0.22, 0.5], [0.1, 0.36]), L([-0.16, 0.36], [0.2, 0.42], [0.4, 0.3], [0.3, 0.14], [0.5, 0.02]), L([-0.16, 0.36], [0.1, 0.26], [0.3, 0.14]), L([-0.5, 0], [-0.3, 0.3], [0, 0.34])]);
+skz('korbsessel', 'Strandkorb', 'den Strandkorb', 1.6, 0.75, [L([-0.5, 0], [-0.5, 0.86], [-0.36, 1], [0.36, 1], [0.5, 0.86], [0.5, 0], [-0.5, 0]), L([-0.42, 0.44], [0.42, 0.44]), L([-0.42, 0.3], [0.42, 0.3]), L([-0.4, 0.44], [-0.4, 0.84], [0.4, 0.84], [0.4, 0.44]), ...[-0.2, 0, 0.2].map(x => L([x, 0.44], [x, 0.84]))]);
+skz('lampe', 'Stehlampe', 'die Stehlampe', 1.6, 0.3, [L([-0.4, 0], [0.4, 0]), L([0, 0], [0, 0.76]), S([[0.5, 0.76], [0.3, 1]])]);
+skz('kuehlschrank', 'Kühl-Gefrier-Schrank', 'den Kühl-Gefrier-Schrank', 1.85, 0.34, [R(-0.5, 0.02, 0.5, 1), L([-0.5, 0.38], [0.5, 0.38]), L([-0.34, 0.44], [-0.34, 0.66]), L([-0.34, 0.22], [-0.34, 0.34])]);
+skz('nowitzki', 'Dirk Nowitzki', 'Dirk Nowitzki', 2.13, 0.4, [...body, L([0, 0.76], [-0.4, 0.56]), L([0, 0.76], [0.36, 0.66], [0.42, 0.92]), C(0.44, 0.97, 0.05)]);
+skz('dixi', 'Dixi-Klo', 'das Dixi-Klo', 2.3, 0.48, [R(-0.5, 0, 0.5, 0.92), L([-0.5, 0.92], [-0.3, 1], [0.3, 1], [0.5, 0.92]), R(-0.34, 0.04, 0.34, 0.84), C(0.24, 0.44, 0.025), ...[0.72, 0.76].map(y => L([-0.2, y], [0.2, y]))]);
+skz('stoppschild', 'Stoppschild', 'das Stoppschild', 2.8, 0.3, [L([0, 0], [0, 0.72]), L([-0.2, 0.7], [0.2, 0.7], [0.5, 0.79], [0.5, 0.91], [0.2, 1], [-0.2, 1], [-0.5, 0.91], [-0.5, 0.79], [-0.2, 0.7]), R(-0.3, 0.82, 0.3, 0.88)]);
+skz('tor', 'Fußballtor', 'das Fußballtor', 2.44, 3, [L([-0.5, 0], [-0.5, 1], [0.5, 1], [0.5, 0]), ...[-0.3, -0.1, 0.1, 0.3].map(x => L([x, 0], [x, 1])), ...rows(0.5, [0.33, 0.66])]);
+skz('litfass', 'Litfaßsäule', 'die Litfaßsäule', 3.6, 0.42, [R(-0.4, 0, 0.4, 0.84), S([[0.5, 0.84], [0.44, 0.92], [0, 1]]), R(-0.28, 0.2, 0.04, 0.5), R(0.08, 0.3, 0.32, 0.7), R(-0.28, 0.56, 0.02, 0.76)]);
+skz('david', 'David von Michelangelo', 'den David von Michelangelo', 5.17, 0.42, [C(0, 0.92, 0.07), S([[0.12, 0.46], [0.28, 0.78], [0.08, 0.85]]), L([-0.12, 0.46], [-0.16, 0.06]), L([0.12, 0.46], [0.24, 0.24], [0.18, 0.06]), L([-0.28, 0.78], [-0.34, 0.44]), L([0.28, 0.78], [0.42, 0.62], [0.24, 0.8]), R(-0.42, 0, 0.42, 0.06)]);
+skz('stonehenge', 'Steintor in Stonehenge', 'das größte Steintor in Stonehenge', 7.3, 0.8, [R(-0.44, 0, -0.16, 0.8), R(0.16, 0, 0.44, 0.8), R(-0.5, 0.8, 0.5, 1)]);
+skz('laterne', 'Straßenlaterne', 'die Straßenlaterne', 8, 0.28, [L([-0.3, 0], [-0.3, 0.9], [-0.16, 0.98], [0.3, 0.98]), R(0.16, 0.94, 0.5, 0.98), L([-0.44, 0], [-0.16, 0])]);
+skz('parthenon', 'Parthenon in Athen', 'den Parthenon in Athen', 14, 2.2, [L([-0.5, 0], [0.5, 0]), L([-0.5, 0.06], [0.5, 0.06]), ...[-0.44, -0.3, -0.16, 0, 0.16, 0.3, 0.44].map(x => R(x - 0.025, 0.06, x + 0.025, 0.62)), R(-0.5, 0.62, 0.5, 0.74), L([-0.5, 0.74], [0, 1], [0.5, 0.74])]);
+skz('sphinx', 'Große Sphinx von Gizeh', 'die Große Sphinx von Gizeh', 20, 2.4, [L([-0.5, 0], [-0.5, 0.36], [-0.3, 0.5], [0.12, 0.5], [0.14, 0.6], [0.1, 0.92], [0.18, 1], [0.28, 1], [0.34, 0.9], [0.32, 0.6], [0.26, 0.44], [0.26, 0.16], [0.5, 0.16], [0.5, 0], [-0.5, 0]), L([0.24, 0.84], [0.3, 0.84]), L([0.14, 0.7], [0.3, 0.62])]);
+skz('windmuehle', 'Alte Windmühle', 'die alte Windmühle', 25, 0.85, [S([[0.26, 0], [0.16, 0.6], [0, 0.72]]), L([-0.38, 0.28], [0.38, 0.92]), L([-0.38, 0.92], [0.38, 0.28]), R(-0.06, 0, 0.06, 0.16), C(0, 0.6, 0.025), L([-0.42, 0.34], [-0.06, 0.64]), L([0.42, 0.86], [0.06, 0.56])]);
+skz('maibaum', 'Maibaum', 'den Maibaum', 30, 0.2, [L([0, 0], [0, 1]), ...[0.35, 0.5, 0.65].map((y, i) => L([-0.5 + i * 0.1, y], [0.5 - i * 0.1, y])), C(0, 0.84, 0.035), L([-0.3, 0.92], [0, 1], [0.3, 0.92])]);
+skz('leuchtturm', 'Leuchtturm', 'den Leuchtturm', 40, 0.34, [S([[0.44, 0], [0.24, 0.76]]), R(-0.34, 0.76, 0.34, 0.8), R(-0.18, 0.8, 0.18, 0.92), S([[0.24, 0.92], [0, 1]]), ...[[0.38, 0.2], [0.33, 0.4], [0.28, 0.6]].map(q => L([-q[0], q[1]], [q[0], q[1]]))]);
+skz('kolosseum', 'Kolosseum in Rom', 'das Kolosseum in Rom', 48, 2.4, [L([-0.48, 0], [-0.5, 0.72], [-0.1, 0.72], [0, 1], [0.44, 1], [0.48, 0], [-0.48, 0]), ...[0.24, 0.48, 0.72].map(y => L([-0.49, y], [0.47, y])), ...[-0.38, -0.26, -0.14, -0.02, 0.1, 0.22, 0.34].flatMap(x => [0.04, 0.28, 0.52].map(y => L([x - 0.03, y], [x - 0.03, y + 0.1], [x, y + 0.15], [x + 0.03, y + 0.1], [x + 0.03, y])))]);
+skz('triumph', 'Triumphbogen in Paris', 'den Triumphbogen in Paris', 50, 0.9, [L([-0.5, 0], [-0.5, 1], [0.5, 1], [0.5, 0]), L([-0.18, 0], [-0.18, 0.46], [-0.1, 0.56], [0, 0.6], [0.1, 0.56], [0.18, 0.46], [0.18, 0]), ...rows(0.5, [0.7, 0.8, 0.92]), R(-0.42, 0.12, -0.28, 0.4), R(0.28, 0.12, 0.42, 0.4)]);
+skz('hermann', 'Hermannsdenkmal', 'das Hermannsdenkmal', 53, 0.4, [S([[0.5, 0], [0.42, 0.1], [0.3, 0.34], [0.36, 0.42], [0.24, 0.52]]), L([-0.08, 0.52], [0, 0.7], [0.08, 0.52]), L([0, 0.7], [0, 0.82]), C(0, 0.85, 0.025), L([0, 0.79], [0.16, 0.86], [0.18, 1]), L([0, 0.78], [-0.16, 0.66])]);
+skz('shuttle', 'Space Shuttle mit Tank', 'das Space Shuttle mit Tank', 56, 0.42, [S([[0.18, 0.1], [0.18, 0.86], [0, 1]]), S([[0.12, 0.04], [0.12, 0.56], [0, 0.72]]), L([0.12, 0.34], [0.48, 0.1], [0.12, 0.08]), L([-0.12, 0.34], [-0.48, 0.1], [-0.12, 0.08]), R(0.2, 0, 0.32, 0.74), R(-0.32, 0, -0.2, 0.74)]);
+skz('mammutbaum', 'Riesenmammutbaum', 'den größten Riesenmammutbaum', 84, 0.34, [S([[0.2, 0], [0.1, 0.36]]), L([-0.1, 0.34], [-0.4, 0.36], [-0.5, 0.5], [-0.36, 0.56], [-0.44, 0.7], [-0.26, 0.76], [-0.3, 0.88], [0, 1], [0.3, 0.88], [0.24, 0.76], [0.44, 0.7], [0.34, 0.56], [0.5, 0.48], [0.38, 0.36], [0.1, 0.34]), L([0, 0.1], [0, 0.6])]);
+skz('dresden', 'Dresdner Frauenkirche', 'die Dresdner Frauenkirche', 91, 0.6, [R(-0.5, 0, 0.5, 0.36), S([[0.38, 0.36], [0.34, 0.56], [0.2, 0.7], [0.1, 0.74], [0.1, 0.88], [0, 1]]), R(-0.48, 0.36, -0.36, 0.54), R(0.36, 0.36, 0.48, 0.54), L([-0.08, 0], [-0.08, 0.22], [0, 0.28], [0.08, 0.22], [0.08, 0])]);
+skz('atomium', 'Atomium in Brüssel', 'das Atomium in Brüssel', 102, 0.9, [C(0, 0.91, 0.09), C(0, 0.5, 0.09), C(0, 0.12, 0.09), C(-0.38, 0.7, 0.09), C(0.38, 0.7, 0.09), C(-0.38, 0.32, 0.09), C(0.38, 0.32, 0.09), L([0, 0.21], [0, 0.82]), L([-0.3, 0.66], [0.3, 0.36]), L([0.3, 0.66], [-0.3, 0.36]), L([-0.38, 0.41], [-0.38, 0.61]), L([0.38, 0.41], [0.38, 0.61]), L([-0.3, 0.74], [-0.08, 0.87]), L([0.3, 0.74], [0.08, 0.87]), L([-0.3, 0.27], [-0.08, 0.15]), L([0.3, 0.27], [0.08, 0.15])]);
+skz('elphi', 'Elbphilharmonie', 'die Elbphilharmonie', 110, 0.95, [R(-0.5, 0, 0.5, 0.36), L([-0.5, 0.4], [-0.5, 1], [-0.34, 0.82], [-0.14, 0.9], [0.06, 0.74], [0.26, 0.8], [0.5, 0.7], [0.5, 0.4], [-0.5, 0.4]), ...[-0.3, -0.1, 0.1, 0.3].map(x => L([x, 0.42], [x, 0.74])), ...rows(0.44, [0.12, 0.24])]);
+skz('starship', 'Rakete Starship', 'die Rakete Starship', 123, 0.14, [S([[0.36, 0], [0.36, 0.84], [0.2, 0.96], [0, 1]]), L([-0.36, 0.58], [0.36, 0.58]), L([0.36, 0.6], [0.5, 0.62], [0.36, 0.7]), L([-0.36, 0.6], [-0.5, 0.62], [-0.36, 0.7]), L([0.36, 0.84], [0.48, 0.86], [0.28, 0.93]), L([-0.36, 0.84], [-0.48, 0.86], [-0.28, 0.93])]);
+skz('michel', 'Hamburger Michel', 'den Hamburger Michel', 132, 0.4, [R(-0.5, 0, 0.5, 0.26), L([-0.5, 0.26], [-0.2, 0.36]), L([0.5, 0.26], [0.2, 0.36]), R(-0.2, 0, 0.2, 0.62), C(0, 0.52, 0.03), R(-0.14, 0.62, 0.14, 0.74), S([[0.16, 0.74], [0.06, 0.84], [0, 1]])]);
+skz('petersdom', 'Petersdom in Rom', 'den Petersdom in Rom', 136, 1.1, [R(-0.5, 0, 0.5, 0.36), L([-0.16, 0.36], [0, 0.44], [0.16, 0.36]), R(-0.2, 0.44, 0.2, 0.58), S([[0.2, 0.58], [0.16, 0.74], [0.04, 0.86], [0.04, 0.94], [0, 1]]), ...[-0.4, -0.24, -0.1, 0.1, 0.24, 0.4].map(x => L([x, 0], [x, 0.3])), L([-0.5, 0.3], [0.5, 0.3])]);
+skz('washington', 'Washington Monument', 'das Washington Monument', 169, 0.12, [S([[0.5, 0], [0.32, 0.9], [0, 1]]), L([-0.32, 0.9], [0.32, 0.9])]);
+skz('needle', 'Space Needle in Seattle', 'die Space Needle in Seattle', 184, 0.3, [L([-0.34, 0], [-0.08, 0.5], [-0.16, 0.8]), L([0.34, 0], [0.08, 0.5], [0.16, 0.8]), S([[0.16, 0.8], [0.5, 0.84], [0.16, 0.89], [0.04, 0.92], [0, 1]]), L([0, 0], [0, 0.8])]);
+skz('windrad', 'Modernes Windrad', 'das moderne Windrad', 200, 0.62, [S([[0.05, 0], [0.025, 0.62]]), C(0, 0.63, 0.02), L([0, 0.63], [0.03, 0.8], [0, 1], [-0.02, 0.8], [0, 0.63]), L([0, 0.63], [0.26, 0.5], [0.5, 0.44], [0.24, 0.54], [0, 0.63]), L([0, 0.63], [-0.26, 0.5], [-0.5, 0.44], [-0.24, 0.54], [0, 0.63])]);
+skz('goldengate', 'Pfeiler der Golden Gate Bridge', 'den Pfeiler der Golden Gate Bridge', 227, 0.5, [R(-0.22, 0, -0.12, 1), R(0.12, 0, 0.22, 1), ...[0.4, 0.58, 0.76, 0.94].map(y => R(-0.12, y - 0.03, 0.12, y + 0.03)), L([-0.5, 0.29], [0.5, 0.29]), L([-0.5, 0.52], [-0.22, 1]), L([0.5, 0.52], [0.22, 1])]);
+skz('commerz', 'Commerzbank-Turm in Frankfurt', 'den Commerzbank-Turm in Frankfurt', 259, 0.24, [R(-0.4, 0, 0.1, 0.84), R(0.1, 0, 0.44, 0.74), L([-0.2, 0.84], [-0.2, 1]), L([-0.4, 0.84], [-0.3, 0.88], [0, 0.88], [0.1, 0.84]), ...rows(0.36, [0.15, 0.3, 0.45, 0.6])]);
+skz('shard', 'The Shard in London', 'The Shard in London', 310, 0.28, [S([[0.5, 0], [0.05, 1]]), L([-0.16, 0], [-0.04, 0.94]), L([0.2, 0], [0.04, 0.94]), ...[[0.4, 0.22], [0.3, 0.44], [0.2, 0.66]].map(q => L([-q[0], q[1]], [q[0], q[1]]))]);
+skz('chrysler', 'Chrysler Building', 'das Chrysler Building', 319, 0.24, [R(-0.5, 0, 0.5, 0.3), R(-0.32, 0.3, 0.32, 0.7), S([[0.26, 0.7], [0.2, 0.8], [0.08, 0.88], [0, 1]]), L([-0.2, 0.72], [0, 0.8], [0.2, 0.72]), L([-0.14, 0.78], [0, 0.86], [0.14, 0.78]), L([-0.1, 0.3], [-0.1, 0.7]), L([0.1, 0.3], [0.1, 0.7])]);
+skz('taipei', 'Taipei 101', 'den Wolkenkratzer Taipei 101', 508, 0.2, [S([[0.5, 0], [0.34, 0.2], [0.44, 0.28], [0.34, 0.28], [0.44, 0.37], [0.34, 0.37], [0.44, 0.46], [0.34, 0.46], [0.44, 0.55], [0.34, 0.55], [0.44, 0.64], [0.34, 0.64], [0.44, 0.73], [0.24, 0.75], [0.2, 0.85], [0.06, 0.88], [0, 1]])]);
+skz('owtc', 'One World Trade Center', 'das One World Trade Center', 541, 0.18, [S([[0.5, 0], [0.5, 0.08], [0.36, 0.76]]), L([-0.5, 0.08], [0, 0.76], [0.5, 0.08]), L([0, 0.76], [0, 1]), L([-0.14, 0.79], [0.14, 0.79])]);
+skz('cntower', 'CN Tower in Toronto', 'den CN Tower in Toronto', 553, 0.18, [S([[0.5, 0], [0.12, 0.3], [0.08, 0.6]]), S([[0.14, 0.6], [0.4, 0.63], [0.34, 0.67], [0.1, 0.69]]), S([[0.06, 0.69], [0.05, 0.8]]), R(-0.1, 0.8, 0.1, 0.83), L([0, 0.83], [0, 1])]);
+skz('shanghai', 'Shanghai Tower', 'den Shanghai Tower', 632, 0.2, [L([-0.5, 0], [-0.4, 0.4], [-0.28, 0.8], [-0.2, 1], [0.24, 0.94], [0.32, 0.7], [0.44, 0.3], [0.5, 0], [-0.5, 0]), L([-0.1, 0], [0.14, 0.4], [0.06, 0.8], [0.18, 0.95])]);
+skz('sagrada', 'Sagrada Família', 'die Sagrada Família', 172, 0.7, [L([-0.5, 0], [-0.5, 0.3], [0.5, 0.3], [0.5, 0]), ...[[-0.38, 0.66], [-0.2, 0.74], [0.2, 0.74], [0.38, 0.66]].map(q => L([q[0] - 0.07, 0.3], [q[0] - 0.04, q[1] - 0.12], [q[0], q[1]], [q[0] + 0.04, q[1] - 0.12], [q[0] + 0.07, 0.3])), S([[0.12, 0.3], [0.08, 0.8], [0, 0.94]]), L([0, 0.94], [0, 1]), L([-0.05, 0.98], [0.05, 0.98]), L([-0.1, 0], [0, 0.2], [0.1, 0])]);
+skz('zugspitzkreuz', 'Gipfelkreuz auf der Zugspitze', 'das Gipfelkreuz auf der Zugspitze', 4.9, 0.6, [R(-0.05, 0.1, 0.05, 1), R(-0.42, 0.6, 0.42, 0.68), L([-0.5, 0], [-0.2, 0.1], [0, 0.14], [0.2, 0.08], [0.5, 0]), L([-0.24, 0.64], [0, 0.84], [0.24, 0.64])]);
+skz('ampel', 'Fußgängerampel', 'die Fußgängerampel', 3.2, 0.2, [L([-0.3, 0], [-0.3, 1]), R(-0.2, 0.66, 0.4, 0.98), C(0.1, 0.9, 0.05), C(0.1, 0.75, 0.05), R(-0.44, 0.32, -0.16, 0.4)]);
+skz('parkuhr', 'Parkuhr', 'die Parkuhr', 1.5, 0.2, [L([0, 0], [0, 0.66]), S([[0.3, 0.66], [0.5, 0.74], [0.5, 0.88], [0.3, 0.98], [0, 1]]), R(-0.26, 0.82, 0.26, 0.91), L([0, 0.72], [0, 0.78])]);
 // Figuren nur für die Sprechblasen-Runde (nicht im Größenvergleich): Strichmenschen mit Handzeichen und ein paar Zeichen
 export const EXTRA = {
   daumenhoch: { h: 1.81, w: 0.42, d: [{ c: [0, 0.9, 0.09] }, [[0, 0.81], [0, 0.42]], [[0, 0.42], [-0.3, 0]], [[0, 0.42], [0.3, 0]], [[0, 0.72], [-0.35, 0.52]], [[0, 0.72], [0.45, 0.66], [0.62, 0.84]], { c: [0.64, 0.88, 0.04] }, [[0.64, 0.92], [0.64, 1.02]]] },
@@ -54,22 +133,38 @@ export const EXTRA = {
   haken: { h: 1.2, w: 2.2, d: [[[-0.5, 0.6], [-0.42, 0.25], [-0.25, 0.1], [-0.05, 0.14], [0.5, 0.95], [-0.08, 0.5], [-0.28, 0.42], [-0.4, 0.5], [-0.5, 0.6]]] },
   streifen: { h: 1.3, w: 1.5, d: [[[-0.5, 0], [-0.3, 0.38], [-0.12, 0.38], [-0.32, 0], [-0.5, 0]], [[-0.18, 0], [0.08, 0.66], [0.26, 0.66], [0, 0], [-0.18, 0]], [[0.14, 0], [0.42, 0.95], [0.6, 0.95], [0.32, 0], [0.14, 0]]] }
 };
-// Schlanke Objekte lassen sich groß ziehen, ohne aus dem Bild zu laufen
-const SLIM = Object.keys(OBJ).filter(k => OBJ[k].w <= 0.9);
-// Zufälliges Paar: a steht fest, b wird gezogen. Das echte Verhältnis b zu a liegt zwischen 0,3 und 2,8.
-// Die zuletzt gezeigten Dinge werden gemieden, damit nicht zweimal hintereinander dasselbe kommt.
-let recent = [];
-export function sizePair() {
-  const all = [];
-  for (const a of Object.keys(OBJ)) for (const b of SLIM) { const r = OBJ[b].h / OBJ[a].h; if (a !== b && r >= 0.3 && r <= 2.8 && Math.abs(Math.log(r)) > 0.1) all.push({ a, b, r }); }
-  const fresh = all.filter(z => !recent.includes(z.a) && !recent.includes(z.b)), pool = fresh.length ? fresh : all;
-  const z = pool[Math.floor(Math.random() * pool.length)];
-  recent.push(z.a, z.b); recent = recent.slice(-12);
-  return z;
+// Größenvergleich: Bildmaße. SZ.a = Höhe des festen Objekts, SZ.max = höchste Höhe, die man ziehen kann, SZ.wb = Platz in der Breite.
+export const SZ = { a: 90, max: 205, wa: 160, wb: 172 };
+export const sizeMax = b => Math.min(SZ.max, SZ.wb / OBJ[b].w);
+// Breite im Verhältnis zur Höhe bei den breiten Emojis. Fest hinterlegt, damit alle Handys mit denselben Maßen rechnen.
+Object.entries({ kueken: 1.2, schwein: 1.6, schaf: 1.1, f1: 1.85, rad: 1.6, motorrad: 1.6, zelt: 1.15, nilpferd: 1.9, auto: 1.35, kaenguru: 1.25, kuh: 1.3, nashorn: 1.4, taxi: 1.3, kleinbus: 1.3, kamel: 1.3, rtw: 1.2, traktor: 1.2, linienbus: 1.2, feuerwehr: 1.2, lkw: 1.3, heli: 1.3 }).forEach(([k, w]) => { OBJ[k].w = w; });
+// Zufälliges Paar: a steht fest, b wird gezogen. Das echte Verhältnis b zu a liegt zwischen 0,4 und gut 2, damit nichts winzig wird.
+// Welche Dinge schon dran waren, merkt sich das Handy über Partien hinweg: Erst wenn fast alle durch sind, kommt etwas wieder.
+let recent = null;
+export function sizePair(mem) {
+  const ids = Object.keys(OBJ), pick = l => l[Math.floor(Math.random() * l.length)];
+  if (!recent) { try { recent = JSON.parse((mem && mem('co-szseen')) || '[]'); } catch (e) {} if (!Array.isArray(recent)) recent = []; }
+  const fits = (a, b) => { const r = OBJ[b].h / OBJ[a].h; return a !== b && r >= 0.4 && r * SZ.a <= 0.9 * sizeMax(b) && Math.abs(Math.log(r)) > 0.1 && SZ.a * OBJ[a].w <= SZ.wa; };
+  const tries = no => { const free = ids.filter(k => !no.includes(k)).sort(() => Math.random() - 0.5); for (const b of free) { const as = free.filter(a => fits(a, b)); if (as.length) return { a: pick(as), b }; } return null; };
+  let z = null; for (let n = Math.floor(ids.length * 0.7); !z; n = Math.floor(n / 2)) z = tries(n ? recent.slice(-n) : []);
+  recent.push(z.a, z.b); recent = recent.slice(-ids.length); if (mem) mem('co-szseen', JSON.stringify(recent));
+  return { a: z.a, b: z.b, r: OBJ[z.b].h / OBJ[z.a].h };
+}
+// Emoji einmal groß zeichnen und den leeren Rand abschneiden, damit die Höhe im Bild wirklich die Höhe des Dings ist
+const cut = {};
+function emoImg(e) {
+  if (cut[e]) return cut[e];
+  const N = 220, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true });
+  g.font = '150px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, N / 2, N / 2 + 8);
+  const d = g.getImageData(0, 0, N, N).data; let x0 = N, x1 = 0, y0 = N, y1 = 0;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[(y * N + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) { x0 = y0 = 0; x1 = y1 = N - 1; }
+  return cut[e] = { c, x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 // Zeichnet ein Objekt: Fußpunkt unten Mitte bei (x, base), Höhe hpx. Jeder Strich doppelt und leicht verwackelt.
 export function drawObj(g, id, x, base, hpx, color, lw) {
   const o = OBJ[id] || EXTRA[id]; if (!o) return;
+  if (o.e) { const m = emoImg(o.e), w = hpx * m.w / m.h; g.drawImage(m.c, m.x, m.y, m.w, m.h, x - w / 2, base - hpx, w, hpx); return; }
   let seed = id.length * 7919 + Math.round(o.h * 13);
   const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 - 0.5; };
   const W = o.w * hpx, jit = Math.min(1.6, 0.6 + hpx * 0.006);

@@ -1,8 +1,8 @@
 // Darts. Wischen nach oben: Das Tempo bestimmt die Höhe, die Richtung die Seite. Die Scheibe hängt still. Der türkise Punkt
 // in der Mitte ist umso größer, je weniger Coins der Werfer hat (coins), und wird mit jeder Stufe etwas kleiner.
-import { clamp } from '../util.js?v=261230-1512';
-import { sfx, buzz } from '../audio.js?v=261230-1512';
-import { cx, pdots, fx, pop, burst, drawHint, pell, DT, DISP } from '../stage.js?v=261230-1512';
+import { clamp } from '../util.js?v=261230-1554';
+import { sfx, buzz } from '../audio.js?v=261230-1554';
+import { cx, pdots, fx, pop, burst, drawHint, pell, DT, DISP } from '../stage.js?v=261230-1554';
 
 const CX = 50, CY = 42, RB = 27, HX = 50, HY = 132, DUR = 0.42;
 

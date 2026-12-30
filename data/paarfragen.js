@@ -69,3 +69,51 @@ export const PAARFRAGEN = [
   { f: 'Wie schläft {X}?', o: ['Auf dem Rücken', 'Auf der Seite', 'Auf dem Bauch'] },
   { f: 'Was macht {X} mit alten Sachen?', o: ['Wegwerfen', 'Aufheben', 'Verkaufen'] }
 ];
+const pf = t => t.split('\n').filter(Boolean).forEach(l => { const [f, o] = l.split('? '); PAARFRAGEN.push({ f: f + '?', o: o.split('|') }); });
+pf(`Wohin geht {X} beim ersten Date? Essen gehen|Spazieren|Kino
+Was macht {X} an Silvester? Große Party|Raclette zu Hause|Früh schlafen
+Was findet man immer in der Tasche von {X}? Kaugummi|Alte Kassenzettel|Ladekabel
+Was wäre {X} im Zoo? Affe|Löwe|Faultier
+Was tut {X} bei einem Stromausfall? Kerzen suchen|Schlafen gehen|Sich beschweren
+Welches Essen könnte {X} jeden Tag essen? Nudeln|Pizza|Sushi
+Was macht {X} zuerst im Hotelzimmer? Aufs Bett springen|Minibar prüfen|WLAN suchen
+Wie tanzt {X}? Mit vollem Einsatz|Nur mit dem Kopf|Gar nicht
+Was würde {X} nie teilen? Pommes|Netflix-Passwort|Geheimnisse
+Wie ist das Zimmer von {X}? Blitzblank|Kreatives Chaos|Wäschestuhl des Grauens
+Womit könnte man {X} bestechen? Schokolade|Geld|Lob
+Was ist {X} am Steuer? Rennfahrer|Sonntagsfahrer|Lieber Beifahrer
+Was vergisst {X} am ehesten? Geburtstage|Schlüssel|Namen
+Was macht {X} bei einem peinlichen Moment? Lachen|Rot werden|Flüchten
+Welchen Sport würde {X} bei Olympia machen? Curling|Sprint|Turmspringen
+Was wünscht sich {X} zum Geburtstag? Überraschungsparty|Ruhe|Geld
+Was bestellt {X} im Freibad? Pommes|Eis|Currywurst
+Wo sitzt {X} in der Schule? Erste Reihe|Mitte|Letzte Reihe
+Was wäre das Lieblingsfach von {X}? Sport|Mathe|Pause
+Wie viele Tabs hat {X} offen? Unter fünf|Zehn bis zwanzig|Man zählt nicht mehr
+Was macht {X} bei einem Film mit traurigem Ende? Weinen|Einschlafen|Kritisieren
+Wie kauft {X} ein? Mit Liste|Nach Lust|Hungrig, also zu viel
+Was sagt {X} am häufigsten? Fünf Minuten noch|Kein Problem|Ich hab Hunger
+Welches Jahrzehnt passt zu {X}? 70er|80er|90er
+Was tut {X} bei Schnupfen? Weitermachen|Testament schreiben|Tee trinken
+Was würde {X} bei „Wer wird Millionär“ machen? Früh aussteigen|Alles riskieren|Telefonjoker verbraten
+Welche Pizza bestellt {X}? Margherita|Salami|Hawaii
+Was wäre {X} auf einem Piratenschiff? Kapitän|Koch|Seekrank
+Wie wacht {X} auf? Fröhlich|Brummig|Gar nicht
+Welches Verkehrsmittel wäre {X}? Sportwagen|Fahrrad|Traktor
+Was macht {X} auf einer langen Zugfahrt? Schlafen|Serie schauen|Fremde vollquatschen
+Was würde {X} als Erstes verbieten? Montage|Rosenkohl|Wecker
+Wie reagiert {X} aufs Verlieren? Mit Humor|Revanche fordern|Brett umwerfen
+Was isst {X} nachts? Käse|Süßes|Reste von gestern
+Welches Kostüm trägt {X}? Pirat|Superheld|Ich geh als ich
+Was wäre der Superheldenname von {X}? Captain Hunger|Doktor Chaos|Schlafmaske
+Was macht {X} am Strand? Braten in der Sonne|Beachvolleyball|Burg bauen
+Wie lange braucht {X} im Bad? Fünf Minuten|Halbe Stunde|Nehmt euch was vor
+Was hebt {X} ewig auf? Kartons|Konzertkarten|Kabel
+Wer gewinnt gegen {X} im Armdrücken? Alle|Nur die Starken|Niemand
+Was wäre {X} in einer WG? Putzplan-Chef|Kühlschrank-Plünderer|Nie da
+Wie trinkt {X} Tee? Mit Zucker|Pur|Nur wenn krank
+Welche Schlagzeile passt zu {X}? Verschlafen|Weltrekord|Vermisst im Möbelhaus
+Was macht {X} im Fahrstuhl mit Fremden? Smalltalk|Handy anstarren|Treppe nehmen
+Was wählt {X} beim Eisdielen-Besuch? Becher mit Sahne|Kugel in der Waffel|Kaffee
+Worüber kann {X} stundenlang reden? Sport|Essen|Andere Leute
+Was wäre die perfekte Belohnung für {X}? Nickerchen|Essen|Applaus`);

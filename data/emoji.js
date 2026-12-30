@@ -109,7 +109,7 @@ export const EMOJI = [
   { e: '💨🏰', f: WORT, a: ['Luftschloss', 'Windmühle', 'Burgruine', 'Sandburg'], r: 0, s: 2 },
   { e: '🐑☁️', f: WORT, a: ['Schäfchenwolke', 'Zuckerwatte', 'Wollknäuel', 'Schafskälte'], r: 0, s: 2 },
   { e: '🦟➡️🐘', f: REDE, a: ['Aus einer Mücke einen Elefanten machen', 'Wie ein Elefant im Porzellanladen', 'Ein Gedächtnis wie ein Elefant', 'Zwei Fliegen mit einer Klappe schlagen'], r: 0, s: 2 },
-  { e: '🪰🪰👏', f: REDE, a: ['Zwei Fliegen mit einer Klappe schlagen', 'Keiner Fliege etwas zuleide tun', 'Aus einer Mücke einen Elefanten machen', 'In der Not frisst der Teufel Fliegen'], r: 0, s: 2 },
+  { e: '🦟🦟👏', f: REDE, a: ['Zwei Fliegen mit einer Klappe schlagen', 'Keiner Fliege etwas zuleide tun', 'Aus einer Mücke einen Elefanten machen', 'In der Not frisst der Teufel Fliegen'], r: 0, s: 2 },
   { e: '🐷🍀', f: REDE, a: ['Schwein haben', 'Die Sau rauslassen', 'Perlen vor die Säue werfen', 'Glück im Unglück'], r: 0, s: 2 },
   { e: '🐱👜💶', f: REDE, a: ['Die Katze im Sack kaufen', 'Die Katze aus dem Sack lassen', 'Für die Katz sein', 'Geld wie Heu haben'], r: 0, s: 2 },
   { e: '👅💥', f: WORT, a: ['Zungenbrecher', 'Zungenkuss', 'Mundgeruch', 'Knallbonbon'], r: 0, s: 2 },
@@ -130,3 +130,19 @@ export const EMOJI = [
   { e: '🪑🪑⬇️🧍', f: REDE, a: ['Zwischen zwei Stühlen sitzen', 'Jemandem den Stuhl vor die Tür setzen', 'Auf dem Schlauch stehen', 'Am eigenen Ast sägen'], r: 0, s: 3 },
   { e: '🪚🌳🧍', f: REDE, a: ['Am eigenen Ast sägen', 'Auf dem Holzweg sein', 'Dicke Bretter bohren', 'Wo gehobelt wird, fallen Späne'], r: 0, s: 3 }
 ];
+const em = (f, s, l) => l.forEach(t => { const [e, a] = t.split(' = '); EMOJI.push({ e, f, a: a.split('|'), r: 0, s }); });
+em(FILM, 1, [,
+  ]);
+em(FILM, 2, ['🏃🍫🪑 = Forrest Gump|Rain Man|Cast Away|Rocky', ,
+  ]);
+em(FILM, 3, ['🍸🔫🕴️ = James Bond|Mission: Impossible|Kingsman|John Wick', '🎭💥🏛️ = V wie Vendetta|Joker|Das Phantom der Oper|Watchmen']);
+em(WORT, 1, ['🐻🍬 = Gummibärchen|Bärenhunger|Honigbär|Eisbär', '🔥🚒 = Feuerwehr|Lagerfeuer|Notarzt|Feuerzeug', '👁️🩺 = Augenarzt|Zahnarzt|Tierarzt|Blickkontakt', '💡🏠 = Leuchtturm|Glühbirne|Hausnummer|Stehlampe']);
+em(WORT, 2, ['🍞🕐 = Brotzeit|Backstube|Mittagspause|Toaster', '🐴🦶 = Pferdefuß|Hufeisen|Reitstiefel|Pferdestärke', '👑🍪 = Prinzenrolle|Königskuchen|Kekskrümel|Kaiserschmarrn', '👑🥞 = Kaiserschmarrn|Königskuchen|Pfannkuchen|Prinzenrolle', '🐱🎶 = Katzenmusik|Kuhglocke|Vogelgezwitscher|Hundeblick', '🎢🎡 = Freizeitpark|Spielplatz|Riesenrad|Zirkus']);
+em(REDE, 2, ['🔨📍👤 = Den Nagel auf den Kopf treffen|Unter dem Hammer sein|Nägel mit Köpfen machen|Kopf hoch', ]);
+em(REDE, 1, ['❤️👖 = Das Herz rutscht in die Hose|Ein Herz und eine Seele|Die Hosen anhaben|Sich ein Herz fassen', '🦋🦋❤️ = Schmetterlinge im Bauch|Ein Loch im Bauch|Aus dem Bauch heraus|Flatterhaft sein', '🐸🗣️ = Einen Frosch im Hals haben|Sei kein Frosch|Kröten schlucken|Große Klappe haben']);
+em(FILM, 1, ['🚗🗣️⚡95 = Cars|Herbie|Fast & Furious|Knight Rider', '🐘👂🎪 = Dumbo|Madagascar|Horton hört ein Hu!|Das Dschungelbuch', '🦌🌲👶 = Bambi|Der Fuchs und der Hund|Frozen|Das Dschungelbuch', '👹🧅👸🐴 = Shrek|Die Schöne und das Biest|Hulk|Der Grinch', '🐻🍯🐷 = Winnie Puuh|Paddington|Bärenbrüder|Ein Schweinchen namens Babe', '🦁🦓🦒🐧 = Madagascar|Der König der Löwen|Zoomania|Tarzan', '🌹👸🐻 = Die Schöne und das Biest|Cinderella|Merida|Dornröschen', '🍌👓💛 = Minions|Curious George|Die Simpsons|Madagascar', '😀😡😢🤢 = Alles steht Kopf|Emoji – Der Film|Inside Man|Die Unglaublichen']);
+em(FILM, 2, ['👻🎃🔪📞 = Scream|Halloween|Poltergeist|Es', '🎈🤡🌧️ = Es|Joker|Dumbo|Oben', '👦🐺🐻🌴 = Das Dschungelbuch|Tarzan|Madagascar|Balto', '👗👠😈 = Der Teufel trägt Prada|Pretty Woman|Sex and the City|Cruella', '🦖🌃🏙️🔥 = Godzilla|Jurassic Park|King Kong|Cloverfield', '🧟‍♂️⚡🧪 = Frankenstein|World War Z|I Am Legend|Dracula', '✈️🕶️🏍️ = Top Gun|Easy Rider|Airforce One|Mission: Impossible', '🤖🔴👁️🔫 = Terminator|I, Robot|Transformers|RoboCop', '💀🎸🌼🇲🇽 = Coco|Corpse Bride|Encanto|Nightmare Before Christmas', '🗿🤠🐍 = Indiana Jones|Die Mumie|Tomb Raider|Uncharted']);
+em(FILM, 3, ['🐦🐦🏫😱 = Die Vögel|Psycho|Rio|Birdman', '🚿🔪🏨👵 = Psycho|Shining|Hostel|Misery', ]);
+em(WORT, 1, ['🔥🧯 = Feuerlöscher|Feuerwehr|Feuerzeug|Brandmal', '🐝🏠 = Bienenstock|Vogelhaus|Hundehütte|Ameisenhaufen', '🐦🏠 = Vogelhaus|Bienenstock|Hühnerstall|Hundehütte', '⚽🥅 = Fußballtor|Handball|Eckfahne|Torwart', '🌳🏠 = Baumhaus|Gartenzaun|Waldrand|Blockhütte', '👶🍼 = Babyflasche|Kindergarten|Muttermilch|Kinderwagen', '🎂🕯️ = Geburtstagskuchen|Kerzenständer|Weihnachtsbaum|Tortenguss', '🚲🏁 = Radrennen|Fahrradhelm|Rennauto|Zielflagge', '🐟🥢 = Fischstäbchen|Sushi|Essstäbchen|Angelrute', '🌧️🧥 = Regenjacke|Regenschirm|Wintermantel|Gummistiefel']);
+em(WORT, 2, ['🐻💤 = Winterschlaf|Bärenhunger|Bettbär|Schlafmütze', '🧊👑 = Eiskönigin|Schneekönig|Kühlschrank|Eisprinz', '🌍🏆 = Weltmeister|Erdkunde|Weltreise|Globus', '👻🏰 = Spukschloss|Geisterbahn|Burggraben|Luftschloss', '👻🚂 = Geisterbahn|Geisterfahrer|Spukschloss|Dampflok', '🍀🍄 = Glückspilz|Fliegenpilz|Waldboden|Kleeblatt']);
+em(REDE, 3, ['👂✍️ = Sich etwas hinter die Ohren schreiben|Ganz Ohr sein|Die Ohren spitzen|Über beide Ohren verliebt sein', '🤚🤚🧼 = Eine Hand wäscht die andere|Die Hände in Unschuld waschen|Hand in Hand gehen|Freie Hand haben', '🍏🌳📏 = Der Apfel fällt nicht weit vom Stamm|In den sauren Apfel beißen|Äpfel mit Birnen vergleichen|Den Baum vor lauter Äpfeln', '🥜🧠🔓 = Eine harte Nuss knacken|Nicht alle Tassen im Schrank haben|Etwas auf dem Kerbholz haben|Den Schädel brummen lassen', '☕🚫🗄️ = Nicht alle Tassen im Schrank haben|Abwarten und Tee trinken|Das ist kalter Kaffee|Ein Sturm im Wasserglas', '🌪️🥛 = Ein Sturm im Wasserglas|Die Ruhe vor dem Sturm|Das Wasser reichen können|Wind machen', ]);

@@ -38,3 +38,4 @@ export const FLAGGEN = [
   { wo: 'des Niger', dir: 'h', c: [O, W, GR], s: 3 },
   { wo: 'der Republik Moldau', dir: 'v', c: [B, G, R], s: 3 }
 ];
+FLAGGEN.push({ wo: 'des Jemen', dir: 'h', c: [R, W, S], s: 3 }, { wo: 'des Tschad', dir: 'v', c: [B, G, R], s: 3 }, { wo: 'des Senegal', dir: 'v', c: [GR, G, R], s: 3 }, { wo: 'von Paraguay', dir: 'h', c: [R, W, B], s: 3 }, { wo: 'des Irak', dir: 'h', c: [R, W, S], s: 3 });

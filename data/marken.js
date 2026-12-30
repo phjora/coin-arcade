@@ -37,3 +37,10 @@ export const MARKEN = [
   { f: 'Monopoly: Münchner Straße, Theaterstraße, Goethestraße, Hauptstraße, Schlossallee', c: [O, R, G, GR, B], s: 3 },
   { f: 'Regenbogen von innen nach außen', c: [V, B, GR, G, O, R], s: 3 }
 ];
+const mk = (s, f, ...c) => MARKEN.push({ f, c, d: 'v', s });
+mk(1, 'Tomate, Banane, Gurke', '#d81e2c', '#ffcc00', '#149954'); mk(1, 'Sonne, Himmel, Gras', '#ffcc00', '#4aa3df', '#149954'); mk(1, 'Ketchup, Mayo, Senf', '#d81e2c', '#f4f4f4', '#e0a800'); mk(1, 'Schneemann, Krähe, Kürbis', '#f4f4f4', '#16161d', '#ff8a1f');
+mk(1, 'Milch, Kakao, Orangensaft', '#f4f4f4', '#7a4a22', '#ff8a1f'); mk(1, 'Feuerwehrauto, Banane, Frosch', '#d81e2c', '#ffcc00', '#149954'); mk(1, 'Flamingo, Rabe, Kanarienvogel', '#ff8fb8', '#16161d', '#ffcc00'); mk(1, 'Erdbeereis, Schokoeis, Vanilleeis', '#ff8fb8', '#7a4a22', '#f6e7a1');
+mk(2, 'Pommes, Ketchup, Cola', '#ffcc00', '#d81e2c', '#3a1a12'); mk(2, 'Schaf, Schwein, Bär', '#f4f4f4', '#ff8fb8', '#7a4a22'); mk(2, 'Aubergine, Karotte, Erbse', '#5b2a86', '#ff8a1f', '#149954'); mk(2, 'Fußballkarten: erst die Verwarnung, dann der Platzverweis, dann der Rasen', '#ffcc00', '#d81e2c', '#149954');
+mk(2, 'Vereinsfarben: Bayern München, Schalke, Wolfsburg', '#d81e2c', '#1f4aa8', '#65b32e'); 
+mk(2, 'Parteien: SPD, Grüne, FDP', '#d81e2c', '#149954', '#ffcc00'); mk(3, 'Parteien: CDU, SPD, FDP', '#16161d', '#d81e2c', '#ffcc00'); mk(3, 'Planeten: Mars, Neptun, Venus', '#c1502e', '#2f5fd0', '#e8c37a');
+mk(3, 'Edelsteine: Saphir, Citrin, Rubin', '#1f4aa8', '#ffcc00', '#d81e2c'); mk(3, 'Chemie: Lackmus in Säure, neutral, in Lauge', '#d81e2c', '#7b4bb0', '#1f4aa8'); mk(3, 'Mülltonnen: Papier, Verpackungen, Bio', '#1f4aa8', '#ffcc00', '#7a4a22');
