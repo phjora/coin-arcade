@@ -1,9 +1,9 @@
 // Greifautomat: Der Greifer fährt gleichmäßig hin und her. Ein Tipp stoppt ihn, dann senkt er sich und packt zu.
 // Nichts ist gewürfelt: Ob der Greifer hält, hängt allein davon ab, wie mittig er über dem Preis steht.
 // Der Stern ist klein und verdoppelt, die Kugeln sind groß und geben den Einsatz zurück.
-import { clamp, seeded } from '../util.js?v=261230-1554';
-import { sfx, buzz } from '../audio.js?v=261230-1554';
-import { cx, fx, pop, burst, pdisc, DT, DISP } from '../stage.js?v=261230-1554';
+import { clamp, seeded } from '../util.js?v=261230-1651';
+import { sfx, buzz } from '../audio.js?v=261230-1651';
+import { cx, fx, pop, burst, pdisc, DT, DISP } from '../stage.js?v=261230-1651';
 
 // Kasten, Schiene, Boden und der Fahrweg des Greifers
 const L = 9, R = 91, YR = 33, YF = 133, XA = 16, XB = 84, REST = 15, SLOTS = [20, 35, 50, 65, 80];
@@ -82,7 +82,7 @@ export const claw_ = {
     if (replayQ.length >= 6 || !isFinite(d.x)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), q, x: clamp(+d.x, XA, XB) });
   },
-  auto() { const s = prizes.find(p => p[1] === 1), b = prizes.filter(p => !p[1]), star = s && (!b.length || Math.random() < 0.6), p = star ? s : b[Math.floor(Math.random() * b.length)]; return Object.assign(layData(), { lay: 0, g: false, x: clamp((p ? p[0] : 50) + (Math.random() + Math.random() - 1) * (star ? 3 : 4.4), XA, XB) }); },
+  auto(e = 1) { const s = prizes.find(p => p[1] === 1), b = prizes.filter(p => !p[1]), star = s && (!b.length || Math.random() < 0.6), p = star ? s : b[Math.floor(Math.random() * b.length)]; return Object.assign(layData(), { lay: 0, g: false, x: clamp((p ? p[0] : 50) + (Math.random() + Math.random() - 1) * (star ? 3 : 4.4) * e, XA, XB) }); },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     ph += DT; labelT = Math.max(0, labelT - DT); watchT = Math.max(0, watchT - DT);

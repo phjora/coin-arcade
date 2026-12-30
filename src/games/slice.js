@@ -1,8 +1,8 @@
 // Schnippeln: Eine Welle aus sechs Früchten und ein paar Bomben fliegt hoch. Durch die Früchte wischen, Bomben meiden.
 // Je mehr Früchte, desto besser. Eine Bombe beendet den Versuch sofort.
-import { clamp } from '../util.js?v=261230-1554';
-import { sfx, buzz } from '../audio.js?v=261230-1554';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1554';
+import { clamp } from '../util.js?v=261230-1651';
+import { sfx, buzz } from '../audio.js?v=261230-1651';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1651';
 
 const G = 150, Y0 = 172, N = 6;
 // Früchte als Pixelbilder, 9 x 9: # = Schale, o = Glanzlicht oder Fruchtfleisch, x = Blatt oder Stiel, . = leer
@@ -111,15 +111,15 @@ export const slice = {
   queueReplay(d) {
     if (!d) return;
     if (d.sl) { if (wave && !wave.own) cut(d.i | 0, +d.dx || 1, +d.dy || 0); return; }
-    if (replayQ.length < 4 && isFinite(d.seed)) replayQ.push({ n: String(d.n || '').slice(0, 14), seed: d.seed >>> 0, lvl: clamp(+d.lvl || 1, 1, 9), g: !!d.g, bot: d.bot === 2 });
+    if (replayQ.length < 4 && isFinite(d.seed)) replayQ.push({ n: String(d.n || '').slice(0, 14), seed: d.seed >>> 0, lvl: clamp(+d.lvl || 1, 1, 9), g: !!d.g, bot: clamp(d.bot | 0, 0, 3) });
   },
-  auto() { return { seed: Math.floor(Math.random() * 1e9), lvl, g: false, bot: 2 }; },
+  auto(e = 1) { return { seed: Math.floor(Math.random() * 1e9), lvl, g: false, bot: e > 1 ? 1 : e < 1 ? 3 : 2 }; },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     labelT = Math.max(0, labelT - DT);
     for (const t of trail) t.l -= DT * 4; if (trail.length && trail[0].l <= 0) trail.shift();
     for (const hf of halves) { hf.l -= DT; hf.vy += G * DT; hf.x += hf.vx * DT; hf.y += hf.vy * DT; hf.a += hf.w * DT; } if (halves.length) halves = halves.filter(hf => hf.l > 0 && hf.y < 190);
-    if (!wave && replayQ.length && o.replays) { const q = replayQ.shift(); wave = make(q.seed, q.lvl, q.g, false, false); if (q.bot) wave.objs.forEach(z => { z.bt = !z.bomb && Math.random() < 0.9 ? 0.75 + Math.random() * 0.6 : 0; }); label = q.n; labelT = 2.4; }
+    if (!wave && replayQ.length && o.replays) { const q = replayQ.shift(); wave = make(q.seed, q.lvl, q.g, false, false); if (q.bot) wave.objs.forEach(z => { z.bt = !z.bomb && Math.random() < [0, 0.72, 0.9, 0.98][q.bot] ? 0.75 + Math.random() * 0.6 : 0; }); label = q.n; labelT = 2.4; }
     if (!wave && o.demo) { demoT -= DT; if (demoT <= 0) { demoT = 1; wave = make(Math.floor(Math.random() * 1e9), 1, false, false, true); } }
     if (armed && !wave) {
       armT -= DT;

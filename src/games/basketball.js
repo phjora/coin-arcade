@@ -1,8 +1,8 @@
 // Basketball. Physik unverändert aus der ersten Fassung übernommen.
 // x,y sind Bildschirm-Einheiten, z ist die Tiefe: 0 = Werfer, 1 = Ringmitte, ZB = Brett, ZW = Wand.
-import { clamp } from '../util.js?v=261230-1554';
-import { sfx, buzz } from '../audio.js?v=261230-1554';
-import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261230-1554';
+import { clamp } from '../util.js?v=261230-1651';
+import { sfx, buzz } from '../audio.js?v=261230-1651';
+import { cx, parc, pdots, pdisc, pell, fx, pop, burst, drawHint, DT } from '../stage.js?v=261230-1651';
 
 const GRAV = 600, HY = 48, RW = 14, RZ = 0.16, ZS = RW / RZ, ZB = 1.25, ZW = 1.6, R0 = 11, BX = 50, BY = 130;
 
@@ -161,9 +161,10 @@ export const basketball = {
     replayQ.push({ n: String(d.n || '').slice(0, 14), vx: clamp(+d.vx, -200, 200), vy: clamp(+d.vy, -480, -320), vz: clamp(+d.vz || 1, 0.3, 2.5), ph: +d.ph || 0, g: !!d.g });
   },
   // Bot: zielt dorthin, wo der Korb bei der Ankunft hängt, und trifft das mal besser, mal schlechter
-  auto() {
-    const s = flickToShot(0, -(528 + (Math.random() + Math.random() - 1) * 60)), T_ = 1 / s.vz, ph = hoopPh, hx = 50 + hoopA * Math.sin(ph + hoopS * T_);
-    return { vx: (hx - BX) / T_ + (Math.random() + Math.random() - 1) * 14, vy: s.vy, vz: s.vz, ph, g: false };
+  // e = Streuung: 1 mittlerer Bot, größer = schlechter, kleiner = besser (gilt für alle Minispiele)
+  auto(e = 1) {
+    const s = flickToShot(0, -(528 + (Math.random() + Math.random() - 1) * 60 * e)), T_ = 1 / s.vz, ph = hoopPh, hx = 50 + hoopA * Math.sin(ph + hoopS * T_);
+    return { vx: (hx - BX) / T_ + (Math.random() + Math.random() - 1) * 14 * e, vy: s.vy, vz: s.vz, ph, g: false };
   },
   clearReplays() { replayQ.length = 0; },
   // o: moving (Korb läuft), replays (Wiederholungen abspielen), demo (Startseite), hot (Serie), quiet (kein Ton)

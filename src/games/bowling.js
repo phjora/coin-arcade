@@ -1,9 +1,9 @@
 // Bowling als Trickschuss: Alle Pins der Aufstellung müssen fallen. Die Wischrichtung bestimmt die Linie,
 // ein Bogen im Wisch gibt dem Ball Drall. Die Pins stehen im klassischen Dreieck und stoßen sich gegenseitig um. Am leichtesten: zwei Pins dicht beieinander. Dann drei Pins, Splits und ein Pin hinter einer pendelnden Bande, ein Pin hinter einer festen Bande
 // (nur mit Drall erreichbar) und ein Split aus zwei Pins (der erste muss in den zweiten fliegen).
-import { clamp, seeded } from '../util.js?v=261230-1554';
-import { sfx, buzz } from '../audio.js?v=261230-1554';
-import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261230-1554';
+import { clamp, seeded } from '../util.js?v=261230-1651';
+import { sfx, buzz } from '../audio.js?v=261230-1651';
+import { cx, pdots, pdisc, pell, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261230-1651';
 
 // Bahn: x von -10 bis 10 (quer), y von 0 (Foullinie) bis 100 (Pins). t = y / 100.
 const HW = 10, RB = 2.2, RP = 1.2, HIT = RB + RP + 0.5, YN = 146, YF = 56, KX = 3.4;
@@ -175,9 +175,9 @@ export const bowling = {
     if (replayQ.length >= 6 || !isFinite(d.a) || !isFinite(d.c)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), L, a: clamp(+d.a, -50, 50), c: clamp(+d.c, -90, 90), p: clamp(+d.p || 0, 0, 1) });
   },
-  auto() {
+  auto(e = 1) {
     // Gerade auf den vordersten Pin (etwas zur Seite des nächsten), hinter einer festen Bande mit Drall außen herum
-    const t = pins[0], n = pins[1], aim = t.x + (n ? clamp((t.x - n.x) * 0.25, -1.4, 1.4) : 0) + (Math.random() + Math.random() - 1) * 2.6, s = t.y / 100, bend = block && !block.mv ? (x0 > block.x ? -1 : 1) * (55 + Math.random() * 22) : (Math.random() - 0.5) * 6;
+    const t = pins[0], n = pins[1], aim = t.x + (n ? clamp((t.x - n.x) * 0.25, -1.4, 1.4) : 0) + (Math.random() + Math.random() - 1) * 2.6 * e, s = t.y / 100, bend = block && !block.mv ? (x0 > block.x ? -1 : 1) * (55 + Math.random() * 22) : (Math.random() - 0.5) * 6;
     return Object.assign(layData(), { lay: 0, g: false, a: (aim - x0 - 0.5 * bend * s * s) / s, c: bend, p: 0.35 + Math.random() * 0.4 });
   },
   clearReplays() { replayQ.length = 0; },

@@ -1,8 +1,8 @@
 // Hau den Lukas: Eine Säule aus Leuchtblöcken füllt und leert sich wie ein Pegel. Im richtigen Moment tippen,
 // dann schlägt der Hammer zu und das Licht schießt so hoch, wie der Pegel gerade stand. Ganz oben läutet die Glocke.
-import { clamp } from '../util.js?v=261230-1554';
-import { sfx, buzz } from '../audio.js?v=261230-1554';
-import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1554';
+import { clamp } from '../util.js?v=261230-1651';
+import { sfx, buzz } from '../audio.js?v=261230-1651';
+import { cx, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1651';
 
 // Säule unten und oben, 25 Blöcke: die obersten zwei läuten die Glocke, die drei darunter sind "knapp"
 const X = 54, YB = 136, YT = 44, N = 25, SH = (YB - YT) / N, BELL = 23 / N, NEAR = 20 / N;
@@ -47,7 +47,7 @@ export const lukas = {
   down() { if (!armed || puck) return; const m = mark(); hinted = true; armed = false; strike(m, gold, true, false); buzz(20); emit('launch', { m, g: gold }); },
   move() {}, up() {}, cancel() {},
   queueReplay(d) { if (d && isFinite(d.m) && replayQ.length < 6) replayQ.push({ n: String(d.n || '').slice(0, 14), m: clamp(+d.m, 0, 1), g: !!d.g }); },
-  auto() { return { m: Math.random() < 0.42 ? BELL + Math.random() * (1 - BELL) : Math.random() < 0.45 ? NEAR + Math.random() * (BELL - NEAR) * 0.98 : 0.35 + Math.random() * (NEAR - 0.36), g: false }; },
+  auto(e = 1) { return { m: Math.random() < 0.42 / Math.sqrt(e) ? BELL + Math.random() * (1 - BELL) : Math.random() < 0.45 ? NEAR + Math.random() * (BELL - NEAR) * 0.98 : 0.35 + Math.random() * (NEAR - 0.36), g: false }; },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     ph += DT; ring = Math.max(0, ring - DT * 1.6); hit = Math.max(0, hit - DT * 3); labelT = Math.max(0, labelT - DT);

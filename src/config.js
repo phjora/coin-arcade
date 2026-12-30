@@ -20,6 +20,8 @@ export const RULES = {
   // Pausen in der gemeinsamen Runde, damit alle mitbekommen, was passiert: Ansage der Aufgabe, Ergebnis. Dazu die Zeit für Schätzfrage und Blitzzählen.
   groupIntroSecs: 10, groupResSecs: 11, estSecs: 20,
   spamSecs: 10, // Spammen: so lange wird gedrückt
+  // Sprechblasen (Witze zu Bildern): abgeschaltet, weil sie nicht gut ankamen. true holt sie zurück in den Stapel (dazu 'cap' in fillBag eintragen).
+  cap: false,
   // Imposter: Gewinnt der Erste die gemeinsame Runde, darf der Letzte einmal pro Partie dessen Spielwahl überschreiben
   imposter: true,
   // Anzeigen, die stehen bleiben, bis ALLE auf „Weiter“ getippt haben. Es gibt keine Zeitgrenze. Fehlt nach skipSecs Sekunden noch jemand

@@ -1,7 +1,7 @@
 // Suchbild: Ein Wimmelbild aus vielen Skizzen, genau eine davon ist das gesuchte Ding.
 // Das Bild entsteht auf jedem Handy aus derselben Angabe { seed, t }, damit alle dasselbe sehen
 // und der Spielleiter einen Treffer nachprüfen kann.
-import { OBJ, EXTRA, drawObj } from './sketch.js?v=261230-1554';
+import { OBJ, EXTRA, drawObj } from './sketch.js?v=261230-1651';
 
 export const FW = 360, FH = 480;
 const COLS = 8, ROWS = 11, CW = FW / COLS, CH = FH / ROWS; // 88 Zeichnungen, absichtlich eng und durcheinander

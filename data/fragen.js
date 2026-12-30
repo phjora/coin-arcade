@@ -473,3 +473,6 @@ Welche Meerenge trennt Europa und Afrika?|Straße von Gibraltar|Bosporus|Ärmelk
 Wie heißt die Währung in Polen?|Złoty|Krone|Forint|Lew
 Wie heißt die Währung in Ungarn?|Forint|Złoty|Leu|Krone
 Welche Zahl steht für „M“ bei den römischen Zahlen?|1000|500|100|5000`);
+// Nachgestuft nach dem Testen: Stufe und Nummern der Einträge (ab 0 gezählt, deshalb nur hinten ergänzen)
+[28, 57, 65, 102, 105, 222, 225, 235, 236, 240, 241, 242, 243, 251, 257, 266, 268, 271, 272, 273, 274, 275, 279, 281, 283, 298, 301, 302, 308, 311, 444, 448, 449, 456].forEach(i => { FRAGEN[i].s = 1; });
+[100, 318, 323, 332, 336, 340, 348, 349, 357, 359, 363, 369, 371, 377, 385, 387, 388, 393, 400, 405, 461, 462, 464, 467].forEach(i => { FRAGEN[i].s = 2; });

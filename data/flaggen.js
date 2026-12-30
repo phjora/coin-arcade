@@ -39,3 +39,5 @@ export const FLAGGEN = [
   { wo: 'der Republik Moldau', dir: 'v', c: [B, G, R], s: 3 }
 ];
 FLAGGEN.push({ wo: 'des Jemen', dir: 'h', c: [R, W, S], s: 3 }, { wo: 'des Tschad', dir: 'v', c: [B, G, R], s: 3 }, { wo: 'des Senegal', dir: 'v', c: [GR, G, R], s: 3 }, { wo: 'von Paraguay', dir: 'h', c: [R, W, B], s: 3 }, { wo: 'des Irak', dir: 'h', c: [R, W, S], s: 3 });
+// Abgeschaltet: nur zwei verschiedene Farben, da ist die Lösung ohne Wissen klar
+[10, 19, 20].forEach(i => { FLAGGEN[i].off = 1; });

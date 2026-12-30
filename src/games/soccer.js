@@ -1,8 +1,8 @@
 // Fußball: Freistoß über oder um die Mauer. Das Wischtempo bestimmt die Höhe, die Richtung das Ziel,
 // und ein Bogen im Wisch gibt dem Ball Effet. Der Torwart steht nur. Von Mauer, Torwart, Pfosten und Latte prallt der Ball zurück. Der Freistoßpunkt wechselt bei jedem Schuss.
-import { clamp, seeded } from '../util.js?v=261230-1554';
-import { sfx, buzz } from '../audio.js?v=261230-1554';
-import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261230-1554';
+import { clamp, seeded } from '../util.js?v=261230-1651';
+import { sfx, buzz } from '../audio.js?v=261230-1651';
+import { cx, pdots, fx, pop, burst, drawHint, pdisc, pell, DT, DISP } from '../stage.js?v=261230-1651';
 
 // Welt: X = seitlich (0 = Tormitte), H = Höhe, t = Tiefe von 0 (Ball) bis 1 (Torlinie). Einheiten wie am Tor auf dem Bildschirm.
 const GW = 38, GH = 44;          // halbe Torbreite, Torhöhe
@@ -190,7 +190,7 @@ export const soccer = {
     replayQ.push({ n: String(d.n || '').slice(0, 14), x0: clamp(+d.x0 || 0, -11, 11), a: clamp(+d.a, -220, 220), c: clamp(+d.c, -220, 220), v: clamp(+d.v, 38, 140), d: clamp(+d.d || 0, 0, 1), kw: clamp(+d.kw || 11, 8, 16), wx: clamp(+d.wx || 0, -30, 30), wn: clamp(d.wn | 0, 3, 5), gx: clamp(+d.gx || 0, -24, 24), g: !!d.g });
   },
   // Auf die freie Torseite, mit Effet um die Mauer oder drüber
-  auto() { const X = -Math.sign(gkX) * (GW * 0.62) + (Math.random() + Math.random() - 1) * 12, c = (Math.random() - 0.5) * 130; return { x0, a: X - x0 - 0.5 * c, c, v: 68 + Math.random() * 22, wx: wallX, wn: wallN, gx: gkX, d: dist, kw, g: false }; },
+  auto(e = 1) { const X = -Math.sign(gkX) * (GW * 0.62) + (Math.random() + Math.random() - 1) * 12 * e, c = (Math.random() - 0.5) * 130; return { x0, a: X - x0 - 0.5 * c, c, v: 68 + Math.random() * 22, wx: wallX, wn: wallN, gx: gkX, d: dist, kw, g: false }; },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     netFx = Math.max(0, netFx - DT * 2); wallFx = Math.max(0, wallFx - DT * 4); gkFx = Math.max(0, gkFx - DT * 4); labelT = Math.max(0, labelT - DT);

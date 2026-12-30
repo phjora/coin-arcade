@@ -1,20 +1,20 @@
 // Minigolf von oben: ein Schlag, der Ball muss ins Loch. Am Ball nach hinten ziehen: Die Richtung des Zugs bestimmt
 // die Schussrichtung, die Länge die Stärke. Ein Pfeil zeigt beides an. Loch und Abschlag liegen jedes Mal anders weit
 // auseinander, mit der Stufe kommen feste Hindernisse dazu (wandernde waren leichter als feste und sind wieder raus).
-import { clamp, seeded } from '../util.js?v=261230-1554';
-import { sfx, buzz } from '../audio.js?v=261230-1554';
-import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1554';
+import { clamp, seeded } from '../util.js?v=261230-1651';
+import { sfx, buzz } from '../audio.js?v=261230-1651';
+import { cx, pdots, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1651';
 
 // Bahn (innen) und Ballradius. Abschlag (x0, sy) und Loch (hx, hy) liegen jedes Mal woanders.
-const L = 12, R = 88, T = 24, B = 147, BR = 2.2;
+const L = 12, R = 88, T = 24, B = 142, BR = 2.2;
 const FR = 36;                    // Rollreibung: Bremsen pro Sekunde
 const VMIN = 40, VMAX = 130;      // Tempo bei kürzestem und längstem Zug
 const VC = 44;                    // schneller als das rollt der Ball über das Loch
 const NEAR = 7.5;                   // bleibt der Ball so nah am Loch liegen, gibt es den Einsatz zurück
-const PULL = 42;                  // Zuglänge für volle Stärke
+const PULL = 34;                  // Zuglänge für volle Stärke. Unter dem Abschlag muss dafür noch Platz auf dem Bildschirm sein
 
 let emit = () => {};
-let lvl = 1, x0 = 50, sy = 132, hx = 50, hy = 46, hr = 4.3, kind = 'open', blocks = [];
+let lvl = 1, x0 = 50, sy = 124, hx = 50, hy = 46, hr = 4.3, kind = 'open', blocks = [];
 let ball = null, armed = false, gold = false, drag = null, hinted = false, replayQ = [], label = '', labelT = 0, demoT = 0, nextLay = null, holeFx = 0;
 
 const bxOf = i => blocks[i][0];
@@ -33,7 +33,7 @@ function layout() {
   rest = null;
   const r = rnd();
   hr = Math.max(3.1, 3.9 - 0.2 * (lvl - 1));
-  x0 = 50 + Math.round((rnd() * 2 - 1) * 28); hx = 50 + Math.round((rnd() * 2 - 1) * 29); sy = 116 + Math.round(rnd() * 22);
+  x0 = 50 + Math.round((rnd() * 2 - 1) * 28); hx = 50 + Math.round((rnd() * 2 - 1) * 29); sy = 108 + Math.round(rnd() * 20);
   blocks = [];
   kind = lvl < 2 ? 'open' : r < 0.5 ? 'gate' : 'bank';
   // Entfernung wechselt von Schlag zu Schlag: nah, mittel oder weit. Mit Hindernis braucht es etwas Platz.
@@ -56,7 +56,7 @@ function setLay(q) { stale = false; rest = null; x0 = q.x0; sy = q.sy; hx = q.hx
 function cleanLay(d) {
   if (!d || !Array.isArray(d.bl) || d.bl.length > 3) return null;
   return {
-    x0: clamp(+d.x0 || 50, 18, 82), sy: clamp(+d.sy || 132, 110, 140), hx: clamp(+d.hx || 50, 18, 82), hy: clamp(+d.hy || 46, 34, 104), hr: clamp(+d.hr || 4.3, 3, 5), k: String(d.k || 'open'),
+    x0: clamp(+d.x0 || 50, 18, 82), sy: clamp(+d.sy || 124, 104, 136), hx: clamp(+d.hx || 50, 18, 82), hy: clamp(+d.hy || 46, 34, 104), hr: clamp(+d.hr || 4.3, 3, 5), k: String(d.k || 'open'),
     bl: d.bl.map(b => [clamp(+b[0] || 50, L, R), clamp(+b[1] || 86, 50, 120), clamp(+b[2] || 10, 1, 56), clamp(+b[3] || 5, 3, 10)]), g: !!d.g
   };
 }
@@ -127,11 +127,11 @@ export const golf = {
     if (replayQ.length >= 6 || !isFinite(d.vx) || !isFinite(d.vy)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), q, vx: clamp(+d.vx, -VMAX, VMAX), vy: clamp(+d.vy, -VMAX, VMAX) });
   },
-  auto() {
+  auto(e = 1) {
     // Direkt aufs Loch, bei einem Balken im Weg über die freie Bande
     let tx = hx, d = Math.hypot(hx - x0, hy - sy); const q = blocks[0];
     if (kind === 'bank' && q) { const side = bankFree(-1, q[0], q[2], q[1]) ? -1 : 1, wall = side < 0 ? L + BR : R - BR; tx = 2 * wall - hx; d = Math.hypot(tx - x0, hy - sy) * 1.06; }
-    const v = Math.sqrt(2 * FR * d) + 6 + Math.random() * 24, a = Math.atan2(hy - sy, tx - x0) + (Math.random() + Math.random() - 1) * 0.09;
+    const v = Math.sqrt(2 * FR * d) + 6 + Math.random() * 24 * e, a = Math.atan2(hy - sy, tx - x0) + (Math.random() + Math.random() - 1) * 0.09 * e;
     return Object.assign(layData(), { lay: 0, g: false, vx: Math.cos(a) * v, vy: Math.sin(a) * v });
   },
   clearReplays() { replayQ.length = 0; },
@@ -154,7 +154,7 @@ export const golf = {
     const R_ = (x, y, w, h, c) => { cx.fillStyle = c; cx.fillRect(x, y, w, h); }, D = '#0d0b1e';
     // Bahn: heller Betonrand, grüner Filz mit gemähten Streifen, Abschlagmatte. Hier gezeichnet, damit sie über der Kulisse liegt.
     R_(L - 5.5, T - 5.5, R - L + 11, B - T + 11, D); R_(L - 4.5, T - 4.5, R - L + 9, B - T + 9, '#e4e1f2'); R_(L - 4.5, B + 2.5, R - L + 9, 2, '#aaa6c4'); R_(L - 1, T - 1, R - L + 2, B - T + 2, '#0b3d22');
-    R_(L, T, R - L, B - T, '#1f8f4d'); cx.fillStyle = '#27a058'; for (let y = T; y < B; y += 20) cx.fillRect(L, y, R - L, 10);
+    R_(L, T, R - L, B - T, '#1f8f4d'); cx.fillStyle = '#27a058'; for (let y = T; y < B; y += 20) cx.fillRect(L, y, R - L, Math.min(10, B - y)); // letzter Streifen endet an der Bande
     R_(x0 - 9, sy - 5, 18, 12, '#156b39'); cx.strokeStyle = 'rgba(255,255,255,.55)'; cx.lineWidth = 0.5; cx.strokeRect(x0 - 9, sy - 5, 18, 12);
     for (const dx of [-5, 0, 5]) pdisc(x0 + dx, sy + 4, 0.6, 'rgba(255,255,255,.7)');
     // Ring für "knapp" und das Loch mit Fahne
@@ -184,7 +184,7 @@ export const golf = {
         R_(L - 10.5, B - 41, 4, 42, D); R_(L - 9.5, B - 40 + 40 * (1 - s.p), 2, 40 * s.p, c);
       } else if (armed && !hinted) {
         const a = 0.6 + 0.4 * Math.sin(performance.now() / 250); cx.globalAlpha = a; cx.fillStyle = '#2de2e6'; cx.font = '400 2.6px ' + DISP; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
-        cx.fillText('AM BALL ZURÜCKZIEHEN UND LOSLASSEN', 50, 158.6); cx.globalAlpha = 1;
+        cx.fillText('AM BALL ZURÜCKZIEHEN UND LOSLASSEN', 50, 153.5); cx.globalAlpha = 1;
         const t = (performance.now() / 900) % 1; cx.globalAlpha = 1 - t; R_(x0 - 1, sy + 5 + t * 12, 2, 2, '#f4f1ff'); cx.globalAlpha = 1;
       }
     }

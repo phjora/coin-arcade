@@ -1,8 +1,8 @@
 // Darts. Wischen nach oben: Das Tempo bestimmt die Höhe, die Richtung die Seite. Die Scheibe hängt still. Der türkise Punkt
 // in der Mitte ist umso größer, je weniger Coins der Werfer hat (coins), und wird mit jeder Stufe etwas kleiner.
-import { clamp } from '../util.js?v=261230-1554';
-import { sfx, buzz } from '../audio.js?v=261230-1554';
-import { cx, pdots, fx, pop, burst, drawHint, pell, DT, DISP } from '../stage.js?v=261230-1554';
+import { clamp } from '../util.js?v=261230-1651';
+import { sfx, buzz } from '../audio.js?v=261230-1651';
+import { cx, pdots, fx, pop, burst, drawHint, pell, DT, DISP } from '../stage.js?v=261230-1651';
 
 const CX = 50, CY = 42, RB = 27, HX = 50, HY = 132, DUR = 0.42;
 
@@ -102,7 +102,7 @@ export const darts = {
     if (replayQ.length >= 6 || !d || !isFinite(d.tx) || !isFinite(d.ty)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), tx: clamp(+d.tx, -60, 160), ty: clamp(+d.ty, -160, 140), b: clamp(+d.b || 8, 3.5, 12), g: !!d.g });
   },
-  auto() { const n = () => (Math.random() + Math.random() + Math.random() - 1.5) * 21; return { tx: CX + n(), ty: CY + n(), b: R_BULL, g: false }; },
+  auto(e = 1) { const n = () => (Math.random() + Math.random() + Math.random() - 1.5) * 21 * e; return { tx: CX + n(), ty: CY + n(), b: R_BULL, g: false }; },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     const w = want(); if (!dart && endT <= 0 && !armed && Math.abs(w - R_BULL) > 0.02) rings(R_BULL + (w - R_BULL) * 0.06); // wächst oder schrumpft sichtbar, aber nie während des Zielens

@@ -1,8 +1,8 @@
 // Dosenwerfen: Sechs Dosen stehen als Pyramide auf dem Brett. Wischen nach oben: Das Tempo bestimmt die Höhe, die Richtung die Seite.
 // Der Ball reißt mit, was er berührt. Was darauf stand, verliert den Halt und fällt hinterher. Unten in der Mitte räumt alles ab.
-import { clamp } from '../util.js?v=261230-1554';
-import { sfx, buzz } from '../audio.js?v=261230-1554';
-import { cx, pdisc, pell, pdots, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261230-1554';
+import { clamp } from '../util.js?v=261230-1651';
+import { sfx, buzz } from '../audio.js?v=261230-1651';
+import { cx, pdisc, pell, pdots, fx, pop, burst, drawHint, DT, DISP } from '../stage.js?v=261230-1651';
 
 const HX = 50, HY = 132, R0 = 8.5, R1 = 6, DUR = 0.4;   // Ball: Startpunkt, Größe in der Hand und am Brett, Flugzeit
 const SY = 94, CW = 12.4, CH = 16, GAP = 13.2, FLOOR = 126; // Brett, Dosenmaße, Abstand, Boden vor der Bude
@@ -14,7 +14,7 @@ const SPOTS = [
 ];
 let emit = () => {};
 let lvl = 1, stack = [], ball = null, armed = false, gold = false, drag = null, off = { x: 0, y: 0 }, hinted = false;
-let endT = 0, last = null, used = false, demoT = 0, replayQ = [], label = '', labelT = 0, drop = 0;
+let endT = 0, last = null, used = false, demoT = 0, replayQ = [], label = '', labelT = 0, drop = 0, tidy = 0;
 
 function build() { stack = SPOTS.map((s, i) => ({ i, x: HX + s.x, y: SY - s.row * CH, vx: 0, vy: 0, a: 0, w: 0, st: 0, wait: 0, wob: 0, bn: 0, c: COL[(s.row + i) % 3] })); used = false; drop = 1; }
 // So weit darf der Ball neben der Mitte landen, damit auch die beiden äußeren unteren Dosen mitgehen. Mit jeder Stufe enger.
@@ -115,11 +115,13 @@ export const cans = {
   },
   clearReplays() { replayQ.length = 0; },
   // Wurf eines Bots
-  auto() { return { tx: HX + gauss() * 7, ty: SY - 9 + gauss() * 13, sw: sweep(), g: false }; },
+  auto(e = 1) { return { tx: HX + gauss() * 7 * e, ty: SY - 9 + gauss() * 13 * e, sw: sweep(), g: false }; },
   step(o) {
     labelT = Math.max(0, labelT - DT); drop = Math.max(0, drop - DT * 3.5);
     if (!ball && endT <= 0 && replayQ.length && o.replays) { const q = replayQ.shift(); if (used) build(); toss(q, false, false); label = q.n; labelT = 1.8; }
     if (o.demo && !ball && endT <= 0) { demoT -= DT; if (demoT <= 0) { demoT = 0.9; if (used) build(); toss({ tx: HX + gauss() * 8, ty: SY - 8 + gauss() * 14, sw: 3, g: Math.random() < 0.2 }, false, true); } }
+    // Nach dem Wurf wird die Pyramide von selbst wieder aufgebaut. Sonst sah der Nächste in Karte und Countdown nur den Trümmerhaufen.
+    if (used && !ball && endT <= 0) { tidy += DT; if (tidy > 1.2) build(); } else tidy = 0;
     const b = ball;
     if (b) {
       b.t += DT; b.rot += DT * 9;

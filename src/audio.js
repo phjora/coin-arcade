@@ -1,12 +1,16 @@
 // Ton wird im Browser erzeugt, es gibt keine Dateien.
-import { store } from './util.js?v=261230-1554';
+import { store } from './util.js?v=261230-1651';
 
 let AC = null, muted = store('co-mute') === '1', nbuf = null;
 export const isMuted = () => muted;
 export function toggleMute() { muted = !muted; store('co-mute', muted ? '1' : '0'); if (!muted) audio(); }
+// Knopf in der Leiste: Musik und Töne, nur Töne, alles aus
+export function cycleSound() {
+  if (muted) { toggleMute(); store('co-music', '1'); } else if (musicOn()) store('co-music', '0'); else toggleMute();
+}
 export function audio() {
   if (muted) return;
-  try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { AC = null; }
+  try { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) { AC = null; }
 }
 function tone(f, d, type, vol, f2, at) {
   if (!AC || muted || AC.state !== 'running') return;
@@ -50,6 +54,43 @@ export const sfx = {
   combo(n) { const f = 520 * Math.pow(1.12, Math.min(n, 10)); tone(f, 0.1, 'square', 0.05); tone(f * 1.5, 0.18, 'square', 0.05, 0, 0.08); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? 0.5 : 0.14, 'square', 0.06, 0, i * 0.13)); }
 };
+/* ---------- Musik ----------
+   Eigene kleine Automatenmelodie, wird Note für Note erzeugt (keine Datei). Ohne eigene Wahl spielt sie nur auf dem Handy des Spielleiters
+   (und im Menü), sonst liefen am Tisch mehrere Handys durcheinander. mood: calm, throw (flotter), soft (leiser), off. */
+const N = m => 440 * Math.pow(2, (m - 69) / 12);
+// Je Stück: bpm, Akkordfolge (Grundton als MIDI-Nummer, m = Moll), Melodie in Achteln über acht Takte (0 = Pause, Zahl = Halbtöne über A3)
+const TUNES = {
+  calm: { bpm: 104, ch: [[45, 1], [41, 0], [48, 0], [43, 0], [45, 1], [41, 0], [43, 0], [40, 0]],
+    mel: [12, 0, 15, 0, 19, 0, 15, 12, 20, 0, 19, 0, 15, 0, 12, 0, 19, 0, 22, 0, 19, 15, 0, 0, 17, 0, 14, 0, 10, 0, 14, 0, 12, 0, 15, 0, 19, 0, 24, 0, 20, 0, 24, 20, 15, 0, 0, 0, 17, 0, 19, 0, 22, 0, 19, 17, 11, 0, 14, 0, 19, 0, 0, 0] },
+  throw: { bpm: 138, ch: [[45, 1], [45, 1], [48, 0], [43, 0], [41, 0], [41, 0], [40, 0], [40, 0]],
+    mel: [24, 24, 0, 22, 24, 0, 19, 0, 24, 24, 0, 27, 26, 0, 22, 0, 27, 27, 0, 26, 27, 0, 24, 0, 26, 0, 22, 0, 19, 0, 22, 0, 24, 0, 20, 0, 24, 0, 27, 0, 24, 20, 0, 15, 20, 0, 24, 0, 23, 0, 19, 0, 23, 0, 26, 0, 23, 23, 0, 26, 28, 0, 0, 0] }
+};
+let mood = 'off', lead = true, tune = '', step = 0, nextAt = 0, bus = null;
+export const musicOn = () => { const v = store('co-music'); return !muted && (v === '1' || (v !== '0' && lead)); };
+export function musicMood(m, isLead) { mood = m; lead = isLead; }
+function note(f, at, d, type, vol) {
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(vol, at); g.gain.setValueAtTime(vol, at + d * 0.6); g.gain.linearRampToValueAtTime(0.0001, at + d); o.connect(g); g.connect(bus); o.start(at); o.stop(at + d + 0.02);
+}
+// Taktgeber: plant immer ein kleines Stück voraus, damit die Musik auch bei ruckelnden Bildern gleichmäßig läuft
+function playMusic() {
+  const on = !!AC && AC.state === 'running' && musicOn() && mood !== 'off' && !document.hidden;
+  if (bus) bus.gain.setTargetAtTime(on ? (mood === 'soft' ? 0.35 : 1) : 0, AC.currentTime, on ? 0.25 : 0.08);
+  if (!on) { nextAt = 0; return; }
+  if (!bus) { bus = AC.createGain(); bus.gain.value = 0.35; bus.connect(AC.destination); }
+  const want = mood === 'throw' ? 'throw' : 'calm'; if (want !== tune) { tune = want; step = 0; }
+  if (nextAt < AC.currentTime) nextAt = AC.currentTime + 0.06;
+  while (nextAt < AC.currentTime + 0.5) {
+    const T = TUNES[tune], e = 30 / T.bpm, i = step % 64, [root, minor] = T.ch[i >> 3], b = i % 8, m = T.mel[i], tri = [0, minor ? 3 : 4, 7, 12];
+    if (b % 2 === 0 || tune === 'throw') note(N(root + (b === 6 ? 12 : 0) - (root > 45 ? 12 : 0)), nextAt, e * 0.8, 'triangle', 0.085);
+    note(N(root + 24 + tri[[0, 1, 2, 3, 2, 1, 2, 1][b]]), nextAt, e * 0.45, 'square', 0.008);
+    // Melodie nur in jedem zweiten Durchgang, damit es nicht leiert
+    if (m && (step >> 6) % 2 === 0) note(N(57 + m), nextAt, e * 0.9, 'square', 0.017);
+    step++; nextAt += e;
+  }
+}
+setInterval(() => { try { playMusic(); } catch (e) {} }, 120);
+
 // Haptik, unabhängig vom Ton. Android: Vibration. iPhones kennen die nicht; dort tickt nur ein echter Schalter
 // (<input type=checkbox switch>), den der Finger wirklich antippt. Deshalb liegt auf iPhones über jedem Knopf ein unsichtbarer Schalter.
 export const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /[?&]hx=1/.test(location.search);

@@ -19,9 +19,10 @@ Der Mehrspieler läuft über Supabase Realtime (Projekt „tyt“, nur Broadcast
 - `src/stage.js`: Leinwand, Kulisse, Effekte
 - `src/games/`: je Minispiel eine Datei mit gleicher Schnittstelle
 - `src/bots.js`: Bots als Mitspieler, gesteuert vom Handy des Spielleiters. Ihre Würfe erzeugt `auto()` im jeweiligen Minispiel
-- `src/ui.js`: Leiste und Karten
+- `src/ui.js`: Leiste und Karten. Gescrollt wird nirgends: `fitCard()` verkleinert eine Karte, wenn sie nicht unter die Leiste passt
+- `src/audio.js`: Töne und Musik, beides im Code erzeugt
 - `src/sketch.js`: Objekte für den Größenvergleich (`OBJ`, `h` = Höhe in Metern, `e` = Emoji statt Zeichnung)
-- `data/fragen.js`: Fragen mit vier Antworten. In allen Listen gilt `s` = Schwierigkeit (1 leicht, 2 mittel, 3 schwer; bei den Aussagen `lv`). Neue Einträge immer hinten anhängen, sonst stimmen gemerkte Fragen und Auswertung nicht mehr
+- `data/fragen.js`: Fragen mit vier Antworten. In allen Listen gilt `s` = Schwierigkeit (1 leicht, 2 mittel, 3 schwer; bei den Aussagen `lv`). Einträge mit `off = 1` kommen nicht mehr dran. Neue Einträge immer hinten anhängen, sonst stimmen gemerkte Fragen und Auswertung nicht mehr
 - `data/flaggen.js`: Flaggen-Puzzle
 - `data/emoji.js`: Emoji-Rätsel
 - `data/marken.js`: Farben sortieren (Farbe merken wird erzeugt und braucht keine Daten)

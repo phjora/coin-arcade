@@ -1,8 +1,8 @@
 // Angeln: ein Reaktionsspiel. Der Schwimmer zuckt ein paar Mal zur Täuschung, dann taucht er ganz ab: Jetzt tippen.
 // Wer schnell ist, zieht einen dicken Fisch heraus, wer langsamer ist, einen kleinen. Zu früh oder zu spät ist der Fisch weg.
-import { clamp } from '../util.js?v=261230-1554';
-import { sfx, buzz } from '../audio.js?v=261230-1554';
-import { cx, pdisc, pell, parc, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1554';
+import { clamp } from '../util.js?v=261230-1651';
+import { sfx, buzz } from '../audio.js?v=261230-1651';
+import { cx, pdisc, pell, parc, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1651';
 
 const FX = 44, WY = 84, TIPX = 74, TIPY = 40; // Schwimmer, Wasserlinie an seiner Stelle, Spitze der Rute
 let emit = () => {};
@@ -90,7 +90,7 @@ export const fish = {
   go(r) { const d = { r: Math.round(r), a: FAST(), b: SLOW(), g: gold }; hinted = true; armed = false; plan = null; bit = false; emit('launch', d); reel(d, true, false); },
   queueReplay(d) { if (d && isFinite(d.r) && replayQ.length < 6) replayQ.push({ n: String(d.n || '').slice(0, 14), r: clamp(+d.r, -1, 5000), a: clamp(+d.a || 440, 200, 600), b: clamp(+d.b || 700, 300, 900), g: !!d.g }); },
   clearReplays() { replayQ.length = 0; },
-  auto() { return { r: Math.random() < 0.1 ? -1 : Math.round(Math.max(210, FAST() + 40 + gauss() * 190)), a: FAST(), b: SLOW(), g: false }; },
+  auto(e = 1) { return { r: Math.random() < 0.1 * e ? -1 : Math.round(Math.max(210, FAST() + 40 + gauss() * 190 * e)), a: FAST(), b: SLOW(), g: false }; },
   step(o) {
     labelT = Math.max(0, labelT - DT); plop = Math.max(0, plop - DT * 2);
     for (const r of rings) { r.l -= DT * 1.1; r.r += r.v * DT; } if (rings.length) rings = rings.filter(r => r.l > 0);

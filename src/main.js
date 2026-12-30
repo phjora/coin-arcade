@@ -1,13 +1,14 @@
 // Start: verdrahtet Bühne, Minispiele, Rahmenspiel und Oberfläche.
-import { $, store, hashStr } from './util.js?v=261230-1554';
-import { NAME, GAME_IDS } from './config.js?v=261230-1554';
-import { VERSION } from './version.js?v=261230-1554';
-import { audio, sfx, toggleMute, buzz, IOS, hxSwitch } from './audio.js?v=261230-1554';
-import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261230-1554';
-import { GAMES } from './games/index.js?v=261230-1554';
-import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume, togglePause, tkey, sendShotAs, botDone } from './session.js?v=261230-1554';
-import { recordThrow } from './stats.js?v=261230-1554';
-import { ui, bindUI } from './ui.js?v=261230-1554';
+import { $, store, hashStr } from './util.js?v=261230-1651';
+import { NAME, GAME_IDS } from './config.js?v=261230-1651';
+import { VERSION } from './version.js?v=261230-1651';
+import { audio, sfx, cycleSound, buzz, IOS, hxSwitch } from './audio.js?v=261230-1651';
+import { cv, fx, DT, toV, resize, fit, setBackdrop, begin, end, stepFx, pop } from './stage.js?v=261230-1651';
+import { GAMES } from './games/index.js?v=261230-1651';
+import { ses, me, hooks, mine, tick, createGame, joinGame, quit, throwing, sendRes, sendShot, resume, togglePause, tkey, sendShotAs, botDone } from './session.js?v=261230-1651';
+import { recordThrow } from './stats.js?v=261230-1651';
+import { botSpread } from './bots.js?v=261230-1651';
+import { ui, bindUI } from './ui.js?v=261230-1651';
 
 const prac = { pts: 0, thr: 0, streak: 0, best: 0 };
 
@@ -103,7 +104,7 @@ hooks.bot = (p, n) => {
   const b = botShot = { id: p.id, n: p.n, res: null }, id = gameId; if (game.fresh) game.fresh();
   setTimeout(() => {
     if (botShot !== b || gameId !== id || !ses.S || ses.S.ph !== 'throw') return;
-    const d = game.auto(); sendShotAs(b, id, Object.assign({}, d, { tn: n | 0, bot: 1 })); game.queueReplay(Object.assign({}, d, { n: p.n }));
+    const d = game.auto(botSpread(p)); sendShotAs(b, id, Object.assign({}, d, { tn: n | 0, bot: d.bot || 1 })); game.queueReplay(Object.assign({}, d, { n: p.n }));
   }, 650);
   return true;
 };
@@ -194,7 +195,11 @@ $('hquit').onclick = () => {
   if (ses.mode === 'game' && S && S.ph !== 'lobby' && S.ph !== 'end' && !confirm(ses.isHost ? 'Partie wirklich beenden? Du leitest das Spiel, für alle ist dann Schluss.' : 'Partie wirklich verlassen?')) return;
   game.reset(); quit();
 };
-$('hmute').onclick = () => { toggleMute(); ui(); };
+$('hmute').onclick = () => { cycleSound(); ui(); };
+// Handys geben den Ton erst nach einer Berührung frei und nehmen ihn nach einem Anruf oder App-Wechsel wieder weg
+['pointerup', 'touchend', 'click'].forEach(t => document.addEventListener(t, () => audio(), true));
+// iPhone: Nach dem Tippen in ein Textfeld bleibt die Seite manchmal hochgeschoben, dann fehlt unten oder oben ein Stück
+document.addEventListener('focusout', () => setTimeout(() => { if (!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) window.scrollTo(0, 0); }, 60));
 $('hpause').onclick = $('bresume').onclick = () => { audio(); togglePause(); };
 // Beitritt per geteiltem Link: ?c=abcd
 const qc = (new URLSearchParams(location.search).get('c') || '').toLowerCase();

@@ -1,32 +1,32 @@
 // Rahmenspiel: Zustand, Spielleitung (auf dem Handy, das das Spiel erstellt hat) und Mitspieler-Seite.
 // Der Spielleiter hält den Zustand S und sendet ihn komplett. Mitspieler senden Aktionen, bis S sie bestätigt.
-import { store, tab, clamp } from './util.js?v=261230-1554';
-import { connect, netKind } from './transport.js?v=261230-1554';
-import { RULES, GAME_IDS } from './config.js?v=261230-1554';
-import { FRAGEN } from '../data/fragen.js?v=261230-1554';
-import { EMOJI } from '../data/emoji.js?v=261230-1554';
-import { ANSAGEN } from '../data/ansagen.js?v=261230-1554';
-import { WORTKETTE } from '../data/wortkette.js?v=261230-1554';
-import { SCHAETZEN } from '../data/schaetzen.js?v=261230-1554';
-import { PAARFRAGEN } from '../data/paarfragen.js?v=261230-1554';
-import { REIHENFOLGE } from '../data/reihenfolge.js?v=261230-1554';
-import { PUZZLE } from '../data/puzzle.js?v=261230-1554';
-import { MARKEN } from '../data/marken.js?v=261230-1554';
-import { OBJ, sizePair } from './sketch.js?v=261230-1554';
-import { newDeck, evalHand, handName, payout } from './poker.js?v=261230-1554';
-import { FIND_TARGETS, findLayout, findHit } from './find.js?v=261230-1554';
-import { AUSSAGEN } from '../data/aussagen.js?v=261230-1554';
-import { WOERTER } from '../data/woerter.js?v=261230-1554';
-import { FLAGGEN } from '../data/flaggen.js?v=261230-1554';
-import { ORTE } from '../data/orte.js?v=261230-1554';
-import { LAENDER } from '../data/europa.js?v=261230-1554';
-import { PASSTNICHT } from '../data/passtnicht.js?v=261230-1554';
-import { SZENEN } from '../data/szenen.js?v=261230-1554';
-import { BOT_NAMES, botTick, botThrown } from './bots.js?v=261230-1554';
+import { store, tab, clamp } from './util.js?v=261230-1651';
+import { connect, netKind } from './transport.js?v=261230-1651';
+import { RULES, GAME_IDS } from './config.js?v=261230-1651';
+import { FRAGEN } from '../data/fragen.js?v=261230-1651';
+import { EMOJI } from '../data/emoji.js?v=261230-1651';
+import { ANSAGEN } from '../data/ansagen.js?v=261230-1651';
+import { WORTKETTE } from '../data/wortkette.js?v=261230-1651';
+import { SCHAETZEN } from '../data/schaetzen.js?v=261230-1651';
+import { PAARFRAGEN } from '../data/paarfragen.js?v=261230-1651';
+import { REIHENFOLGE } from '../data/reihenfolge.js?v=261230-1651';
+import { PUZZLE } from '../data/puzzle.js?v=261230-1651';
+import { MARKEN } from '../data/marken.js?v=261230-1651';
+import { OBJ, sizePair } from './sketch.js?v=261230-1651';
+import { newDeck, evalHand, handName, payout } from './poker.js?v=261230-1651';
+import { FIND_TARGETS, findLayout, findHit } from './find.js?v=261230-1651';
+import { AUSSAGEN } from '../data/aussagen.js?v=261230-1651';
+import { WOERTER } from '../data/woerter.js?v=261230-1651';
+import { FLAGGEN } from '../data/flaggen.js?v=261230-1651';
+import { ORTE } from '../data/orte.js?v=261230-1651';
+import { LAENDER } from '../data/europa.js?v=261230-1651';
+import { PASSTNICHT } from '../data/passtnicht.js?v=261230-1651';
+import { SZENEN } from '../data/szenen.js?v=261230-1651';
+import { BOT_NAMES, botTick, botThrown } from './bots.js?v=261230-1651';
 
 // Alle Fragen in einem Topf. t = Fragenart: mc (vier Antworten) oder flag (Flagge zusammensetzen)
 // Fragenlisten je Art (Gewichtung in RULES.mix). 'memo' wird erzeugt und braucht keine Liste.
-const LISTS = { normal: FRAGEN, emoji: EMOJI, flag: FLAGGEN, brand: MARKEN, odd: PASSTNICHT.map(x => ({ f: 'Was passt nicht dazu?', a: x.a, r: x.r, w: x.w, s: x.s })) };
+const LISTS = { normal: FRAGEN, emoji: EMOJI, flag: FLAGGEN, brand: MARKEN, odd: PASSTNICHT.map(x => ({ f: 'Was passt nicht dazu?', a: x.a, r: x.r, w: x.w, s: x.s, off: x.off })) };
 // Gültige Anordnung der Teile der aktuellen Sortierfrage (Flagge oder Markenfarben)
 const isPerm = o => { const q = ses.S && ses.S.q, n = q && q.parts ? q.parts.length : 3; return Array.isArray(o) && o.length === n && new Set(o).size === n && o.every(k => Number.isInteger(k) && k >= 0 && k < n); };
 
@@ -70,11 +70,13 @@ const three = () => { const S = ses.S; return !!(S.cu || S.du || (S.g && S.g.kin
 
 /* ---------- Bots ---------- */
 const humans = a => (a || ses.S.p).filter(p => !p.bot);
-export function addBot() {
+// Bots kommen nur dazu, wenn der Spielleiter in der Lobby eine Stärke antippt (lv: 1 leicht, 2 mittel, 3 schwer)
+export function addBot(lv) {
   const S = ses.S; if (!S || !ses.isHost || S.ph !== 'lobby' || S.p.length >= 10) return;
   const n = BOT_NAMES.find(x => !S.p.some(p => p.n === x)); if (!n) return;
-  S.p.push({ id: 'bot' + Math.random().toString(36).slice(2, 10), n, bot: 1, sc: 0, pts: 0, made: 0, thr: 0, done: false, gain: 0, bet: null, ad: false, ok: null }); dirty = true; hooks.ui();
+  S.p.push({ id: 'bot' + Math.random().toString(36).slice(2, 10), n, bot: 1, bs: clamp(lv | 0 || 2, 1, 3), sc: 0, pts: 0, made: 0, thr: 0, done: false, gain: 0, bet: null, ad: false, ok: null }); dirty = true; hooks.ui();
 }
+export function botLevel(id) { const S = ses.S, p = byId(id); if (!S || !ses.isHost || S.ph !== 'lobby' || !p || !p.bot) return; p.bs = (p.bs || 2) % 3 + 1; dirty = true; hooks.ui(); }
 export function removeBot(id) { const S = ses.S; if (!S || !ses.isHost || S.ph !== 'lobby') return; S.p = S.p.filter(p => p.id !== id || !p.bot); dirty = true; hooks.ui(); }
 const botEnv = () => ({ S: ses.S, H: ses.H, act: hostAct, balls: coins() ? (three() ? 3 : 1) : ses.S.balls, throwBot: (p, n) => hooks.bot(p, n), busy: throwing });
 export function botDone(id, res) { if (ses.isHost && ses.S && ses.H) botThrown(botEnv(), id, res); }
@@ -155,8 +157,8 @@ function hostAct(d) {
   }
   // Gemeinsame Runde: Ansage und Einsatz (die Ansage bleibt geheim, bis alle abgegeben haben)
   else if (d.t === 'gbid') { if (S.ph === 'gbid' && d.r === S.r && p.bet == null && !p.out) { H.calls[p.id] = { n: clamp(d.call | 0, 0, 999), at: H.cseq++ }; if (S.g.kind === 'bet') { p.bet = clamp(d.v | 0, Math.min(RULES.minBet, p.sc), p.sc); p.sc -= p.bet; } else payGroup(p); } }
-  // Stechen: neue Ansage, mindestens so hoch wie die alte
-  else if (d.t === 'gtie') { if (S.ph === 'gtie' && d.r === S.r && S.g && S.g.tie && S.g.tie.includes(p.id) && !p.gt && d.k === S.g.tr) { H.tie[p.id] = { n: clamp(d.call | 0, S.g.tn, 999), at: H.cseq++ }; p.gt = true; } }
+  // Stechen: neue Ansage, höher oder niedriger als die alte
+  else if (d.t === 'gtie') { if (S.ph === 'gtie' && d.r === S.r && S.g && S.g.tie && S.g.tie.includes(p.id) && !p.gt && d.k === S.g.tr) { H.tie[p.id] = { n: clamp(d.call | 0, 1, 999), at: H.cseq++ }; p.gt = true; } }
   // Wortkette: Stimme für den Sieger. Schätzfrage: eigene Zahl.
   else if (d.t === 'gwv') { const w = byId(d.w); if (S.ph === 'gwin' && d.r === S.r && w && !w.out && !w.bot) { H.wv[p.id] = w.id; p.gv = true; } }
   // Wortkette: Wecker verlangen (y), wieder zurücknehmen oder den laufenden Wecker stoppen (x)
@@ -193,6 +195,8 @@ function hostAct(d) {
       p.ad = true;
     }
   }
+  // Pause: Jeder darf anhalten und weiterlaufen lassen (v = gewünschter Zustand, damit zwei gleichzeitige Tipps sich nicht aufheben)
+  else if (d.t === 'pz') { const v = d.v ? 1 : 0; if (S.ph === 'lobby' || S.ph === 'end' || (S.pz || 0) === v) return; S.pz = v; S.pzn = p.n; H.pzAt = Date.now(); }
   // Nur der Spielleiter: hängende Wortkette oder Ansage abbrechen, Einsätze zurück
   else if (d.t === 'gx') { if ((S.ph === 'gwin' || S.ph === 'gdo') && d.id === me.id && S.g) { refund(); S.g.who = null; S.turn = null; toScores(4000); } }
   else if (d.t === 'gvote') { if (S.ph === 'gdo' && d.r === S.r && S.g && p.id !== S.g.who) { H.votes[p.id] = !!d.y; p.gv = true; } }
@@ -220,7 +224,7 @@ function hostAct(d) {
   dirty = true;
 }
 export function startMatch() {
-  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; x.rk = 0; x.rk0 = 0; }); S.r = 0; S.jp = 0; S.pz = 0; ses.H.used = []; ses.H.dueled = []; ses.H.impUsed = [];
+  const S = ses.S; S.m++; S.p.forEach(x => { x.sc = coins() ? S.start : 0; x.gain = 0; x.out = false; x.rk = 0; x.rk0 = 0; }); S.r = 0; S.jp = 0; S.pz = 0; S.pzn = ''; ses.H.used = []; ses.H.dueled = []; ses.H.impUsed = [];
   // Erste Partie in diesem Raum: Vor Runde 1 sehen alle kurz, wie das Spiel läuft. Der Spielleiter kann abkürzen.
   if (coins() && S.m === 1 && !ses.H.test) { S.g = null; S.cu = null; S.du = null; S.pr = null; S.turn = null; S.tw = []; setPhase('intro', 30000); } else nextRound();
   hooks.ui();
@@ -298,11 +302,12 @@ const levelOf = c => { const k = c / Math.max(1, ses.S.start); return k < RULES.
 function groupLevel() { const a = ses.S.p.filter(p => !p.out); return levelOf(a.reduce((n, p) => n + p.sc + (p.bet || 0), 0) / Math.max(1, a.length)); }
 // Zieht einen Eintrag, der auf diesem Gerät noch nicht dran war. Mit lv nur Einträge dieser Schwierigkeit (s), solange die Liste welche hat. Das Gedächtnis liegt im Browser des Spielleiters
 // und gilt über Partien hinweg: Erst wenn eine Liste durch ist, fängt sie von vorn an.
+// Einträge mit off: 1 sind abgeschaltet. Sie bleiben in der Liste stehen, damit sich die gemerkten Nummern nicht verschieben.
 function draw(list, key, lv) {
   let seen = {}; try { seen = JSON.parse(store('co-seen') || '{}') || {}; } catch (e) {}
   let used = Array.isArray(seen[key]) ? seen[key].filter(i => i < list.length) : [];
   const lvOf = x => x.lv || x.s; // bei den Aussagen heißt das Feld lv, weil s dort der Satz ist
-  let all = list.map((_, i) => i); if (lv && list.some(x => lvOf(x) === lv)) all = all.filter(i => lvOf(list[i]) === lv);
+  let all = list.map((_, i) => i).filter(i => !list[i].off); if (lv && list.some(x => lvOf(x) === lv)) all = all.filter(i => lvOf(list[i]) === lv);
   let free = all.filter(i => !used.includes(i)); if (!free.length) { used = used.filter(i => !all.includes(i)); free = all; }
   const i = free[Math.floor(Math.random() * free.length)]; used.push(i); seen[key] = used; store('co-seen', JSON.stringify(seen)); lastDraw = key + ':' + i; return list[i];
 }
@@ -376,12 +381,12 @@ function ensureBag() {
   try { H.gbag = JSON.parse(store('co-gbag') || '[]'); } catch (e) { H.gbag = []; }
   if (!Array.isArray(H.gbag) || !H.gbag.length) fillBag();
 }
-function fillBag() { const H = ses.H; do { H.gbag = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size', 'bet', 'map', 'count', 'seq', 'cap', 'find', 'spam'].sort(() => Math.random() - 0.5); } while (H.gbag[0] === H.gkind); }
+function fillBag() { const H = ses.H; do { H.gbag = ['call', 'chain', 'est', 'order', 'stop', 'puzzle', 'size', 'bet', 'map', 'count', 'seq', 'find', 'spam'].sort(() => Math.random() - 0.5); } while (H.gbag[0] === H.gkind); }
 // Was gerade nicht geht, rutscht im Stapel nach hinten: Sprechblasen brauchen drei, die mitschreiben (zu zweit gäbe es niemanden,
 // der unparteiisch abstimmt). Ansage, Wortkette und Sprechblasen brauchen zwei Menschen, Bots können nicht reden.
 function playable(k) {
   const a = ses.S.p.filter(p => p.sc > 0), h = humans(a).length;
-  if (k === 'cap') return a.length >= 3 && h >= 2; return k === 'call' || k === 'chain' ? h >= 2 : true;
+  if (k === 'cap') return !!RULES.cap && a.length >= 3 && h >= 2; return k === 'call' || k === 'chain' ? h >= 2 : true;
 }
 function nextKind() {
   const H = ses.H; ensureBag();
@@ -635,6 +640,12 @@ function pickKind() {
   for (const k of kinds) { x -= RULES.mix[k]; if (x < 0) return k; }
   return kinds[0];
 }
+// Teile mischen, bis mindestens min davon falsch liegen (gleiche Teile zählen als richtig, wenn dort dasselbe steht)
+function mixUp(L, min) {
+  let best = null, bn = -1;
+  for (let n = 0; n < 300 && bn < min; n++) { const o = shuffled(L.map((_, k) => k)), w = o.filter((k, j) => L[k] !== L[j]).length; if (w > bn) { best = o; bn = w; } }
+  return best;
+}
 function pickQuestion() {
   const S = ses.S, H = ses.H;
   // Erst die Fragenart nach Gewicht auslosen, dann daraus eine Frage, die auf diesem Gerät noch nicht dran war
@@ -670,8 +681,8 @@ function pickQuestion() {
     return;
   }
   if (kind === 'word') {
-    // Buchstabensalat: Buchstaben mischen, bis sie nicht schon richtig liegen. Gewertet wird wie beim Flaggen-Puzzle.
-    const q = draw(WOERTER, 'q-word', lv), L = Array.from(q.w); H.qid = lastDraw; let o; do { o = L.map((_, k) => k).sort(() => Math.random() - 0.5); } while (o.every((k, j) => L[k] === L[j]));
+    // Buchstabensalat: Mindestens 60 Prozent der Buchstaben (nie weniger als drei) liegen falsch, ein einziger Tausch reicht also nie. Gewertet wird wie beim Flaggen-Puzzle.
+    const q = draw(WOERTER, 'q-word', lv), L = Array.from(q.w); H.qid = lastDraw; const o = mixUp(L, Math.max(3, Math.ceil(L.length * 0.6)));
     H.qr = L; S.q = { t: 'flag', lv, f: 'Buchstabensalat: ' + q.k, dir: 't', parts: o.map(k => L[k]) }; S.arr = L.map((_, k) => k);
     return;
   }
@@ -716,8 +727,8 @@ function nextTurn() {
   // Aufgaben mit viel Zieherei oder Lesestoff bekommen mehr Zeit
   setPhase('quiz', (S.q.t === 'tf' ? 26 : S.q.parts && S.q.parts.length > 4 ? 32 : RULES.quizSecs) * 1000);
 }
-// Pause (nur Spielleiter): Solange sie läuft, schiebt sich das Ende der Phase mit, bei allen bleibt die Uhr stehen
-export function togglePause() { const S = ses.S, H = ses.H; if (!S || !ses.isHost || S.ph === 'lobby' || S.ph === 'end') return; S.pz = S.pz ? 0 : 1; H.pzAt = Date.now(); dirty = true; hooks.ui(); }
+// Pause (jeder Spieler): Solange sie läuft, schiebt sich das Ende der Phase mit, bei allen bleibt die Uhr stehen
+export function togglePause() { const S = ses.S; if (!S || !mine() || S.ph === 'lobby' || S.ph === 'end') return; act({ t: 'pz', v: S.pz ? 0 : 1 }); hooks.ui(); }
 function hostSend(now) {
   const S = ses.S, H = ses.H;
   S.left = Math.max(0, H.end - now); ses.deadline = H.end;
@@ -1106,7 +1117,7 @@ export function vote(y) { const S = ses.S; if (!S || S.ph !== 'gdo' || ses.my.vo
 export function pickGame(g) { const S = ses.S; if (!S || S.ph !== 'gpick') return; act({ t: 'gpick', r: S.r, g }); hooks.ui(); }
 export function imposter(g) { const S = ses.S; if (!S || S.ph !== 'gimp' || !S.g || !S.g.imp || S.g.imp.id !== me.id || ses.my.imp != null) return; ses.my.imp = g || ''; act({ t: 'gimp', r: S.r, g: ses.my.imp }); hooks.ui(); }
 export function catchAnswer(y) { const S = ses.S; if (!S || S.ph !== 'cask') return; act({ t: 'cyes', r: S.r, y: !!y }); hooks.ui(); }
-export function placeTie(call) { const S = ses.S; if (!S || S.ph !== 'gtie' || !S.g || (ses.my.tie && ses.my.tie.k === S.g.tr)) return; ses.my.tie = { k: S.g.tr, n: clamp(call | 0, S.g.tn, 999) }; act({ t: 'gtie', r: S.r, k: S.g.tr, call: ses.my.tie.n }); hooks.ui(); }
+export function placeTie(call) { const S = ses.S; if (!S || S.ph !== 'gtie' || !S.g || (ses.my.tie && ses.my.tie.k === S.g.tr)) return; ses.my.tie = { k: S.g.tr, n: clamp(call | 0, 1, 999) }; act({ t: 'gtie', r: S.r, k: S.g.tr, call: ses.my.tie.n }); hooks.ui(); }
 export function duelAnswer(v) { const S = ses.S; if (!S || S.ph !== 'dask' || !S.du || S.du.a !== me.id || ses.my.du != null) return; ses.my.du = Math.max(0, v | 0); act({ t: 'dyes', r: S.r, v: ses.my.du }); hooks.ui(); }
 export function voteWinner(id) { const S = ses.S; if (!S || S.ph !== 'gwin') return; ses.my.vote = id; act({ t: 'gwv', r: S.r, w: id }); hooks.ui(); }
 export function estimate(n) { const S = ses.S; if (!S || S.ph !== 'gest' || ses.my.est != null || !isFinite(n)) return; ses.my.est = Math.round(clamp(+n, 0, 1e9)); act({ t: 'gest', r: S.r, n: ses.my.est }); hooks.ui(); }

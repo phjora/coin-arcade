@@ -1,9 +1,9 @@
 // Billard von oben: ein Stoß. Die weiße Kugel muss die pinke in eine Tasche schieben. Gezogen wird wie beim Minigolf:
 // nach hinten ziehen holt Schwung, loslassen stößt. Der Queue zieht sichtbar mit zurück, eine Hilfslinie zeigt, wo die
 // Weiße die Pinke trifft. Mit der Stufe werden der Schnittwinkel größer, die Wege länger und die Taschen enger.
-import { clamp, seeded } from '../util.js?v=261230-1554';
-import { sfx, buzz } from '../audio.js?v=261230-1554';
-import { cx, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1554';
+import { clamp, seeded } from '../util.js?v=261230-1651';
+import { sfx, buzz } from '../audio.js?v=261230-1651';
+import { cx, pdisc, fx, pop, burst, DT, DISP } from '../stage.js?v=261230-1651';
 
 // Tisch (Spielfläche innen) und Kugelradius
 const L = 13, R = 87, T = 28, B = 144, MY = (T + B) / 2, BR = 2.5;
@@ -136,7 +136,7 @@ export const pool = {
     if (replayQ.length >= 6 || !isFinite(d.vx) || !isFinite(d.vy)) return;
     replayQ.push({ n: String(d.n || '').slice(0, 14), q, vx: clamp(+d.vx, -VMAX, VMAX), vy: clamp(+d.vy, -VMAX, VMAX) });
   },
-  auto() { const c = firstAim(), a = Math.atan2(c.y - c0.y, c.x - c0.x) + (Math.random() + Math.random() - 1) * 0.07, v = 90 + Math.random() * 45; return Object.assign(layData(), { lay: 0, g: false, vx: Math.cos(a) * v, vy: Math.sin(a) * v }); },
+  auto(e = 1) { const c = firstAim(), a = Math.atan2(c.y - c0.y, c.x - c0.x) + (Math.random() + Math.random() - 1) * 0.07 * e, v = 90 + Math.random() * 45; return Object.assign(layData(), { lay: 0, g: false, vx: Math.cos(a) * v, vy: Math.sin(a) * v }); },
   clearReplays() { replayQ.length = 0; },
   step(o) {
     labelT = Math.max(0, labelT - DT);
